@@ -28,6 +28,7 @@ import androidx.annotation.Nullable;
 import helium314.keyboard.compat.AppWorkarounds;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.event.InputTransaction;
+import helium314.keyboard.expander.TextExpanderController;
 import helium314.keyboard.keyboard.Keyboard;
 import helium314.keyboard.keyboard.KeyboardElement;
 import helium314.keyboard.keyboard.KeyboardLayoutSet;
@@ -1238,6 +1239,10 @@ public final class InputLogic {
                 mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
             }
         }
+
+        // Text expander: try to expand a trigger word now that its separator has been committed.
+        // See helium314.keyboard.expander for everything this delegates to.
+        TextExpanderController.onSeparatorCommitted(mConnection, mLatinIME);
 
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
     }

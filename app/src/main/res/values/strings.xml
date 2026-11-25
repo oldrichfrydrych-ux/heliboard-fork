@@ -828,6 +828,22 @@ New dictionary:
     <string name="settings_screen_appearance">Appearance</string>
     <!-- Settings screen title for toolbar preferences -->
     <string name="settings_screen_toolbar">Toolbar</string>
+    <!-- Settings screen title for the text expander -->
+    <string name="settings_screen_expander">Text expander</string>
+    <!-- Menu item to turn the text expander off, shown when it is currently on -->
+    <string name="expander_menu_disable">Text expander: Enabled</string>
+    <!-- Menu item to turn the text expander on, shown when it is currently off -->
+    <string name="expander_menu_enable">Text expander: Disabled</string>
+    <!-- Button and dialog title for adding a new text-expander snippet -->
+    <string name="expander_add_snippet">Add snippet</string>
+    <!-- Dialog title for editing an existing text-expander snippet -->
+    <string name="expander_edit_snippet">Edit snippet</string>
+    <!-- Label for the trigger text field in the snippet editor, e.g. "btw" or ":addr" -->
+    <string name="expander_trigger_hint">Trigger</string>
+    <!-- Label for the expansion text field in the snippet editor -->
+    <string name="expander_expansion_hint">Expansion text</string>
+    <!-- Short help text in the snippet editor listing the supported placeholders -->
+    <string name="expander_placeholder_help">Supports {date}, {date:pattern}, {time}, {time:pattern}, {clipboard} and {cursor}</string>
     <!-- Hidden features title -->
     <string name="hidden_features_title">Description of hidden features</string>
     <!-- Hidden features summary -->
