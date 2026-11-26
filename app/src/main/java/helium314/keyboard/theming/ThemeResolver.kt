@@ -2,6 +2,9 @@
 package helium314.keyboard.theming
 
 import android.content.Context
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
@@ -32,17 +35,37 @@ object ThemeResolver {
      *  Night comes from [ThemeSlots], the same source
      *  [helium314.keyboard.keyboard.KeyboardTheme.getColorsForCurrentTheme] now uses, so the
      *  bundle and the colours can never disagree about which slot is live. */
-    fun activeThemeName(context: Context): String? {
+    fun activeThemeName(context: Context, night: Boolean = ThemeSlots.isNight(context)): String? {
         val prefs = context.prefs()
-        return if (ThemeSlots.isNight(context)) prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)
+        return if (night) prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)
         else prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
     }
 
     /** The active theme's bundle, or null when the active slot names a theme with no bundle —
      *  which includes every one of upstream's built-in colour themes, and a slot still naming a
      *  theme whose bundle was deleted. Callers fall back to their built-in default. */
-    fun active(context: Context): KbTheme? =
-        activeThemeName(context)?.let { ThemeStore.get(context, it) }
+    fun active(context: Context, night: Boolean = ThemeSlots.isNight(context)): KbTheme? =
+        activeThemeName(context, night)?.let { ThemeStore.get(context, it) }
+
+    /**
+     * The theme's keyboard background for the [night] slot, or null when it sets none.
+     *
+     * [night] is passed in rather than re-derived because the caller may be rendering a slot that
+     * [ThemeSlots] would not choose: `getThemeColors` can be driven by
+     * `SettingsActivity.forceNight`, the settings preview flag. Re-deriving would show the
+     * preview's colours against the other slot's background.
+     *
+     * A gradient needs both ends and wins over a solid, being the more specific choice.
+     */
+    fun backgroundDrawable(context: Context, night: Boolean): Drawable? {
+        val background = active(context, night)?.background ?: return null
+        val from = background.gradientFrom
+        val to = background.gradientTo
+        if (from != null && to != null) {
+            return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(from, to))
+        }
+        return background.solid?.let { ColorDrawable(it) }
+    }
 
     fun keyGapScale(context: Context, builtIn: Float): Float =
         active(context)?.shape?.keyGapScale ?: builtIn

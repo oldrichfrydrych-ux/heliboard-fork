@@ -513,7 +513,11 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
         File image = getCustomBackgroundFile(context, night, landscape);
         if (!image.isFile() && landscape)
             image = getCustomBackgroundFile(context, night, false); // fall back to portrait image for historic reasons
-        if (!image.isFile()) return null;
+        // A user-chosen image file still wins; only when there is none does a theme's solid or
+        // gradient apply. Deliberately not written into sCachedBackgroundImages: that cache is
+        // keyed by night and orientation only, so a cached gradient would outlive the theme that
+        // set it. Building one is cheap.
+        if (!image.isFile()) return ThemeResolver.INSTANCE.backgroundDrawable(context, night);
         try {
             sCachedBackgroundImages[index] = new BitmapDrawable(context.getResources(), BitmapFactory.decodeFile(image.getAbsolutePath()));
             return sCachedBackgroundImages[index];
