@@ -153,4 +153,13 @@ tasks.withType<Test>().configureEach {
     javaLauncher = javaToolchains.launcherFor {
         languageVersion = JavaLanguageVersion.of(21)
     }
+
+    // XLinkTest opens real HttpURLConnections to Codeberg and to every heli- link in README.md,
+    // and only skips itself when BUILD_TYPE is "runTests". Running the suite repeatedly during
+    // development spams those hosts -- as its own comment warns -- and once they throttle, the
+    // run hangs on sockets rather than failing. Opt in with -PskipNetworkTests to leave it out.
+    // Default behaviour is unchanged, so CI and a plain ./gradlew test still include it.
+    if (providers.gradleProperty("skipNetworkTests").isPresent) {
+        filter { excludeTestsMatching("*XLinkTest*") }
+    }
 }
