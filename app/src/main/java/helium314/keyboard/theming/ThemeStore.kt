@@ -2,6 +2,7 @@
 package helium314.keyboard.theming
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.core.content.edit
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.serialization.encodeToString
@@ -20,6 +21,12 @@ import kotlinx.serialization.json.Json
  *
  * Bundles are keyed by the colour theme's name, so renaming or deleting a colour theme has to
  * bring its bundle along; those hooks live at the two upstream call sites that do it.
+ *
+ * Every operation comes in two forms. The [SharedPreferences] one is primary, because the
+ * upstream call sites that have to stay in step — `KeyboardTheme.renameUserColors` and the delete
+ * block in `ColorThemePickerDialog` — both hold a `SharedPreferences` and no `Context`, and
+ * widening their signatures would mean plumbing a `Context` through a Compose text-field callback
+ * for no gain. The [Context] one is a convenience for callers that have one.
  */
 object ThemeStore {
     private const val KEY_PREFIX = "theme_bundle_"
@@ -28,32 +35,42 @@ object ThemeStore {
     /** The bundle for [themeName], or null if it has none — or if what is stored cannot be read.
      *  Unreadable JSON resolves to null rather than throwing: a corrupt value must not stop the
      *  keyboard from being created, and a theme with no bundle is the normal case anyway. */
-    fun get(context: Context, themeName: String): KbTheme? {
-        val raw = context.prefs().getString(KEY_PREFIX + themeName, null) ?: return null
+    fun get(prefs: SharedPreferences, themeName: String): KbTheme? {
+        val raw = prefs.getString(KEY_PREFIX + themeName, null) ?: return null
         return runCatching { json.decodeFromString<KbTheme>(raw) }.getOrNull()
     }
 
-    fun put(context: Context, themeName: String, theme: KbTheme) {
-        context.prefs().edit { putString(KEY_PREFIX + themeName, json.encodeToString(theme)) }
+    fun put(prefs: SharedPreferences, themeName: String, theme: KbTheme) {
+        prefs.edit { putString(KEY_PREFIX + themeName, json.encodeToString(theme)) }
     }
 
-    fun delete(context: Context, themeName: String) {
-        context.prefs().edit { remove(KEY_PREFIX + themeName) }
+    fun delete(prefs: SharedPreferences, themeName: String) {
+        prefs.edit { remove(KEY_PREFIX + themeName) }
     }
 
     /** Moves [from]'s bundle to [to]. A name with no readable bundle is a no-op, which is the
      *  common case: most colour themes have no bundle at all. */
-    fun rename(context: Context, from: String, to: String) {
-        val theme = get(context, from) ?: return
-        context.prefs().edit {
+    fun rename(prefs: SharedPreferences, from: String, to: String) {
+        val theme = get(prefs, from) ?: return
+        prefs.edit {
             putString(KEY_PREFIX + to, json.encodeToString(theme))
             remove(KEY_PREFIX + from)
         }
     }
 
-    fun names(context: Context): Set<String> =
-        context.prefs().all.keys
+    fun names(prefs: SharedPreferences): Set<String> =
+        prefs.all.keys
             .filter { it.startsWith(KEY_PREFIX) }
             .map { it.removePrefix(KEY_PREFIX) }
             .toSet()
+
+    fun get(context: Context, themeName: String): KbTheme? = get(context.prefs(), themeName)
+
+    fun put(context: Context, themeName: String, theme: KbTheme) = put(context.prefs(), themeName, theme)
+
+    fun delete(context: Context, themeName: String) = delete(context.prefs(), themeName)
+
+    fun rename(context: Context, from: String, to: String) = rename(context.prefs(), from, to)
+
+    fun names(context: Context): Set<String> = names(context.prefs())
 }

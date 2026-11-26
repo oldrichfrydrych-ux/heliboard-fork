@@ -61,6 +61,7 @@ import helium314.keyboard.settings.filePicker
 import helium314.keyboard.latin.utils.previewDark
 import helium314.keyboard.settings.screens.SaveThoseColors
 import helium314.keyboard.settings.contentTextDirectionStyle
+import helium314.keyboard.theming.ThemeStore
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -246,6 +247,10 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
                             remove(Settings.PREF_USER_MORE_COLORS_PREFIX + item)
                             if (isSelected) remove(prefKey)
                         }
+                        // the theme's non-colour tokens are keyed by the same name, so they go
+                        // with it -- otherwise the bundle is orphaned and a later theme reusing
+                        // the name would silently inherit it
+                        ThemeStore.delete(prefs, item)
                         KeyboardSwitcher.getInstance().setThemeNeedsReload()
                     }
                 )

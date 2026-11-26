@@ -28,6 +28,7 @@ import helium314.keyboard.latin.utils.isGoodContrast
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.theming.ThemeSlots
+import helium314.keyboard.theming.ThemeStore
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.EnumMap
@@ -463,6 +464,10 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                 if (prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) == from)
                     putString(Settings.PREF_THEME_COLORS_NIGHT, to)
             }
+            // A theme's non-colour tokens are keyed by the same name, so move them too. Placed
+            // after the early returns above, so a refused rename never moves the bundle. A name
+            // with no bundle is a no-op, which is the common case.
+            ThemeStore.rename(prefs, from, to)
             return true
         }
 
