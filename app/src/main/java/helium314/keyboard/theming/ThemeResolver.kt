@@ -4,7 +4,6 @@ package helium314.keyboard.theming
 import android.content.Context
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
-import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.prefs
 
 /**
@@ -30,15 +29,12 @@ import helium314.keyboard.latin.utils.prefs
 object ThemeResolver {
     /** The theme name in whichever slot the current night state selects, or null if unset.
      *
-     *  The night test is deliberately the same expression
-     *  [helium314.keyboard.keyboard.KeyboardTheme.getColorsForCurrentTheme] uses, so the bundle
-     *  and the colours can never disagree about which slot is live. Task 3 moves both onto the
-     *  four-way mode. */
+     *  Night comes from [ThemeSlots], the same source
+     *  [helium314.keyboard.keyboard.KeyboardTheme.getColorsForCurrentTheme] now uses, so the
+     *  bundle and the colours can never disagree about which slot is live. */
     fun activeThemeName(context: Context): String? {
         val prefs = context.prefs()
-        val isNight = ResourceUtils.isNight(context.resources) &&
-            prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT)
-        return if (isNight) prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)
+        return if (ThemeSlots.isNight(context)) prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)
         else prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
     }
 
