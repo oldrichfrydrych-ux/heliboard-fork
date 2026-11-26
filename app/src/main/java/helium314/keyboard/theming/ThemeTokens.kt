@@ -26,8 +26,13 @@ data class ShapeTokens(
     val bottomPaddingScale: Float? = null,
     val sidePaddingScale: Float? = null,
     val borderWidthDp: Float? = null,
+    // borderWidthDp is schema-only: nothing reads it yet, and it only has meaning with borders on
 )
 
+/** [labelBold] is schema-only for now, like [MotionTokens]: the key label typeface comes from
+ *  `KeyVisualAttributes` via `KeyDrawParams`, which nothing here hooks, so there is no control
+ *  for it and no preset sets it. It stays in the schema so a `.kbtheme` written now keeps working
+ *  once a hook exists. */
 @Serializable
 data class TypographyTokens(
     val labelScale: Float? = null,

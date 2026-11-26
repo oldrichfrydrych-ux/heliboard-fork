@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import androidx.test.core.app.ApplicationProvider
 import helium314.keyboard.keyboard.KeyboardTheme
+import helium314.keyboard.latin.common.ColorType
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.Test
@@ -68,6 +69,24 @@ class ThemeDrawablesTest {
         val d = ThemeDrawables.roundedKeyBackground(12f, context)
         d.state = intArrayOf(android.R.attr.state_empty, android.R.attr.state_pressed)
         assertEquals(Color.WHITE, (d.current as GradientDrawable).color?.defaultColor)
+    }
+
+    /** Every key background on the main keyboard, not just the letters. The action key is a
+     *  500dp pill and the spacebar 10dp in the Rounded border style, so leaving them out gives
+     *  20dp letters next to a pill Enter. */
+    @Test fun radiusAppliesToEveryMainKeyboardKeyBackground() {
+        assertTrue(ThemeDrawables.appliesTo(ColorType.KEY_BACKGROUND))
+        assertTrue(ThemeDrawables.appliesTo(ColorType.FUNCTIONAL_KEY_BACKGROUND))
+        assertTrue(ThemeDrawables.appliesTo(ColorType.ACTION_KEY_BACKGROUND))
+        assertTrue(ThemeDrawables.appliesTo(ColorType.SPACE_BAR_BACKGROUND))
+    }
+
+    /** ...but not popup or suggestion surfaces, which keep their own radii in v1. */
+    @Test fun radiusDoesNotApplyToPopupOrSuggestionSurfaces() {
+        assertFalse(ThemeDrawables.appliesTo(ColorType.POPUP_KEYS_BACKGROUND))
+        assertFalse(ThemeDrawables.appliesTo(ColorType.MORE_SUGGESTIONS_WORD_BACKGROUND))
+        assertFalse(ThemeDrawables.appliesTo(ColorType.STRIP_BACKGROUND))
+        assertFalse(ThemeDrawables.appliesTo(ColorType.ACTION_KEY_POPUP_KEYS_BACKGROUND))
     }
 
     @Test fun radiusOfZeroIsASquareShape() {

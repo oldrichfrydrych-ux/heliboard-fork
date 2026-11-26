@@ -113,7 +113,6 @@ object ShippedThemes {
             ),
             KbTheme(
                 shape = ShapeTokens(keyRadiusDp = 4f),
-                typography = TypographyTokens(labelBold = true),
             ),
         )
         "AMOLED Black" -> Preset(

@@ -50,13 +50,25 @@ object ThemeDrawables {
      * Null unless the active theme sets a radius and [supportsRadius] allows it, so an unthemed
      * keyboard renders exactly as before and there is no API gate anywhere.
      *
-     * Deliberately limited to the key and functional-key backgrounds. Those two share the
-     * `keyBackground` attribute with the popup panel, the suggestion word and the popup-keys
-     * backgrounds, but the spec's token is a *key* corner radius, so the other surfaces keep
-     * their own radii in v1.
+     * Limited to the four key backgrounds on the main keyboard — letters, functional keys, the
+     * action key and the spacebar. The popup panel, the suggestion word and the popup-keys
+     * backgrounds share the same `keyBackground` attribute but keep their own radii in v1, since
+     * the spec's token is a *key* corner radius. Leaving the action key and spacebar out would
+     * have been worse than leaving them alone: in the Rounded border style the action key is a
+     * 500dp pill and the spacebar 10dp, so a 20dp radius would have given 20dp letters beside a
+     * pill Enter.
      */
+    fun appliesTo(color: ColorType): Boolean = when (color) {
+        ColorType.KEY_BACKGROUND,
+        ColorType.FUNCTIONAL_KEY_BACKGROUND,
+        ColorType.ACTION_KEY_BACKGROUND,
+        ColorType.SPACE_BAR_BACKGROUND,
+        -> true
+        else -> false
+    }
+
     fun themedKeyBackground(color: ColorType, themeStyle: String, hasBorders: Boolean): Drawable? {
-        if (color != ColorType.KEY_BACKGROUND && color != ColorType.FUNCTIONAL_KEY_BACKGROUND) return null
+        if (!appliesTo(color)) return null
         if (!supportsRadius(themeStyle, hasBorders)) return null
         val context = Settings.getCurrentContext()
         val radiusDp = ThemeResolver.active(context)?.shape?.keyRadiusDp ?: return null

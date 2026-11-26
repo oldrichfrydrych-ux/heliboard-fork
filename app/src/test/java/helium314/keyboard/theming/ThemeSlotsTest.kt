@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.settings.SettingsActivity
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -124,6 +125,28 @@ class ThemeSlotsTest {
         ThemeSlots.setSchedule(context, 8 * 60, 8 * 60)
         assertFalse(ThemeSlots.isNight(context, 8 * 60))
         assertFalse(ThemeSlots.isNight(context, 20 * 60))
+    }
+
+    /** The settings screen's live-preview flag must win over the mode, or the preview shows one
+     *  slot's colours against the other slot's shape and background. */
+    @Test fun theSettingsPreviewFlagWinsOverTheMode() {
+        ThemeSlots.setMode(context, ThemeSlots.Mode.ALWAYS_LIGHT)
+        SettingsActivity.forceNight = true
+        try {
+            assertTrue(ThemeSlots.isNight(context))
+        } finally {
+            SettingsActivity.forceNight = null
+        }
+    }
+
+    @Test fun theSettingsPreviewFlagCanForceLightToo() {
+        ThemeSlots.setMode(context, ThemeSlots.Mode.ALWAYS_DARK)
+        SettingsActivity.forceNight = false
+        try {
+            assertFalse(ThemeSlots.isNight(context))
+        } finally {
+            SettingsActivity.forceNight = null
+        }
     }
 
     @Test fun currentMinuteOfDayIsWithinADay() {

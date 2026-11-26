@@ -831,10 +831,11 @@ New dictionary:
     <!-- Settings screen title for the text expander -->
     <string name="settings_screen_expander">Text expander</string>
     <!-- Theming (fork): shape and typography tokens a theme owns, beyond upstream's colours -->
-    <string name="settings_screen_theming">Theme shape &amp; motion</string>
+    <string name="settings_screen_theming">Theme shape</string>
     <string name="theming_slot_light">Light slot</string>
     <string name="theming_slot_dark">Dark slot</string>
     <string name="theming_editing_theme">Editing: %s</string>
+    <string name="theming_builtin_not_editable">This slot holds a built-in colour theme, whose shape cannot be edited. Pick or create your own theme in Appearance → Theme colors first.</string>
     <string name="theming_contrast_warning">Key label contrast is only %s:1 — below the 4.5:1 minimum</string>
     <string name="theming_category_shape">Shape</string>
     <string name="theming_category_typography">Typography</string>
@@ -846,7 +847,6 @@ New dictionary:
     <string name="theming_keyboard_height">Keyboard height</string>
     <string name="theming_label_size">Label size</string>
     <string name="theming_hint_size">Hint size</string>
-    <string name="theming_label_bold">Bold labels</string>
     <string name="theming_mode_follow_system">Follow system</string>
     <string name="theming_mode_always_light">Always light</string>
     <string name="theming_mode_always_dark">Always dark</string>

@@ -11,7 +11,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.keyboard.KeyboardTheme
+import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -37,7 +37,6 @@ import helium314.keyboard.theming.ThemeContrast
 import helium314.keyboard.theming.ThemeDrawables
 import helium314.keyboard.theming.ThemeSlots
 import helium314.keyboard.theming.ThemeStore
-import helium314.keyboard.theming.TypographyTokens
 
 /**
  * Edits the non-colour half of a theme: the shape and typography tokens, the day/night mode and
@@ -71,7 +70,20 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
 
     fun save(updated: KbTheme) {
         ThemeStore.put(ctx, themeName, updated)
+        // Without this the live keyboard keeps the Colors object and the key background it
+        // captured when its view was inflated, so a radius change never appears and a mode
+        // change does not swap colours. Every comparable upstream control does the same.
+        KeyboardSwitcher.getInstance().setThemeNeedsReload()
         refreshKey++
+    }
+
+    /** A theme's label and hint scale can only take effect while the matching global preference
+     *  is absent: `SliderPreference` always writes its key on confirm and only removes it via its
+     *  Default button, so a user who has ever touched Label size would otherwise find the theme's
+     *  value silently inert. Setting it here means the theme wins, which is what the user just
+     *  asked for by moving this slider. */
+    fun clearGlobalFontOverride(key: String) {
+        if (prefs.contains(key)) prefs.edit().remove(key).apply()
     }
 
     val colorsOf = remember(refreshKey, editingNight) {
@@ -98,7 +110,16 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
 
     val style = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)!!
     val borders = prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
-    val radiusSupported = ThemeDrawables.supportsRadius(style, borders)
+
+    // A slot can hold one of upstream's built-in colour themes -- and does by default, since
+    // PREF_THEME_COLORS starts as "light". Those cannot be edited here: their colours are derived
+    // rather than stored, so the preview would show a derivation instead of what the keyboard
+    // draws (badly wrong for Material You), the contrast warning would fire on colours the user
+    // cannot change from this screen, and a bundle written against a built-in name could never be
+    // deleted, because the picker gives built-ins no Delete.
+    val isBuiltIn = themeName in KeyboardTheme.getAvailableDefaultColors(prefs, editingNight)
+    val editable = !isBuiltIn
+    val radiusSupported = editable && ThemeDrawables.supportsRadius(style, borders)
 
     SearchSettingsScreen(
         onClickBack = onClickBack,
@@ -126,7 +147,16 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 12.dp),
             )
-            if (labelOnKey < ThemeContrast.MIN_RATIO) {
+            if (isBuiltIn) {
+                Text(
+                    stringResource(R.string.theming_builtin_not_editable),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            } else if (labelOnKey < ThemeContrast.MIN_RATIO) {
+                // only ever on the theme being edited: a built-in's colours are derived with
+                // isGoodContrast, so a WCAG warning there would contradict the derivation
                 Text(
                     stringResource(R.string.theming_contrast_warning, "%.1f".format(labelOnKey)),
                     color = MaterialTheme.colorScheme.error,
@@ -148,12 +178,14 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                 label = stringResource(R.string.theming_key_gap),
                 value = theme.shape.keyGapScale ?: 1f,
                 range = 0.5f..2f,
+                enabled = editable,
                 format = { "%.2f ×".format(it) },
             ) { save(theme.copy(shape = theme.shape.copy(keyGapScale = it))) }
             TokenSlider(
                 label = stringResource(R.string.theming_keyboard_height),
                 value = theme.shape.keyboardHeightScale ?: 1f,
                 range = 0.5f..1.5f,
+                enabled = editable,
                 format = { "%.2f ×".format(it) },
             ) { save(theme.copy(shape = theme.shape.copy(keyboardHeightScale = it))) }
 
@@ -162,25 +194,25 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                 label = stringResource(R.string.theming_label_size),
                 value = theme.typography.labelScale ?: 1f,
                 range = 0.7f..1.5f,
+                enabled = editable,
                 format = { "%.2f ×".format(it) },
-            ) { save(theme.copy(typography = theme.typography.copy(labelScale = it))) }
+            ) {
+                clearGlobalFontOverride(Settings.PREF_FONT_SCALE)
+                save(theme.copy(typography = theme.typography.copy(labelScale = it)))
+            }
             TokenSlider(
                 label = stringResource(R.string.theming_hint_size),
                 value = theme.typography.hintScale ?: 1f,
                 range = 0.7f..1.5f,
+                enabled = editable,
                 format = { "%.2f ×".format(it) },
-            ) { save(theme.copy(typography = theme.typography.copy(hintScale = it))) }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                Text(stringResource(R.string.theming_label_bold), Modifier.weight(1f))
-                Switch(
-                    checked = theme.typography.labelBold == true,
-                    onCheckedChange = {
-                        save(theme.copy(typography = TypographyTokens(theme.typography.labelScale, it, theme.typography.hintScale)))
-                    },
-                )
+                clearGlobalFontOverride(Settings.PREF_HINT_FONT_SCALE)
+                save(theme.copy(typography = theme.typography.copy(hintScale = it)))
             }
+            // No "Bold labels" control: nothing reads TypographyTokens.labelBold yet. The key
+            // label typeface comes from KeyVisualAttributes via KeyDrawParams, which this change
+            // does not hook, so a switch here would be a knob that does nothing.
 
             PreferenceCategory(stringResource(R.string.theming_category_mode))
             ThemeSlots.Mode.entries.forEach { mode ->
@@ -190,7 +222,7 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                 ) {
                     FilterChip(
                         selected = current == mode,
-                        onClick = { ThemeSlots.setMode(ctx, mode); current = mode; refreshKey++ },
+                        onClick = { ThemeSlots.setMode(ctx, mode); KeyboardSwitcher.getInstance().setThemeNeedsReload(); current = mode; refreshKey++ },
                         label = { Text(modeLabel(mode)) },
                     )
                 }

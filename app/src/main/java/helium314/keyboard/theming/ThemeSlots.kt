@@ -7,6 +7,7 @@ import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.settings.SettingsActivity
 import java.util.Calendar
 
 /**
@@ -58,7 +59,11 @@ object ThemeSlots {
     /** Whether the night slot is live. [nowMinutes] is injectable so the schedule can be tested
      *  without waiting for a particular time of day. */
     fun isNight(context: Context, nowMinutes: Int = currentMinuteOfDay()): Boolean =
-        when (mode(context)) {
+        // The settings screen's live-preview flag wins over the mode. Checked here rather than
+        // only at KeyboardTheme.getColorsForCurrentTheme so that every token resolved through
+        // ThemeResolver honours it too -- otherwise a preview shows one slot's colours against
+        // the other slot's gap, height, padding and font scale.
+        SettingsActivity.forceNight ?: when (mode(context)) {
             Mode.ALWAYS_LIGHT -> false
             Mode.ALWAYS_DARK -> true
             Mode.SCHEDULE -> {
