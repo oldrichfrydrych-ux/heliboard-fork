@@ -45,6 +45,8 @@ import helium314.keyboard.latin.utils.ToolbarKey;
 import helium314.keyboard.latin.utils.ToolbarUtilsKt;
 import helium314.keyboard.latin.utils.ToolbarMode;
 
+import helium314.keyboard.theming.ThemeResolver;
+
 import java.io.File;
 import java.util.Arrays;
 import java.util.Locale;
@@ -450,38 +452,43 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
         return prefs.getFloat(SettingsKt.createPrefKeyForBooleanSettings(PREF_SPLIT_SPACER_SCALE_PREFIX, index, 2), defaultValue);
     }
 
-    public static float readBottomPaddingScale(SharedPreferences prefs, boolean landscape, boolean folded) {
+    public static float readBottomPaddingScale(Context context, SharedPreferences prefs, boolean landscape, boolean folded) {
         int index = SettingsKt.findIndexOfDefaultSetting(landscape, folded);
         final Float[] defaults = Defaults.PREF_BOTTOM_PADDING_SCALE;
         final float defaultValue = defaults[index];
-        return prefs.getFloat(SettingsKt.createPrefKeyForBooleanSettings(PREF_BOTTOM_PADDING_SCALE_PREFIX, index, 2), defaultValue);
+        return prefs.getFloat(SettingsKt.createPrefKeyForBooleanSettings(PREF_BOTTOM_PADDING_SCALE_PREFIX, index, 2),
+                ThemeResolver.INSTANCE.bottomPaddingScale(context, defaultValue));
     }
 
-    public static float readSidePaddingScale(SharedPreferences prefs, boolean landscape, boolean split, boolean folded) {
+    public static float readSidePaddingScale(Context context, SharedPreferences prefs, boolean landscape, boolean split, boolean folded) {
         int index = SettingsKt.findIndexOfDefaultSetting(landscape, split, folded);
         final Float[] defaults = Defaults.PREF_SIDE_PADDING_SCALE;
         final float defaultValue = defaults[index];
-        return prefs.getFloat(SettingsKt.createPrefKeyForBooleanSettings(PREF_SIDE_PADDING_SCALE_PREFIX, index, 3), defaultValue);
+        return prefs.getFloat(SettingsKt.createPrefKeyForBooleanSettings(PREF_SIDE_PADDING_SCALE_PREFIX, index, 3),
+                ThemeResolver.INSTANCE.sidePaddingScale(context, defaultValue));
     }
 
-    public static float readHeightScale(SharedPreferences prefs, boolean landscape, boolean folded) {
+    public static float readHeightScale(Context context, SharedPreferences prefs, boolean landscape, boolean folded) {
         int index = SettingsKt.findIndexOfDefaultSetting(landscape, folded);
         final Float[] defaults = Defaults.PREF_KEYBOARD_HEIGHT_SCALE;
         final float defaultValue = defaults[index];
-        return prefs.getFloat(SettingsKt.createPrefKeyForBooleanSettings(PREF_KEYBOARD_HEIGHT_SCALE_PREFIX, index, 2), defaultValue);
+        return prefs.getFloat(SettingsKt.createPrefKeyForBooleanSettings(PREF_KEYBOARD_HEIGHT_SCALE_PREFIX, index, 2),
+                ThemeResolver.INSTANCE.keyboardHeightScale(context, defaultValue));
     }
 
-    public static float readBottomRowScale(SharedPreferences prefs, boolean landscape, boolean folded) {
+    public static float readBottomRowScale(Context context, SharedPreferences prefs, boolean landscape, boolean folded) {
         int index = SettingsKt.findIndexOfDefaultSetting(landscape, folded);
         final Float[] defaults = Defaults.PREF_BOTTOM_ROW_SCALE;
         final float defaultValue = defaults[index];
-        return prefs.getFloat(SettingsKt.createPrefKeyForBooleanSettings(PREF_BOTTOM_ROW_SCALE_PREFIX, index, 2), defaultValue);
+        return prefs.getFloat(SettingsKt.createPrefKeyForBooleanSettings(PREF_BOTTOM_ROW_SCALE_PREFIX, index, 2),
+                ThemeResolver.INSTANCE.bottomRowScale(context, defaultValue));
     }
 
-    public static float readKeyGapScale(SharedPreferences prefs, boolean landscape, boolean folded) {
+    public static float readKeyGapScale(Context context, SharedPreferences prefs, boolean landscape, boolean folded) {
         int index = SettingsKt.findIndexOfDefaultSetting(landscape, folded);
         float defaultValue = Defaults.PREF_KEY_GAP_SCALE[index];
-        return prefs.getFloat(SettingsKt.createPrefKeyForBooleanSettings(PREF_KEY_GAP_SCALE_PREFIX, index, 2), defaultValue);
+        return prefs.getFloat(SettingsKt.createPrefKeyForBooleanSettings(PREF_KEY_GAP_SCALE_PREFIX, index, 2),
+                ThemeResolver.INSTANCE.keyGapScale(context, defaultValue));
     }
 
     public static boolean readHasHardwareKeyboard(final Configuration conf) {
