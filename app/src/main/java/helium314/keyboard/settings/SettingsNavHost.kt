@@ -23,6 +23,7 @@ import helium314.keyboard.settings.screens.ColorsScreen
 import helium314.keyboard.settings.screens.DebugScreen
 import helium314.keyboard.settings.screens.DictionaryScreen
 import helium314.keyboard.settings.screens.ExpanderScreen
+import helium314.keyboard.theming.settings.ThemeEditorScreen
 import helium314.keyboard.settings.screens.GestureTypingScreen
 import helium314.keyboard.settings.screens.LanguageScreen
 import helium314.keyboard.settings.screens.MainSettingsScreen
@@ -80,6 +81,7 @@ fun SettingsNavHost(
                 onClickLayouts = { navController.navigate(SettingsDestination.Layouts) },
                 onClickDictionaries = { navController.navigate(SettingsDestination.Dictionaries) },
                 onClickExpander = { navController.navigate(SettingsDestination.Expander) },
+                onClickTheming = { navController.navigate(SettingsDestination.Theming) },
                 onClickBack = ::goBack,
             )
         }
@@ -132,6 +134,9 @@ fun SettingsNavHost(
         composable(SettingsDestination.Expander) {
             ExpanderScreen(onClickBack = ::goBack)
         }
+        composable(SettingsDestination.Theming) {
+            ThemeEditorScreen(onClickBack = ::goBack)
+        }
         composable(SettingsDestination.Layouts) {
             SecondaryLayoutScreen(onClickBack = ::goBack)
         }
@@ -170,6 +175,7 @@ object SettingsDestination {
     const val Layouts = "layouts"
     const val Dictionaries = "dictionaries"
     const val Expander = "expander"
+    const val Theming = "theming"
     val navTarget = MutableStateFlow(Settings)
 
     private val navScope = CoroutineScope(Dispatchers.Default)

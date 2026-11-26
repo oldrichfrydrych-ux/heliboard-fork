@@ -830,6 +830,29 @@ New dictionary:
     <string name="settings_screen_toolbar">Toolbar</string>
     <!-- Settings screen title for the text expander -->
     <string name="settings_screen_expander">Text expander</string>
+    <!-- Theming (fork): shape and typography tokens a theme owns, beyond upstream's colours -->
+    <string name="settings_screen_theming">Theme shape &amp; motion</string>
+    <string name="theming_slot_light">Light slot</string>
+    <string name="theming_slot_dark">Dark slot</string>
+    <string name="theming_editing_theme">Editing: %s</string>
+    <string name="theming_contrast_warning">Key label contrast is only %s:1 — below the 4.5:1 minimum</string>
+    <string name="theming_category_shape">Shape</string>
+    <string name="theming_category_typography">Typography</string>
+    <string name="theming_category_mode">Light / dark mode</string>
+    <string name="theming_category_presets">Shipped presets</string>
+    <string name="theming_key_radius">Key corner radius</string>
+    <string name="theming_key_radius_unsupported">Needs a bordered Material or Rounded style</string>
+    <string name="theming_key_gap">Key gap</string>
+    <string name="theming_keyboard_height">Keyboard height</string>
+    <string name="theming_label_size">Label size</string>
+    <string name="theming_hint_size">Hint size</string>
+    <string name="theming_label_bold">Bold labels</string>
+    <string name="theming_mode_follow_system">Follow system</string>
+    <string name="theming_mode_always_light">Always light</string>
+    <string name="theming_mode_always_dark">Always dark</string>
+    <string name="theming_mode_schedule">Schedule (22:00–06:00)</string>
+    <string name="theming_reset_presets">Reset shipped presets</string>
+    <string name="theming_reset_presets_note">Puts all six presets back to their original values, including any you have edited or deleted.</string>
     <!-- Menu item to turn the text expander off, shown when it is currently on -->
     <string name="expander_menu_disable">Text expander: Enabled</string>
     <!-- Menu item to turn the text expander on, shown when it is currently off -->
