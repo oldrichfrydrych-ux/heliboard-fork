@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.theming
+
+import kotlinx.serialization.Serializable
+
+/**
+ * The design tokens a theme owns, grouped by kind.
+ *
+ * Colour is deliberately absent: HeliBoard already stores a named colour theme per name (see
+ * [helium314.keyboard.keyboard.KeyboardTheme.readUserColors]) and already assigns one to the day
+ * slot and one to the night slot. A [KbTheme] attaches the groups upstream has no home for to
+ * that same theme name, so there is one named theme and one colour store, not two.
+ *
+ * **Every token is nullable and defaults to null, and null means "this theme does not set it".**
+ * That is what the precedence rule keys on: a token the theme leaves null falls through to the
+ * built-in default, while an explicitly set preference always wins over both. Keeping the
+ * distinction between "unset" and "set to the default value" is the only reason a hand-tuned
+ * landscape key gap survives a theme switch.
+ */
+@Serializable
+data class ShapeTokens(
+    val keyRadiusDp: Float? = null,
+    val keyGapScale: Float? = null,
+    val keyboardHeightScale: Float? = null,
+    val bottomRowScale: Float? = null,
+    val bottomPaddingScale: Float? = null,
+    val sidePaddingScale: Float? = null,
+    val borderWidthDp: Float? = null,
+)
+
+@Serializable
+data class TypographyTokens(
+    val labelScale: Float? = null,
+    val labelBold: Boolean? = null,
+    val hintScale: Float? = null,
+)
+
+/** A solid colour, or a two-stop gradient. No image: background images stay global, keyed by
+ *  night and orientation, in [helium314.keyboard.latin.settings.Settings.getCustomBackgroundFile]. */
+@Serializable
+data class BackgroundTokens(
+    val solid: Int? = null,
+    val gradientFrom: Int? = null,
+    val gradientTo: Int? = null,
+)
+
+/** Stored and serialised, but nothing reads it yet. It is in the schema from the start so that
+ *  `.kbtheme` files written now stay valid once the separate motion work lands and no schema
+ *  bump is needed. Deliberately absent from the editor until then: a control that does nothing
+ *  is worse than no control. */
+@Serializable
+data class MotionTokens(
+    val profile: String? = null,
+    val durationMultiplier: Float? = null,
+)
+
+@Serializable
+data class KbTheme(
+    val shape: ShapeTokens = ShapeTokens(),
+    val typography: TypographyTokens = TypographyTokens(),
+    val background: BackgroundTokens = BackgroundTokens(),
+    val motion: MotionTokens = MotionTokens(),
+)
