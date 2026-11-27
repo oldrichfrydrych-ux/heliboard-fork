@@ -48,6 +48,17 @@ data class Motion(val profile: MotionProfile, val multiplier: Float, val enabled
 
     /** The delay before the [index]th sibling in a staggered group starts. */
     fun staggerMs(index: Int): Long = MotionSpec.staggerMs(index, multiplier)
+
+    /**
+     * The delay for the [index]th suggestion chip, which is capped.
+     *
+     * A chip is transparent until its delay elapses, and the strip is rebuilt on every keystroke.
+     * Scaled by a 3x multiplier the third chip would wait 270 ms — longer than the gap between
+     * keystrokes — so it would never be seen at all. The cap keeps the stagger visible at normal
+     * speeds without letting a suggestion disappear at slow ones.
+     */
+    fun chipStaggerMs(index: Int): Long =
+        min(staggerMs(index), MotionSpec.CHIP_STAGGER_CAP_MS)
 }
 
 /**
@@ -74,6 +85,10 @@ object MotionSpec {
 
     /** How far a key shrinks while held, from the prototype's `.key.down { transform: scale(.88) }`. */
     const val KEY_PRESS_SCALE = 0.88f
+
+    /** The longest a suggestion chip may be made to wait before it appears. See
+     *  [Motion.chipStaggerMs]. */
+    const val CHIP_STAGGER_CAP_MS = 90L
 
     // The two schemes, from androidx.compose.material3's generated tokens (v0_14_0):
     // tokens/ExpressiveMotionTokens.kt and tokens/StandardMotionTokens.kt. Taken from the library

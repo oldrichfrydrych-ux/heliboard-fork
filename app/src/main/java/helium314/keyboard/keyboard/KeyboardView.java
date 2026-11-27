@@ -251,6 +251,11 @@ public class KeyboardView extends View {
         return (int) Math.ceil(Math.max(key.getWidth(), key.getHeight()) * MOTION_OVERSHOOT_RATIO) + 1;
     }
 
+    /** Whether a spring is currently moving this key away from where it was laid out. */
+    private boolean hasMotion(@NonNull final Key key) {
+        return mKeyMotion.scaleOf(key) != 1.0f || mKeyMotion.offsetYOf(key) != 0.0f;
+    }
+
     /**
      * Returns the current keyboard being displayed by this view.
      * @return the currently attached keyboard
@@ -365,9 +370,11 @@ public class KeyboardView extends View {
                     // Need to redraw key's background on {@link #mOffscreenBuffer}.
                     final int x = key.getX() + getPaddingLeft();
                     final int y = key.getY() + getPaddingTop();
-                    // a key the press spring has scaled paints past its own rect, so the area
-                    // cleared behind it has to match the widened dirty rect
-                    final int pad = mKeyMotion.scaleOf(key) != 1.0f ? motionPad(key) : 0;
+                    // a key a spring has moved paints past its own rect, so the area cleared
+                    // behind it has to match the widened dirty rect -- same condition as
+                    // invalidateKeyForMotion uses, or the two disagree on the frame an entry is
+                    // dropped and stale paint survives on the buffer
+                    final int pad = hasMotion(key) ? motionPad(key) : 0;
                     mClipRect.set(x - pad, y - pad, x + key.getWidth() + pad, y + key.getHeight() + pad);
                     canvas.save();
                     canvas.clipRect(mClipRect);

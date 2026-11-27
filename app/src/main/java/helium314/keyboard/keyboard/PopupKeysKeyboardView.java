@@ -283,7 +283,20 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
      * they do not fade individually — the container's alpha covers all of them at once, and there
      * is no per-key alpha on the canvas.
      */
+    /**
+     * Whether this panel's keys take the accent-panel motion.
+     *
+     * {@code MoreSuggestionsView} extends this class and would otherwise inherit the whole
+     * choreography, but the spec excludes it: it is a list of words, not a keyboard.
+     */
+    protected boolean animatesPanelKeys() {
+        return true;
+    }
+
     private void springPanelIn(final View container) {
+        if (!animatesPanelKeys()) {
+            return;
+        }
         final Motion motion = getKeyMotion().getMotion();
         if (!motion.getEnabled()) {
             return;
@@ -307,13 +320,17 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
 
     private void updateReleaseKeyGraphics(final Key key) {
         key.onReleased();
-        getKeyMotion().release(key);
+        if (animatesPanelKeys()) {
+            getKeyMotion().release(key);
+        }
         invalidateKey(key);
     }
 
     private void updatePressKeyGraphics(final Key key) {
         key.onPressed();
-        getKeyMotion().press(key);
+        if (animatesPanelKeys()) {
+            getKeyMotion().press(key);
+        }
         invalidateKey(key);
     }
 

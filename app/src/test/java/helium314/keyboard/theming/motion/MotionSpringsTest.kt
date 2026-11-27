@@ -8,6 +8,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class MotionSpringsTest {
@@ -17,6 +18,32 @@ class MotionSpringsTest {
         val force = MotionSprings.springForce(SpringSpec(0.6f, 800f))
         assertEquals(0.6f, force.dampingRatio)
         assertEquals(800f, force.stiffness)
+    }
+
+    /**
+     * A spring built on a `FloatValueHolder` takes `MIN_VISIBLE_CHANGE_PIXELS` (1f) as its
+     * visible-change unit, which makes its value threshold 0.75. The press travels 0.12, so such a
+     * spring is "at equilibrium" on its very first frame and the key never moves. The threshold has
+     * to be smaller than the distance the thing being animated actually travels.
+     */
+    @Test fun aScaleSpringsThresholdIsSmallerThanTheDistanceThePressTravels() {
+        val travel = 1f - MotionSpec.KEY_PRESS_SCALE
+        val animation = MotionSprings.scaleSpring(MotionSpec.KEY_PRESS_SCALE, 1f, SpringSpec(1f, 3800f))
+        val valueThreshold = animation.minimumVisibleChange * 0.75f
+        assertTrue(
+            valueThreshold < travel,
+            "value threshold $valueThreshold must be under the $travel a press travels",
+        )
+    }
+
+    @Test fun chipStaggerIsCappedSoAChipCannotStayInvisibleForAWholeWord() {
+        val slow = Motion(MotionProfile.EXPRESSIVE, 3f, true)
+        assertEquals(0L, slow.chipStaggerMs(0))
+        assertEquals(MotionSpec.CHIP_STAGGER_CAP_MS, slow.chipStaggerMs(1))
+        assertEquals(MotionSpec.CHIP_STAGGER_CAP_MS, slow.chipStaggerMs(2))
+        // at the default speed the cap does not bite
+        val normal = Motion(MotionProfile.EXPRESSIVE, 1f, true)
+        assertEquals(45L, normal.chipStaggerMs(1))
     }
 
     @Test fun staggerDelaysAreOneStepPerSiblingAndThenFlat() {

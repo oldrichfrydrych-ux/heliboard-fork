@@ -6,6 +6,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Records what was started instead of animating, so the bookkeeping can be tested without a
@@ -16,6 +17,7 @@ private class FakeSpringDriver : SpringDriver {
         val to: Float,
         val spec: SpringSpec,
         val delayMs: Long,
+        val minVisibleChange: Float,
         val onValue: (Float) -> Unit,
         val onEnd: () -> Unit,
     ) {
@@ -29,10 +31,11 @@ private class FakeSpringDriver : SpringDriver {
         to: Float,
         spec: SpringSpec,
         delayMs: Long,
+        minVisibleChange: Float,
         onValue: (Float) -> Unit,
         onEnd: () -> Unit,
     ): Cancellable {
-        val s = Started(from, to, spec, delayMs, onValue, onEnd)
+        val s = Started(from, to, spec, delayMs, minVisibleChange, onValue, onEnd)
         started.add(s)
         return Cancellable { s.cancelled = true }
     }
@@ -131,6 +134,32 @@ class KeyMotionTest {
         val m = KeyMotion(driver) {}.apply { motion = Motion(MotionProfile.NONE, 1f, false) }
         m.press(keyA)
         assertEquals(0, driver.started.size)
+    }
+
+    /** Tapping a key that is still rising must put it back in its place before squishing it.
+     *  Otherwise it draws at its frozen mid-rise offset for the whole press, and the repaint that
+     *  follows is too narrow to clean up the band it painted below itself. */
+    @Test fun pressingARisingKeyClearsItsOffset() {
+        val driver = FakeSpringDriver()
+        val m = motion(driver)
+        m.rise(listOf(listOf(keyA)))
+        driver.started.last().onValue(6f)
+        assertEquals(6f, m.offsetYOf(keyA))
+        m.press(keyA)
+        assertEquals(0f, m.offsetYOf(keyA))
+    }
+
+    /** Review Focus 4, the case the first round missed: release is deliberately not guarded by
+     *  sInGesture, so it can arrive for a key that is only rising. It must leave the rise alone
+     *  rather than cancelling it and starting a 1f-to-1f spring from nowhere. */
+    @Test fun releasingAKeyThatIsOnlyRisingLeavesTheRiseAlone() {
+        val driver = FakeSpringDriver()
+        val m = motion(driver)
+        m.rise(listOf(listOf(keyA)))
+        val riseSpring = driver.started.single()
+        m.release(keyA)
+        assertEquals(1, driver.started.size)
+        assertFalse(riseSpring.cancelled)
     }
 
     @Test fun rowsOfGroupsKeysByTheirTopEdgeAscending() {

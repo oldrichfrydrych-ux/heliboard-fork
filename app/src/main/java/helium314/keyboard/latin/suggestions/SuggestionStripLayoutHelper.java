@@ -336,7 +336,7 @@ final class SuggestionStripLayoutHelper {
             return;
         }
         MotionSprings.INSTANCE.springIn(wordView, mMotion, null, 8.0f, null,
-                mMotion.staggerMs(positionInStrip), SpringRole.SPATIAL_DEFAULT,
+                mMotion.chipStaggerMs(positionInStrip), SpringRole.SPATIAL_DEFAULT,
                 SpringRole.EFFECTS_DEFAULT);
     }
 
@@ -360,7 +360,7 @@ final class SuggestionStripLayoutHelper {
             mMoreSuggestionsAvailable = (wordCountToShow > countInStrip);
             layoutWord(context, mCenterPositionInStrip, stripWidth - mPadding);
             stripView.addView(centerWordView);
-            springChipIn(centerWordView, 0);
+            springChipIn(centerWordView, mCenterPositionInStrip);
             setLayoutWeight(centerWordView, 1.0f, ViewGroup.LayoutParams.MATCH_PARENT);
             if (SuggestionStripView.DEBUG_SUGGESTIONS) {
                 layoutDebugInfo(mCenterPositionInStrip, placerView, stripWidth);

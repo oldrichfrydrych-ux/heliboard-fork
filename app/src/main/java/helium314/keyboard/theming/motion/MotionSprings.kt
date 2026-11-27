@@ -24,13 +24,22 @@ fun interface Cancellable {
  * tested here.
  */
 fun interface SpringDriver {
-    /** [delayMs] is how long to wait before the spring starts — a stagger step, not part of the
-     *  spring. Cancelling before it fires must stop it from firing. */
+    /**
+     * [delayMs] is how long to wait before the spring starts — a stagger step, not part of the
+     * spring. Cancelling before it fires must stop it from firing.
+     *
+     * [minVisibleChange] is the smallest change in the animated quantity that a person could see,
+     * and it is not optional: `dynamicanimation` derives the spring's equilibrium thresholds from
+     * it, so a quantity measured in units smaller than it is considered settled before it has
+     * moved. Use [MotionSprings.SCALE_UNIT] for a scale factor and [MotionSprings.PIXEL_UNIT] for
+     * a distance.
+     */
     fun start(
         from: Float,
         to: Float,
         spec: SpringSpec,
         delayMs: Long,
+        minVisibleChange: Float,
         onValue: (Float) -> Unit,
         onEnd: () -> Unit,
     ): Cancellable
@@ -51,7 +60,11 @@ object MotionSprings {
      * view was doing without holding a handle themselves. A delayed start that has not fired yet
      * has to be stoppable too, which is why the pending runnables are tracked alongside.
      *
-     * Weakly keyed, so a view that goes away takes its entry with it.
+     * Weakly *keyed*, but the entry's own animations reference the view, so the key stays
+     * reachable until the entry is dropped — which every spring does when it ends, and
+     * [cancelAndReset] does on demand. The one path that does not self-clear is a delayed start
+     * posted on a view that detaches before the post fires: `HandlerActionQueue` drops it, so the
+     * animation never ends and the entry holds the view until something calls [cancelAndReset].
      */
     private class InFlight {
         val animations = mutableListOf<SpringAnimation>()
@@ -76,9 +89,26 @@ object MotionSprings {
      * somebody who is already cleaning up after it, and calling back into that cleanup from here
      * would re-enter it.
      */
-    val realDriver = SpringDriver { from, to, spec, delayMs, onValue, onEnd ->
+    /** The visible-change unit for a scale factor, as `dynamicanimation` defines it. A scale
+     *  spring that keeps the library's `FloatValueHolder` default of one *pixel* is treated as
+     *  settled the moment it starts, because it never travels a whole unit. */
+    const val SCALE_UNIT = DynamicAnimation.MIN_VISIBLE_CHANGE_SCALE
+
+    /** The visible-change unit for a distance in pixels. */
+    const val PIXEL_UNIT = DynamicAnimation.MIN_VISIBLE_CHANGE_PIXELS
+
+    /** A spring over a scale factor, carrying the right visible-change unit. Exposed so a test can
+     *  check that unit against the distance a press actually travels. */
+    fun scaleSpring(from: Float, to: Float, spec: SpringSpec): SpringAnimation =
+        SpringAnimation(FloatValueHolder(from)).apply {
+            spring = springForce(spec).apply { finalPosition = to }
+            minimumVisibleChange = SCALE_UNIT
+        }
+
+    val realDriver = SpringDriver { from, to, spec, delayMs, minVisibleChange, onValue, onEnd ->
         val animation = SpringAnimation(FloatValueHolder(from))
         animation.spring = springForce(spec).apply { finalPosition = to }
+        animation.minimumVisibleChange = minVisibleChange
         animation.addUpdateListener { _, value, _ -> onValue(value) }
         animation.addEndListener { _, canceled, _, _ -> if (!canceled) onEnd() }
         if (delayMs <= 0L) {

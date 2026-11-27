@@ -66,21 +66,33 @@ class KeyMotion(
         if (!motion.enabled) return
         evictOldestPressIfFull()
         val entry = entries.getOrPut(key) { Entry() }
-        entry.isPress = true
-        start(key, entry, entry.scale, MotionSpec.KEY_PRESS_SCALE, SpringRole.PRESS_DOWN) {
-            entry.scale = it
+        if (entry.offsetY != 0f) {
+            // taking over a key that is still rising. Repaint it while it still reads as offset,
+            // so the wide branch of the invalidator cleans up the band it painted below itself,
+            // and only then put it back in its place.
+            onFrame.invalidate(key)
+            entry.offsetY = 0f
         }
+        entry.isPress = true
+        start(
+            key, entry, entry.scale, MotionSpec.KEY_PRESS_SCALE, SpringRole.PRESS_DOWN,
+            MotionSprings.SCALE_UNIT,
+        ) { entry.scale = it }
     }
 
     /**
      * The finger came off: spring back, overshooting slightly.
      *
-     * A key with nothing in flight is ignored rather than animated from nowhere — the squish is
-     * skipped during gesture typing, so a release can arrive for a key that was never pressed.
+     * A key that was not pressed is ignored rather than animated from nowhere — the squish is
+     * skipped during gesture typing, so a release can arrive for a key that was never pressed, and
+     * a key that is merely *rising* must be left to finish rising rather than have its spring
+     * cancelled and replaced by one that goes from 1 to 1.
      */
     fun release(key: Key) {
-        val entry = entries[key] ?: return
-        start(key, entry, entry.scale, 1f, SpringRole.SPATIAL_FAST) { entry.scale = it }
+        val entry = entries[key]?.takeIf { it.isPress } ?: return
+        start(
+            key, entry, entry.scale, 1f, SpringRole.SPATIAL_FAST, MotionSprings.SCALE_UNIT,
+        ) { entry.scale = it }
     }
 
     /**
@@ -98,9 +110,10 @@ class KeyMotion(
             group.forEach { key ->
                 val entry = entries.getOrPut(key) { Entry() }
                 entry.offsetY = fromOffsetY
-                start(key, entry, fromOffsetY, 0f, SpringRole.SPATIAL_DEFAULT, delay) {
-                    entry.offsetY = it
-                }
+                start(
+                    key, entry, fromOffsetY, 0f, SpringRole.SPATIAL_DEFAULT,
+                    MotionSprings.PIXEL_UNIT, delay,
+                ) { entry.offsetY = it }
             }
         }
     }
@@ -120,6 +133,7 @@ class KeyMotion(
         from: Float,
         to: Float,
         role: SpringRole,
+        minVisibleChange: Float,
         delayMs: Long = 0L,
         apply: (Float) -> Unit,
     ) {
@@ -131,6 +145,7 @@ class KeyMotion(
             to = to,
             spec = motion.spec(role),
             delayMs = delayMs,
+            minVisibleChange = minVisibleChange,
             onValue = {
                 apply(it)
                 onFrame.invalidate(key)
