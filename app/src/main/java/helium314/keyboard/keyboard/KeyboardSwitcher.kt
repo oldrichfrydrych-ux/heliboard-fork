@@ -39,6 +39,9 @@ import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.RichInputMethodSubtype
 import helium314.keyboard.latin.common.InsetsOutlineProvider
 import helium314.keyboard.latin.databinding.InputViewBinding
+import helium314.keyboard.theming.motion.MotionSpec
+import helium314.keyboard.theming.motion.MotionSprings
+import helium314.keyboard.theming.motion.SpringRole
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValues
 import helium314.keyboard.latin.settings.setFloatingKeyboardEnabled
@@ -301,12 +304,53 @@ class KeyboardSwitcher private constructor() {
 
     fun updateSoftInputWindowLayoutParameters() = latinIME.updateSoftInputWindowLayoutParameters(inputView?.root)
 
+    /**
+     * Shrinks and fades the keyboard out behind a sheet that is coming up, then hides it.
+     *
+     * `keyboardView.isGone` is the one flag deferred behind an animation — the view has to stay
+     * drawable while it dims. Everything else keeps flipping synchronously, so `isShowingEmojiPalettes`
+     * and `KeyboardWrapperView`'s one-handed layout see what they always did. With motion off,
+     * `springOut` runs its callback at once and this is exactly today's behaviour.
+     */
+    private fun dimKeyboardOutBehindSheet(inputView: InputViewBinding) {
+        MotionSprings.springOut(
+            inputView.keyboardView, MotionSpec.of(latinIME), 0.93f, 0f,
+            SpringRole.SPATIAL_DEFAULT, SpringRole.EFFECTS_DEFAULT,
+        ) { inputView.keyboardView.isGone = true }
+    }
+
+    /**
+     * Raises a sheet over the keyboard it replaces.
+     *
+     * The sheet travels its own height, taken from the keyboard it is covering because the two
+     * share bounds and the keyboard is already laid out while the sheet may not be. Its strip
+     * only cross-fades: the strips live in `strip_container`, a sibling above the wrapper, so they
+     * cannot ride up with the sheet without restructuring the layout.
+     */
+    private fun raiseSheet(inputView: InputViewBinding, sheet: View, strip: View) {
+        val motion = MotionSpec.of(latinIME)
+        val travel = inputView.keyboardView.height.takeIf { it > 0 }
+            ?: inputView.wrapperView.height
+        MotionSprings.springIn(sheet, motion, fromTranslationY = travel.toFloat())
+        MotionSprings.springIn(strip, motion)
+    }
+
     private fun setMainKeyboardFrame(settingsValues: SettingsValues, toggleState: KeyboardSwitchState) {
         val inputView = inputView ?: return
         val isGone = isImeSuppressedByHardwareKeyboard(settingsValues, toggleState)
         inputView.stripContainer.isVisible = latinIME.hasSuggestionStripView()
         PointerTracker.switchTo(inputView.keyboardView)
+        // alpha below 1 means a sheet dimmed it out, so this is the way back from emoji or
+        // clipboard rather than an ordinary keyboard show -- spring it back rather than animating
+        // on every input field the user taps
+        val wasDimmed = inputView.keyboardView.alpha < 1f
         inputView.keyboardView.isGone = isGone
+        if (!isGone && wasDimmed) {
+            val motion = MotionSpec.of(latinIME)
+            MotionSprings.cancelAndReset(inputView.keyboardView)
+            MotionSprings.springIn(inputView.keyboardView, motion, fromScale = 0.93f)
+            MotionSprings.springIn(inputView.suggestionStripView, motion)
+        }
         inputView.keyboardFrame.isGone = isGone
         inputView.wrapperView.isGone = Settings.getInstance().readShowToolbarOnly() && toggleState == KeyboardSwitchState.OTHER
         emojiPalettes?.isGone = true
@@ -562,7 +606,7 @@ class KeyboardSwitcher private constructor() {
             }
             inputView.wrapperView.isGone = false
             inputView.keyboardFrame.isGone = false
-            inputView.keyboardView.isGone = true
+            dimKeyboardOutBehindSheet(inputView)
             inputView.suggestionStripView.isGone = true
             inputView.stripContainer.isVisible = Settings.getValues().isSecondaryStripVisible
             inputView.clipboardStripScrollView.isGone = true
@@ -573,6 +617,7 @@ class KeyboardSwitcher private constructor() {
                 latinIME.currentInputEditorInfo, latinIME.mKeyboardActionListener
             )
             inputView.emojiPalettesView.isGone = false
+            raiseSheet(inputView, inputView.emojiPalettesView, inputView.emojiTabStrip)
         }
 
         override fun setClipboardKeyboard() {
@@ -582,7 +627,7 @@ class KeyboardSwitcher private constructor() {
             }
             inputView.wrapperView.isGone = false
             inputView.keyboardFrame.isGone = false
-            inputView.keyboardView.isGone = true
+            dimKeyboardOutBehindSheet(inputView)
             inputView.emojiTabStrip.isGone = true
             inputView.suggestionStripView.isGone = true
             inputView.stripContainer.isVisible = Settings.getValues().isSecondaryStripVisible
@@ -594,6 +639,7 @@ class KeyboardSwitcher private constructor() {
                 latinIME.currentInputEditorInfo, latinIME.mKeyboardActionListener
             )
             inputView.clipboardHistoryView.isGone = false
+            raiseSheet(inputView, inputView.clipboardHistoryView, inputView.clipboardStripScrollView)
         }
 
         override fun setNumpadKeyboard() {
