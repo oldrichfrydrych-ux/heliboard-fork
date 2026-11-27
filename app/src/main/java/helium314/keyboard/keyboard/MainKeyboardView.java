@@ -59,6 +59,8 @@ import helium314.keyboard.latin.utils.KtxKt;
 import helium314.keyboard.latin.utils.LanguageOnSpacebarUtils;
 import helium314.keyboard.latin.utils.Log;
 import helium314.keyboard.latin.utils.TypefaceUtils;
+import helium314.keyboard.theming.motion.KeyMotion;
+import helium314.keyboard.theming.motion.MotionSpec;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -305,6 +307,9 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     public void setKeyboard(@NonNull final Keyboard keyboard) {
         // Remove any pending messages, except dismissing preview and key repeat.
         mTimerHandler.cancelLongPressTimers();
+        final Keyboard previousKeyboard = getKeyboard();
+        final KeyboardElement previousElement =
+                previousKeyboard == null ? null : previousKeyboard.mId.getElement();
         super.setKeyboard(keyboard);
         mKeyDetector.setKeyboard(
                 keyboard, -getPaddingLeft(), -getPaddingTop() + getVerticalCorrection());
@@ -325,6 +330,15 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
             mAccessibilityDelegate.setKeyboard(keyboard);
         } else {
             mAccessibilityDelegate = null;
+        }
+
+        // Only a change of layout category rises the rows. This method also runs on every shift
+        // press and every auto-capitalisation, which must not animate -- see
+        // MotionSpec.animatesBetween. The outgoing keyboard is not animated out: it has already
+        // been replaced by the time we get here.
+        if (MotionSpec.INSTANCE.animatesBetween(previousElement, keyboard.mId.getElement())) {
+            getKeyMotion().rise(
+                    KeyMotion.Companion.rowsOf(keyboard.getSortedKeys()), KeyMotion.RISE_OFFSET_Y);
         }
     }
 

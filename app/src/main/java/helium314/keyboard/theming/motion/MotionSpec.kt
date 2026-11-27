@@ -3,6 +3,7 @@ package helium314.keyboard.theming.motion
 
 import android.content.Context
 import android.provider.Settings
+import helium314.keyboard.keyboard.KeyboardElement
 import helium314.keyboard.theming.ThemeResolver
 import kotlin.math.min
 import kotlin.math.roundToLong
@@ -116,6 +117,34 @@ object MotionSpec {
     /** The delay before the [index]th sibling starts, capped at [MAX_STAGGER_INDEX]. */
     fun staggerMs(index: Int, multiplier: Float): Long =
         (STAGGER_MS * min(index, MAX_STAGGER_INDEX) * multiplier).roundToLong()
+
+    /**
+     * Whether swapping [previous] for [next] is a layout change worth animating.
+     *
+     * `KeyboardView.setKeyboard` is not a layout-switch signal: `KeyboardState.setShifted` and
+     * `updateAlphabetShiftState` rebuild the keyboard with a different `KeyboardElement` on every
+     * shift press, every auto-capitalisation at a sentence start, every unshift after it and every
+     * caret move. Animating all of those would have the board re-rising mid-sentence.
+     *
+     * So only a change of **category** animates. The four alphabet elements are one category, as
+     * are the two symbols ones and the four number ones, which is what makes a shift invisible
+     * here. A rebuild with the same element — an orientation change, a subtype switch — is not a
+     * change, and neither is the first keyboard of a session, which has no previous element.
+     */
+    fun animatesBetween(previous: KeyboardElement?, next: KeyboardElement): Boolean =
+        previous != null && categoryOf(previous) != categoryOf(next)
+
+    private enum class LayoutCategory { ALPHABET, SYMBOLS, NUMBER, DPAD, EMOJI, CLIPBOARD }
+
+    private fun categoryOf(element: KeyboardElement): LayoutCategory = when {
+        element.isAlphabet -> LayoutCategory.ALPHABET
+        element == KeyboardElement.SYMBOLS || element == KeyboardElement.SYMBOLS_SHIFTED ->
+            LayoutCategory.SYMBOLS
+        element.isNumberLayout -> LayoutCategory.NUMBER
+        element == KeyboardElement.DPAD -> LayoutCategory.DPAD
+        element.isEmojiLayout -> LayoutCategory.EMOJI
+        else -> LayoutCategory.CLIPBOARD
+    }
 
     /**
      * The active theme's motion, resolved.
