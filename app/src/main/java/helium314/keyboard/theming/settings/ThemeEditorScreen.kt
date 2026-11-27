@@ -39,6 +39,8 @@ import helium314.keyboard.theming.ThemeContrast
 import helium314.keyboard.theming.ThemeDrawables
 import helium314.keyboard.theming.ThemeSlots
 import helium314.keyboard.theming.ThemeStore
+import helium314.keyboard.theming.motion.MotionProfile
+import helium314.keyboard.theming.motion.MotionSpec
 
 /**
  * Edits the non-colour half of a theme: the shape and typography tokens, the day/night mode and
@@ -209,6 +211,34 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
             // label typeface comes from KeyVisualAttributes via KeyDrawParams, which this change
             // does not hook, so a switch here would be a knob that does nothing.
 
+            PreferenceCategory(stringResource(R.string.theming_category_motion))
+            Text(
+                stringResource(R.string.theming_motion_profile),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+            val currentProfile = MotionSpec.profileOf(theme.motion.profile)
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                MotionProfile.entries.forEach { profile ->
+                    FilterChip(
+                        selected = currentProfile == profile,
+                        enabled = editable,
+                        onClick = {
+                            save(theme.copy(motion = theme.motion.copy(profile = profile.stored())))
+                        },
+                        label = { Text(motionProfileLabel(profile)) },
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
+                }
+            }
+            TokenSlider(
+                label = stringResource(R.string.theming_motion_speed),
+                value = theme.motion.durationMultiplier ?: 1f,
+                range = MotionSpec.MIN_MULTIPLIER..MotionSpec.MAX_MULTIPLIER,
+                enabled = editable,
+                format = { "%.2f ×".format(it) },
+            ) { save(theme.copy(motion = theme.motion.copy(durationMultiplier = it))) }
+
             PreferenceCategory(stringResource(R.string.theming_category_mode))
             ThemeSlots.Mode.entries.forEach { mode ->
                 var current by remember(refreshKey) { mutableStateOf(ThemeSlots.mode(ctx)) }
@@ -236,6 +266,23 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
         }
     }
 }
+
+/** The string a profile is stored as. The canonical names, not the `"soft"` alias that the
+ *  presets seeded before the motion work existed still carry. */
+private fun MotionProfile.stored(): String = when (this) {
+    MotionProfile.EXPRESSIVE -> "expressive"
+    MotionProfile.STANDARD -> "standard"
+    MotionProfile.NONE -> "none"
+}
+
+@Composable
+private fun motionProfileLabel(profile: MotionProfile): String = stringResource(
+    when (profile) {
+        MotionProfile.EXPRESSIVE -> R.string.theming_motion_expressive
+        MotionProfile.STANDARD -> R.string.theming_motion_standard
+        MotionProfile.NONE -> R.string.theming_motion_none
+    }
+)
 
 @Composable
 private fun modeLabel(mode: ThemeSlots.Mode): String = stringResource(

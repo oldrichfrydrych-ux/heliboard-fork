@@ -60,6 +60,10 @@ import kotlin.math.min
 import androidx.core.view.isGone
 import helium314.keyboard.latin.utils.onClickToolbarKey
 import helium314.keyboard.latin.utils.onLongClickToolbarKey
+import androidx.dynamicanimation.animation.DynamicAnimation
+import helium314.keyboard.theming.motion.MotionSpec
+import helium314.keyboard.theming.motion.MotionSprings
+import helium314.keyboard.theming.motion.SpringRole
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
@@ -181,7 +185,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private var suggestedWords = SuggestedWords.emptyInstance
     private var startIndexOfMoreSuggestions = 0
     private var isExternalSuggestionVisible = false // Required to disable the more suggestions if other suggestions are visible
+    // resolved once: this view is rebuilt whenever the theme reloads, so it cannot go stale
+    private val motion = MotionSpec.of(context)
     private val layoutHelper = SuggestionStripLayoutHelper(context, attrs, defStyle, wordViews, dividerViews, debugInfoViews)
+        .also { it.setMotion(motion) }
     private val moreSuggestionsView = moreSuggestionsContainer.findViewById<MoreSuggestionsView>(R.id.more_suggestions_view).apply {
         val slidingListener = object : SimpleOnGestureListener() {
             override fun onScroll(down: MotionEvent?, me: MotionEvent, deltaX: Float, deltaY: Float): Boolean {
@@ -236,7 +243,27 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             }
         }
 
-        toolbarExpandKey.scaleX = (if (toolbarVisible) -1f else 1f) * direction
+        // the toolbar's buttons slide in from the left, one after another
+        if (toolbarVisible && motion.enabled) {
+            val delays = MotionSprings.staggerDelays(toolbar.childCount, motion)
+            for (i in 0 until toolbar.childCount) {
+                MotionSprings.springIn(
+                    toolbar.getChildAt(i), motion,
+                    fromScale = 0.9f, fromTranslationX = -14f, delayMs = delays[i],
+                )
+            }
+        }
+
+        // upstream flips the chevron by mirroring it, not by rotating, so the spring goes on scaleX
+        val expandKeyTarget = (if (toolbarVisible) -1f else 1f) * direction
+        if (motion.enabled) {
+            MotionSprings.springTo(
+                toolbarExpandKey, DynamicAnimation.SCALE_X, expandKeyTarget,
+                motion.spec(SpringRole.SPATIAL_DEFAULT),
+            )
+        } else {
+            toolbarExpandKey.scaleX = expandKeyTarget
+        }
     }
 
     fun setSuggestions(suggestions: SuggestedWords, isRtlLanguage: Boolean) {
@@ -486,6 +513,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         dismissMoreSuggestionsPanel()
         for (word in wordViews) {
             word.setOnTouchListener(null)
+            // the views are reused on every keystroke; a chip still springing in must not be
+            // re-added part-way through its entrance
+            MotionSprings.cancelAndReset(word)
         }
     }
 

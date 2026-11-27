@@ -77,7 +77,7 @@ object ShippedThemes {
             ),
             KbTheme(
                 shape = ShapeTokens(keyRadiusDp = 12f, keyGapScale = 1.15f),
-                motion = MotionTokens(profile = "soft", durationMultiplier = 1.0f),
+                motion = MotionTokens(profile = "expressive", durationMultiplier = 1.0f),
             ),
         )
         "Soft Night" -> Preset(
@@ -87,7 +87,7 @@ object ShippedThemes {
             ),
             KbTheme(
                 shape = ShapeTokens(keyRadiusDp = 12f, keyGapScale = 1.15f),
-                motion = MotionTokens(profile = "soft", durationMultiplier = 1.0f),
+                motion = MotionTokens(profile = "expressive", durationMultiplier = 1.0f),
             ),
         )
         // Paper / Graphite -- warm and low contrast against a neutral dark.

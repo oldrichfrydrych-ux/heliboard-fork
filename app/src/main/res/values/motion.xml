@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-License-Identifier: GPL-3.0-only
+
+    Its own file rather than an addition to one of upstream's style files, so a monthly
+    `git merge upstream/main` has nothing to conflict with.
+-->
+<resources>
+    <!--
+        Applied to the input method window at runtime by WindowMotion, not through a theme, so
+        that a theme asking for no motion can remove it entirely by passing 0 instead.
+    -->
+    <style name="KeyboardWindowAnimation">
+        <item name="android:windowEnterAnimation">@anim/keyboard_window_enter</item>
+        <item name="android:windowExitAnimation">@anim/keyboard_window_exit</item>
+    </style>
+</resources>

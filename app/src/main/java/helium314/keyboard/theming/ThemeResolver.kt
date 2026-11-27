@@ -97,4 +97,11 @@ object ThemeResolver {
      *  [TypographyTokens.hintCentered]. */
     fun hintCentered(context: Context, builtIn: Boolean): Boolean =
         active(context)?.typography?.hintCentered ?: builtIn
+
+    /** The active theme's motion tokens, or null when no theme is active — which includes every
+     *  one of upstream's built-in colour themes. Unlike the other accessors this one hands back
+     *  the tokens rather than a resolved value, because resolving them needs the whole of
+     *  [helium314.keyboard.theming.motion.MotionSpec]: a profile name, a clamp, and the system's
+     *  animation setting. */
+    fun motion(context: Context): MotionTokens? = active(context)?.motion
 }

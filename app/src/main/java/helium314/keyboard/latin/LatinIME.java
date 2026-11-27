@@ -7,6 +7,7 @@
 package helium314.keyboard.latin;
 
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -77,6 +78,8 @@ import helium314.keyboard.latin.utils.SubtypeLocaleUtils;
 import helium314.keyboard.latin.utils.SubtypeSettings;
 import helium314.keyboard.latin.utils.SubtypeState;
 import helium314.keyboard.latin.utils.ToolbarMode;
+import helium314.keyboard.theming.motion.MotionSpec;
+import helium314.keyboard.theming.motion.WindowMotion;
 import helium314.keyboard.settings.SettingsActivity2;
 import kotlin.Unit;
 
@@ -677,6 +680,11 @@ public class LatinIME extends InputMethodService implements
         // updateSoftInputWindowLayoutParameters needs to happen after setInputView
         mKeyboardSwitcher.updateSoftInputWindowLayoutParameters();
         updateSuggestionStripView(view);
+        // the keyboard's own slide in and out: a window animation, so the platform plays both
+        // directions and the system's animation scale applies to them
+        final Dialog dialog = getWindow();
+        WindowMotion.INSTANCE.apply(dialog == null ? null : dialog.getWindow(),
+                MotionSpec.INSTANCE.of(this));
     }
 
     public void updateSuggestionStripView(View view) {

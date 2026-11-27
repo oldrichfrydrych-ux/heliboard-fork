@@ -41,6 +41,9 @@ import helium314.keyboard.latin.suggestions.MoreSuggestions;
 import helium314.keyboard.latin.suggestions.MoreSuggestionsView;
 import helium314.keyboard.latin.utils.TypefaceUtils;
 import helium314.keyboard.theming.ThemeResolver;
+import helium314.keyboard.theming.motion.KeyMotion;
+import helium314.keyboard.theming.motion.MotionSpec;
+import helium314.keyboard.theming.motion.MotionSprings;
 
 import java.util.HashSet;
 
@@ -74,6 +77,13 @@ public class KeyboardView extends View {
      *  through KeyboardSwitcher.setThemeNeedsReload, which rebuilds the view, so this cannot go
      *  stale. */
     private boolean mCenteredHints = true;
+    /** Per view, never static: {@link Key} has value equality on position and code, so the main
+     *  keyboard and an open accent panel would collide in a shared map. */
+    private final KeyMotion mKeyMotion =
+            new KeyMotion(MotionSprings.INSTANCE.getRealDriver(), this::invalidateKeyForMotion);
+    /** Fraction of a key's size to widen its dirty rect by while a press spring runs, covering the
+     *  release overshoot past full size. */
+    private static final float MOTION_OVERSHOOT_RATIO = 0.02f;
 
     // The maximum key label width in the proportion to the key width.
     private static final float MAX_LABEL_RATIO = 0.90f;
@@ -203,6 +213,47 @@ public class KeyboardView extends View {
                 : Settings.getValues().mFontSizeMultiplier;
         mHintFontSizeMultiplier = Settings.getValues().mHintFontSizeMultiplier;
         mCenteredHints = ThemeResolver.INSTANCE.hintCentered(getContext(), true);
+        mKeyMotion.clear(); // the old keyboard's keys are gone; nothing may still be springing
+        mKeyMotion.setMotion(MotionSpec.INSTANCE.of(getContext()));
+    }
+
+    /** The motion state of this view's keys, for subclasses that drive it from their own press
+     *  path — see {@code PopupKeysKeyboardView}. */
+    @NonNull
+    protected KeyMotion getKeyMotion() {
+        return mKeyMotion;
+    }
+
+    /**
+     * Repaints a key that a spring moved.
+     *
+     * A key being scaled overshoots past its own rectangle on release, and
+     * {@link #invalidateKey} dirties exactly that rectangle, so the last pixel would be clipped;
+     * hence the widened rect. A key being offset vertically travels much further than that, and
+     * only ever as part of a whole-keyboard entrance, so that case just repaints everything.
+     */
+    private void invalidateKeyForMotion(@NonNull final Key key) {
+        if (mInvalidateAllKeys) {
+            return;
+        }
+        if (mKeyMotion.offsetYOf(key) != 0.0f) {
+            invalidateAllKeys();
+            return;
+        }
+        mInvalidatedKeys.add(key);
+        final int pad = motionPad(key);
+        final int x = key.getX() + getPaddingLeft();
+        final int y = key.getY() + getPaddingTop();
+        invalidate(x - pad, y - pad, x + key.getWidth() + pad, y + key.getHeight() + pad);
+    }
+
+    private int motionPad(@NonNull final Key key) {
+        return (int) Math.ceil(Math.max(key.getWidth(), key.getHeight()) * MOTION_OVERSHOOT_RATIO) + 1;
+    }
+
+    /** Whether a spring is currently moving this key away from where it was laid out. */
+    private boolean hasMotion(@NonNull final Key key) {
+        return mKeyMotion.scaleOf(key) != 1.0f || mKeyMotion.offsetYOf(key) != 0.0f;
     }
 
     /**
@@ -319,7 +370,12 @@ public class KeyboardView extends View {
                     // Need to redraw key's background on {@link #mOffscreenBuffer}.
                     final int x = key.getX() + getPaddingLeft();
                     final int y = key.getY() + getPaddingTop();
-                    mClipRect.set(x, y, x + key.getWidth(), y + key.getHeight());
+                    // a key a spring has moved paints past its own rect, so the area cleared
+                    // behind it has to match the widened dirty rect -- same condition as
+                    // invalidateKeyForMotion uses, or the two disagree on the frame an entry is
+                    // dropped and stale paint survives on the buffer
+                    final int pad = hasMotion(key) ? motionPad(key) : 0;
+                    mClipRect.set(x - pad, y - pad, x + key.getWidth() + pad, y + key.getHeight() + pad);
                     canvas.save();
                     canvas.clipRect(mClipRect);
                     canvas.drawColor(Color.BLACK, PorterDuff.Mode.CLEAR);
@@ -340,6 +396,16 @@ public class KeyboardView extends View {
         final int keyDrawY = key.getY() + getPaddingTop();
         canvas.translate(keyDrawX, keyDrawY);
 
+        // The keyboard is one canvas with no view per key, so a key that moves moves here.
+        final float motionScale = mKeyMotion.scaleOf(key);
+        final float motionOffsetY = mKeyMotion.offsetYOf(key);
+        final boolean moved = motionScale != 1.0f || motionOffsetY != 0.0f;
+        if (moved) {
+            canvas.save();
+            canvas.translate(0.0f, motionOffsetY);
+            canvas.scale(motionScale, motionScale, key.getDrawWidth() / 2.0f, key.getHeight() / 2.0f);
+        }
+
         final KeyVisualAttributes attr = key.getVisualAttributes();
         // don't use the raw key height, linear font scaling with height is too extreme
         final KeyDrawParams params = mKeyDrawParams.mayCloneAndUpdateParams((int) (key.getHeight() * mKeyScaleForText), attr);
@@ -352,6 +418,9 @@ public class KeyboardView extends View {
         }
         onDrawKeyTopVisuals(key, canvas, paint, params);
 
+        if (moved) {
+            canvas.restore();
+        }
         canvas.translate(-keyDrawX, -keyDrawY);
     }
 
@@ -649,6 +718,7 @@ public class KeyboardView extends View {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        mKeyMotion.clear();
         freeOffscreenBuffer();
     }
 

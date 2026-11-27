@@ -123,4 +123,14 @@ class ShippedThemesTest {
         ShippedThemes.resetAll(context)
         assertNotNull(ThemeStore.get(context, "Graphite"))
     }
+
+    /** The presets were seeded with "soft" before the motion work existed. MotionSpec still
+     *  accepts that name, because those themes are on the phone, but what is written from now on
+     *  is the canonical one. */
+    @Test fun softPresetsNameTheProfileCanonically() {
+        ShippedThemes.resetAll(context)
+        listOf("Soft Lavender", "Soft Night").forEach { name ->
+            assertEquals("expressive", ThemeStore.get(context, name)?.motion?.profile)
+        }
+    }
 }

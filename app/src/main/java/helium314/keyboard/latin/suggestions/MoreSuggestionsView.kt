@@ -32,6 +32,10 @@ class MoreSuggestionsView @JvmOverloads constructor(
     defStyle: Int = R.attr.popupKeysKeyboardViewStyle
 ) : PopupKeysKeyboardView(context, attrs, defStyle) {
 
+    /** This is a list of words, not a keyboard: the accent panel's scale-up and per-key rise are
+     *  not for it. The spec excludes it by name. */
+    override fun animatesPanelKeys() = false
+
     private val moreSuggestionsListener = object : KeyboardActionListener.Adapter() {
         override fun onCancelInput() {
             dismissPopupKeysPanel()

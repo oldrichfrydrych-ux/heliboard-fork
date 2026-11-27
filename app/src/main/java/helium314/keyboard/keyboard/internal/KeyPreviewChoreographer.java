@@ -16,6 +16,11 @@ import helium314.keyboard.latin.common.Colors;
 import helium314.keyboard.latin.common.CoordinateUtils;
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.utils.ViewLayoutUtils;
+import helium314.keyboard.theming.motion.Motion;
+import helium314.keyboard.theming.motion.MotionSprings;
+import helium314.keyboard.theming.motion.SpringRole;
+
+import kotlin.Unit;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -35,17 +40,29 @@ public final class KeyPreviewChoreographer {
 
     private final KeyPreviewDrawParams mParams;
 
+    /** Null until the owning view resolves it; set once per keyboard, not per preview, because a
+     *  preview is shown on every keystroke and resolving reads preferences. */
+    private Motion mMotion;
+
     public KeyPreviewChoreographer(final KeyPreviewDrawParams params) {
         mParams = params;
+    }
+
+    public void setMotion(final Motion motion) {
+        mMotion = motion;
     }
 
     public KeyPreviewView getKeyPreviewView(final Key key, final ViewGroup placerView) {
         KeyPreviewView keyPreviewView = mShowingKeyPreviewViews.remove(key);
         if (keyPreviewView != null) {
+            // already on screen for this key, possibly still springing in
+            MotionSprings.INSTANCE.cancelAndReset(keyPreviewView);
             return keyPreviewView;
         }
         keyPreviewView = mFreeKeyPreviewViews.poll();
         if (keyPreviewView != null) {
+            // may still be animating out; a half-scaled bubble must not arrive at the next key
+            MotionSprings.INSTANCE.cancelAndReset(keyPreviewView);
             return keyPreviewView;
         }
         final Context context = placerView.getContext();
@@ -67,8 +84,23 @@ public final class KeyPreviewChoreographer {
         if (keyPreviewView == null) {
             return;
         }
-        // Dismiss preview
+        // Dismiss preview. It leaves the showing map at once, so isShowingKeyPreview stays
+        // truthful, but it is not recycled until it has finished animating out -- a view handed
+        // back to the free list mid-animation would arrive at the next key still shrinking.
         mShowingKeyPreviewViews.remove(key);
+        if (mMotion == null) {
+            recycleKeyPreview(keyPreviewView);
+            return;
+        }
+        MotionSprings.INSTANCE.springOut(keyPreviewView, mMotion, 0.8f, 0.0f,
+                SpringRole.SPATIAL_FAST, SpringRole.EFFECTS_FAST,
+                () -> {
+                    recycleKeyPreview(keyPreviewView);
+                    return Unit.INSTANCE;
+                });
+    }
+
+    private void recycleKeyPreview(final KeyPreviewView keyPreviewView) {
         keyPreviewView.setTag(null);
         keyPreviewView.setVisibility(View.INVISIBLE);
         mFreeKeyPreviewViews.add(keyPreviewView);
@@ -123,6 +155,13 @@ public final class KeyPreviewChoreographer {
     void showKeyPreview(final Key key, final KeyPreviewView keyPreviewView) {
         keyPreviewView.setVisibility(View.VISIBLE);
         mShowingKeyPreviewViews.put(key, keyPreviewView);
+        if (mMotion == null) {
+            return;
+        }
+        // pops up from the key's top edge: placeKeyPreview has already set the pivot to bottom
+        // centre, which is the prototype's transform-origin: 50% 100%
+        MotionSprings.INSTANCE.springIn(keyPreviewView, mMotion, 0.55f, 12.0f, null, 0L,
+                SpringRole.SPATIAL_FAST, SpringRole.EFFECTS_FAST);
     }
 
 }

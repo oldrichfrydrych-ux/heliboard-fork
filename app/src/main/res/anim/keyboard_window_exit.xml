@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-License-Identifier: GPL-3.0-only
+
+    The keyboard leaving. Shorter than the entrance and accelerating out of the way, because
+    nothing is waiting on it: once you have dismissed the keyboard you want the screen back.
+-->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:interpolator/accelerate_quad"
+    android:shareInterpolator="true" >
+
+    <translate
+        android:fromYDelta="0"
+        android:toYDelta="9%p"
+        android:duration="110" />
+
+    <alpha
+        android:fromAlpha="1.0"
+        android:toAlpha="0.0"
+        android:duration="110" />
+</set>
