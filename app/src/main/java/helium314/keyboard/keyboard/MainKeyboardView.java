@@ -308,6 +308,9 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         super.setKeyboard(keyboard);
         mKeyDetector.setKeyboard(
                 keyboard, -getPaddingLeft(), -getPaddingTop() + getVerticalCorrection());
+        // super.setKeyboard has just resolved it; the choreographer gets it from there rather than
+        // reading preferences again on every keystroke
+        mKeyPreviewChoreographer.setMotion(getKeyMotion().getMotion());
         PointerTracker.setKeyDetector(mKeyDetector);
         mPopupKeysKeyboardCache.clear();
 
