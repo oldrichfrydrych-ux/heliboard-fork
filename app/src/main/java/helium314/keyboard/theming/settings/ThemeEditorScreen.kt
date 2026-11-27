@@ -4,6 +4,7 @@ package helium314.keyboard.theming.settings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +37,7 @@ import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SearchSettingsScreen
+import helium314.keyboard.settings.filePicker
 import helium314.keyboard.settings.preferences.PreferenceCategory
 import helium314.keyboard.theming.KbTheme
 import helium314.keyboard.theming.KbThemeFile
@@ -260,6 +262,18 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
 
             PreferenceCategory(stringResource(R.string.theming_category_share))
             val copied = stringResource(R.string.theming_export_copied)
+            val saved = stringResource(R.string.theming_export_saved)
+            val writeFailed = stringResource(R.string.theming_export_failed)
+            // the same generic picker upstream uses for opening, pointed at a create-document
+            // intent: it only hands back the chosen Uri, so it serves either direction
+            val saveFilePicker = filePicker { uri ->
+                val wrote = runCatching {
+                    ctx.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(KbThemeFile.encode(ctx, themeName).toByteArray())
+                    } ?: error("no output stream for $uri")
+                }.isSuccess
+                Toast.makeText(ctx, if (wrote) saved else writeFailed, Toast.LENGTH_SHORT).show()
+            }
             Button(
                 onClick = {
                     val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -271,6 +285,18 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                 enabled = editable,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             ) { Text(stringResource(R.string.theming_export)) }
+            Button(
+                onClick = {
+                    saveFilePicker.launch(
+                        Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("application/json") // .kbtheme is not a registered type
+                            .putExtra(Intent.EXTRA_TITLE, "$themeName.kbtheme")
+                    )
+                },
+                enabled = editable,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            ) { Text(stringResource(R.string.theming_export_file)) }
             Text(
                 stringResource(R.string.theming_export_note),
                 style = MaterialTheme.typography.bodySmall,

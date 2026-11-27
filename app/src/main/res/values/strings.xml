@@ -863,6 +863,9 @@ New dictionary:
     <string name="theming_export">Copy this theme</string>
     <string name="theming_export_note">Copies the whole theme — colours, shape, typography and motion — as a .kbtheme. Paste it back with Load in Theme colors, here or on another phone.</string>
     <string name="theming_export_copied">Theme copied</string>
+    <string name="theming_export_file">Save as file</string>
+    <string name="theming_export_saved">Theme saved</string>
+    <string name="theming_export_failed">Could not write the file</string>
     <string name="theming_reset_presets">Reset shipped presets</string>
     <string name="theming_reset_presets_note">Puts all six presets back to their original values, including any you have edited or deleted.</string>
     <!-- Menu item to turn the text expander off, shown when it is currently on -->
