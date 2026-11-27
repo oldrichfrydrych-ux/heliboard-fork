@@ -849,6 +849,12 @@ New dictionary:
     <string name="theming_hint_size">Hint size</string>
     <string name="theming_hint_centered">Centre hints</string>
     <string name="theming_hint_centered_note">Draws the accented letter above the key label instead of in the top-right corner.</string>
+    <string name="theming_category_motion">Motion</string>
+    <string name="theming_motion_profile">Profile</string>
+    <string name="theming_motion_expressive">Expressive</string>
+    <string name="theming_motion_standard">Standard</string>
+    <string name="theming_motion_none">None</string>
+    <string name="theming_motion_speed">Speed</string>
     <string name="theming_mode_follow_system">Follow system</string>
     <string name="theming_mode_always_light">Always light</string>
     <string name="theming_mode_always_dark">Always dark</string>
