@@ -61,6 +61,7 @@ import helium314.keyboard.settings.filePicker
 import helium314.keyboard.latin.utils.previewDark
 import helium314.keyboard.settings.screens.SaveThoseColors
 import helium314.keyboard.settings.contentTextDirectionStyle
+import helium314.keyboard.theming.ShippedThemes
 import helium314.keyboard.theming.ThemeStore
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
@@ -80,6 +81,13 @@ fun ColorThemePickerDialog(
     val b = (LocalContext.current.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
     if ((b?.value ?: 0) < 0)
         Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
+
+    // The fork's presets are seeded here because this is the screen where a theme is actually
+    // picked, so it is the one place they must exist by. Synchronous in composition, before the
+    // list below is read, so they show on the very first open. seedIfNeeded skips any preset
+    // whose colours already exist, so it never overwrites an edit.
+    val seedContext = LocalContext.current
+    remember { ShippedThemes.seedIfNeeded(seedContext) }
 
     val defaultColors = KeyboardTheme.getAvailableDefaultColors(prefs, isNight)
 
