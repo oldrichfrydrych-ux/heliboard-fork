@@ -46,6 +46,9 @@ import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.settings.SettingsValues;
 import helium314.keyboard.latin.utils.ResourceUtils;
 import helium314.keyboard.latin.utils.ViewLayoutUtils;
+import helium314.keyboard.theming.motion.Motion;
+import helium314.keyboard.theming.motion.MotionSprings;
+import helium314.keyboard.theming.motion.SpringRole;
 
 import java.util.ArrayList;
 
@@ -70,6 +73,8 @@ final class SuggestionStripLayoutHelper {
     // increase towards the right for LTR scripts and the left for RTL scripts, starting with 0.
     // The position of the most important suggestion is in {@link #mCenterPositionInStrip}
     private final ArrayList<TextView> mWordViews;
+    /** Set once by the strip, not resolved here: this class lays out on every keystroke. */
+    private Motion mMotion;
     private final ArrayList<View> mDividerViews;
     private final ArrayList<TextView> mDebugInfoViews;
 
@@ -316,6 +321,25 @@ final class SuggestionStripLayoutHelper {
      * @param placerView the view where the debug info will be placed.
      * @return the start index of more suggestions.
      */
+    public void setMotion(final Motion motion) {
+        mMotion = motion;
+    }
+
+    /**
+     * Rises one suggestion into place.
+     *
+     * The index is the chip's position in the strip, not its index among the strip's children: the
+     * centre word is added first, so the two differ.
+     */
+    private void springChipIn(final TextView wordView, final int positionInStrip) {
+        if (mMotion == null) {
+            return;
+        }
+        MotionSprings.INSTANCE.springIn(wordView, mMotion, null, 8.0f, null,
+                mMotion.staggerMs(positionInStrip), SpringRole.SPATIAL_DEFAULT,
+                SpringRole.EFFECTS_DEFAULT);
+    }
+
     public int layoutAndReturnStartIndexOfMoreSuggestions(Context context, SuggestedWords suggestedWords,
                                                           ViewGroup stripView, ViewGroup placerView) {
         if (suggestedWords instanceof PunctuationSuggestions punc) {
@@ -336,6 +360,7 @@ final class SuggestionStripLayoutHelper {
             mMoreSuggestionsAvailable = (wordCountToShow > countInStrip);
             layoutWord(context, mCenterPositionInStrip, stripWidth - mPadding);
             stripView.addView(centerWordView);
+            springChipIn(centerWordView, 0);
             setLayoutWeight(centerWordView, 1.0f, ViewGroup.LayoutParams.MATCH_PARENT);
             if (SuggestionStripView.DEBUG_SUGGESTIONS) {
                 layoutDebugInfo(mCenterPositionInStrip, placerView, stripWidth);
@@ -359,6 +384,7 @@ final class SuggestionStripLayoutHelper {
             final int width = getSuggestionWidth(positionInStrip, stripWidth);
             final TextView wordView = layoutWord(context, positionInStrip, width);
             stripView.addView(wordView);
+            springChipIn(wordView, positionInStrip);
             setLayoutWeight(wordView, getSuggestionWeight(positionInStrip), ViewGroup.LayoutParams.MATCH_PARENT);
             x += wordView.getMeasuredWidth();
 
