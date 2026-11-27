@@ -29,6 +29,17 @@ public interface DrawingProxy {
     void onKeyReleased(@NonNull Key key, boolean withAnimation);
 
     /**
+     * Called for the key the pointer is actually on, as distinct from {@link #onKeyPressed}, which
+     * also fires for every other shift key and for alt-code siblings. Not called during gesture
+     * typing, where the trail is the feedback.
+     * @param key the {@link Key} under the pointer.
+     */
+    void onPrimaryKeyPressed(@NonNull Key key);
+
+    /** The counterpart of {@link #onPrimaryKeyPressed}. */
+    void onPrimaryKeyReleased(@NonNull Key key);
+
+    /**
      * Start showing popup keys keyboard of a key that is being long pressed.
      * @param key the {@link Key} that is being long pressed and showing popup keys keyboard.
      * @param tracker the {@link PointerTracker} that detects this long pressing.

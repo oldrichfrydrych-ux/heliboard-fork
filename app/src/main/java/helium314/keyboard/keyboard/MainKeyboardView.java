@@ -372,6 +372,18 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         }
     }
 
+    // Implements {@link DrawingProxy#onPrimaryKeyPressed(Key)}.
+    @Override
+    public void onPrimaryKeyPressed(@NonNull final Key key) {
+        getKeyMotion().press(key);
+    }
+
+    // Implements {@link DrawingProxy#onPrimaryKeyReleased(Key)}.
+    @Override
+    public void onPrimaryKeyReleased(@NonNull final Key key) {
+        getKeyMotion().release(key);
+    }
+
     private void showKeyPreview(@NonNull final Key key) {
         locatePreviewPlacerView();
         getLocationInWindow(mOriginCoords);

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.theming.motion
 
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.FloatValueHolder
@@ -22,10 +24,13 @@ fun interface Cancellable {
  * tested here.
  */
 fun interface SpringDriver {
+    /** [delayMs] is how long to wait before the spring starts — a stagger step, not part of the
+     *  spring. Cancelling before it fires must stop it from firing. */
     fun start(
         from: Float,
         to: Float,
         spec: SpringSpec,
+        delayMs: Long,
         onValue: (Float) -> Unit,
         onEnd: () -> Unit,
     ): Cancellable
@@ -55,6 +60,9 @@ object MotionSprings {
 
     private val inFlight = WeakHashMap<View, InFlight>()
 
+    /** For [realDriver]'s staggered starts, which have no view to post on. */
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
     /** A [SpringForce] carrying this spec's character. The caller sets the final position. */
     fun springForce(spec: SpringSpec): SpringForce = SpringForce().apply {
         dampingRatio = spec.dampingRatio
@@ -68,13 +76,22 @@ object MotionSprings {
      * somebody who is already cleaning up after it, and calling back into that cleanup from here
      * would re-enter it.
      */
-    val realDriver = SpringDriver { from, to, spec, onValue, onEnd ->
+    val realDriver = SpringDriver { from, to, spec, delayMs, onValue, onEnd ->
         val animation = SpringAnimation(FloatValueHolder(from))
         animation.spring = springForce(spec).apply { finalPosition = to }
         animation.addUpdateListener { _, value, _ -> onValue(value) }
         animation.addEndListener { _, canceled, _, _ -> if (!canceled) onEnd() }
-        animation.start()
-        Cancellable { animation.cancel() }
+        if (delayMs <= 0L) {
+            animation.start()
+            Cancellable { animation.cancel() }
+        } else {
+            val start = Runnable { animation.start() }
+            mainHandler.postDelayed(start, delayMs)
+            Cancellable {
+                mainHandler.removeCallbacks(start)
+                animation.cancel()
+            }
+        }
     }
 
     /** The delay before each of [count] siblings starts, one step apart until the cap. */

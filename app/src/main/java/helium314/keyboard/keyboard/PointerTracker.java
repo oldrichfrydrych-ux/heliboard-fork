@@ -429,6 +429,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
 
         sDrawingProxy.onKeyReleased(key, withAnimation);
+        // unguarded by sInGesture on purpose: a key pressed before a gesture began still has to be
+        // let go of, and releasing one that never sprang is a no-op
+        sDrawingProxy.onPrimaryKeyReleased(key);
 
         if (key.isShift()) {
             for (final Key shiftKey : mKeyboard.mShiftKeys) {
@@ -471,6 +474,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
 
         final boolean noKeyPreview = sInGesture || needsToSuppressKeyPreviewPopup(eventTime);
         sDrawingProxy.onKeyPressed(key, !noKeyPreview);
+        // the key under the pointer, which the sibling calls below are not
+        if (!sInGesture) sDrawingProxy.onPrimaryKeyPressed(key);
 
         if (key.isShift()) {
             for (final Key shiftKey : mKeyboard.mShiftKeys) {
