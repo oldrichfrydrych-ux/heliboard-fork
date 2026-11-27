@@ -27,8 +27,15 @@ import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.RichInputMethodManager;
 import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.common.CoordinateUtils;
+import helium314.keyboard.theming.motion.Motion;
+import helium314.keyboard.theming.motion.MotionSprings;
+import helium314.keyboard.theming.motion.SpringRole;
 import kotlin.Unit;
 import kotlin.jvm.functions.Function1;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * A view that renders a virtual {@link PopupKeysKeyboard}. It handles rendering of keys and
@@ -179,6 +186,7 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
         mOriginX = panelFinalX;
         mOriginY = y + container.getPaddingTop() + (int) getY();
         controller.onShowPopupKeysPanel(this);
+        springPanelIn(container);
         final PopupKeysKeyboardAccessibilityDelegate accessibilityDelegate = mAccessibilityDelegate;
         if (accessibilityDelegate != null
                 && AccessibilityUtils.Companion.getInstance().isAccessibilityEnabled()) {
@@ -266,13 +274,46 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
         return newKey;
     }
 
+    /**
+     * Scales the panel up from its bottom edge while its keys rise in, one after another.
+     *
+     * The container is what moves, not this view: this view's own translationX is how the panel is
+     * positioned against the key that opened it. The accent keys are canvas-drawn like any other
+     * keyboard's, so their rise goes through {@link KeyMotion} rather than view properties, and
+     * they do not fade individually — the container's alpha covers all of them at once, and there
+     * is no per-key alpha on the canvas.
+     */
+    private void springPanelIn(final View container) {
+        final Motion motion = getKeyMotion().getMotion();
+        if (!motion.getEnabled()) {
+            return;
+        }
+        MotionSprings.INSTANCE.cancelAndReset(container);
+        container.setPivotX(container.getMeasuredWidth() / 2.0f);
+        container.setPivotY(container.getMeasuredHeight());
+        MotionSprings.INSTANCE.springIn(container, motion, 0.7f, null, null, 0L,
+                SpringRole.SPATIAL_DEFAULT, SpringRole.EFFECTS_DEFAULT);
+        final Keyboard keyboard = getKeyboard();
+        if (keyboard == null) {
+            return;
+        }
+        // one group per key, so every accent gets its own stagger step
+        final List<List<Key>> groups = new ArrayList<>();
+        for (final Key key : keyboard.getSortedKeys()) {
+            groups.add(Collections.singletonList(key));
+        }
+        getKeyMotion().rise(groups, 10.0f);
+    }
+
     private void updateReleaseKeyGraphics(final Key key) {
         key.onReleased();
+        getKeyMotion().release(key);
         invalidateKey(key);
     }
 
     private void updatePressKeyGraphics(final Key key) {
         key.onPressed();
+        getKeyMotion().press(key);
         invalidateKey(key);
     }
 
