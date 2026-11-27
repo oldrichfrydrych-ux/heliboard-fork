@@ -63,6 +63,7 @@ import helium314.keyboard.settings.screens.SaveThoseColors
 import helium314.keyboard.settings.contentTextDirectionStyle
 import helium314.keyboard.theming.ShippedThemes
 import helium314.keyboard.theming.ThemeStore
+import helium314.keyboard.theming.settings.ThemeThumbnail
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -129,7 +130,7 @@ fun ColorThemePickerDialog(
                         if (item == "") {
                             AddColorRow(onDismissRequest, userColors, targetScreen, setting.key)
                         } else {
-                            ColorItemRow(onDismissRequest, item, item == selectedColor, item in userColors, targetScreen, setting.key)
+                            ColorItemRow(onDismissRequest, item, item == selectedColor, item in userColors, targetScreen, setting.key, isNight)
                         }
                     }
                 }
@@ -208,7 +209,7 @@ private fun AddColorRow(onDismissRequest: () -> Unit, userColors: Collection<Str
 }
 
 @Composable
-private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected: Boolean, isUser: Boolean, targetScreen: String, prefKey: String) {
+private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected: Boolean, isUser: Boolean, targetScreen: String, prefKey: String, isNight: Boolean) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
     Row(
@@ -231,6 +232,9 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
                 KeyboardSwitcher.getInstance().setThemeNeedsReload()
             }
         )
+        // a name says nothing about what a theme looks like; this is the slot being picked for,
+        // so a theme that only makes sense at night is shown as it will actually be drawn
+        ThemeThumbnail(item, isNight)
         Text(
             text = item.getStringResourceOrName("theme_name_", ctx),
             style = MaterialTheme.typography.bodyLarge,

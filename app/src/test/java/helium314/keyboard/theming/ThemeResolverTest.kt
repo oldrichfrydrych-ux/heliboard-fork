@@ -101,6 +101,26 @@ class ThemeResolverTest {
         assertEquals("Day", ThemeResolver.activeThemeName(context))
     }
 
+    // hintCentered is the one token whose fall-through is the fork's own behaviour rather than
+    // upstream's, so these pin both directions of that.
+    @Test fun hintCenteredFallsThroughToTheForksDefault() {
+        assertEquals(true, ThemeResolver.hintCentered(context, true))
+    }
+
+    @Test fun themeCanPutTheHintBackInTheCorner() {
+        ThemeStore.put(context, "T", KbTheme(typography = TypographyTokens(hintCentered = false)))
+        context.prefs().edit { putString(Settings.PREF_THEME_COLORS, "T") }
+        assertEquals(false, ThemeResolver.hintCentered(context, true))
+    }
+
+    /** A theme that sets other typography but is silent on placement must not be read as "corner":
+     *  null and false have to stay distinguishable, same as every other token. */
+    @Test fun silenceOnHintPlacementIsNotTheSameAsFalse() {
+        ThemeStore.put(context, "T", KbTheme(typography = TypographyTokens(hintScale = 1.2f)))
+        context.prefs().edit { putString(Settings.PREF_THEME_COLORS, "T") }
+        assertEquals(true, ThemeResolver.hintCentered(context, true))
+    }
+
     private fun putBothSlots() {
         ThemeStore.put(context, "Day", KbTheme(shape = ShapeTokens(keyGapScale = 1.1f)))
         ThemeStore.put(context, "Night", KbTheme(shape = ShapeTokens(keyGapScale = 1.9f)))

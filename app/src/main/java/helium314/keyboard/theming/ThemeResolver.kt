@@ -90,4 +90,11 @@ object ThemeResolver {
 
     fun hintScale(context: Context, builtIn: Float): Float =
         active(context)?.typography?.hintScale ?: builtIn
+
+    /** Whether the more-keys hint is centred above the key label instead of being tucked into the
+     *  key's top-right corner. Unlike every other accessor here, the [builtIn] its callers pass
+     *  is the *fork's* default (`true`), not upstream's behaviour — see
+     *  [TypographyTokens.hintCentered]. */
+    fun hintCentered(context: Context, builtIn: Boolean): Boolean =
+        active(context)?.typography?.hintCentered ?: builtIn
 }

@@ -40,6 +40,7 @@ import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.suggestions.MoreSuggestions;
 import helium314.keyboard.latin.suggestions.MoreSuggestionsView;
 import helium314.keyboard.latin.utils.TypefaceUtils;
+import helium314.keyboard.theming.ThemeResolver;
 
 import java.util.HashSet;
 
@@ -68,6 +69,11 @@ public class KeyboardView extends View {
     private float mKeyScaleForText;
     protected float mFontSizeMultiplier;
     protected float mHintFontSizeMultiplier;
+    /** Read once per keyboard rather than per key: onDrawKeyTopVisuals runs for every key of
+     *  every draw, and resolving a theme reads preferences and parses JSON. A theme change goes
+     *  through KeyboardSwitcher.setThemeNeedsReload, which rebuilds the view, so this cannot go
+     *  stale. */
+    private boolean mCenteredHints = true;
 
     // The maximum key label width in the proportion to the key width.
     private static final float MAX_LABEL_RATIO = 0.90f;
@@ -196,6 +202,7 @@ public class KeyboardView extends View {
                 ? (Settings.getValues().mEmojiKeyFit ? 1 : Settings.getValues().mFontSizeMultiplierEmoji)
                 : Settings.getValues().mFontSizeMultiplier;
         mHintFontSizeMultiplier = Settings.getValues().mHintFontSizeMultiplier;
+        mCenteredHints = ThemeResolver.INSTANCE.hintCentered(getContext(), true);
     }
 
     /**
@@ -466,6 +473,9 @@ public class KeyboardView extends View {
             final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
             final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
             final boolean isFunctionalKeyAndRoundedStyle = mColors.getThemeStyle().equals(STYLE_ROUNDED) && key.hasFunctionalBackground();
+            // A centred hint is only drawn for the plain hint letter, so the corner insets that
+            // the rounded style applies to that case are skipped with it.
+            final boolean centre = mCenteredHints && !key.hasHintLabel() && !key.hasShiftedLetterHint();
             final float hintX, hintBaseline;
             if (key.hasHintLabel()) {
                 // The hint label is placed just right of the key label. Used mainly on
@@ -493,18 +503,25 @@ public class KeyboardView extends View {
                 final float hintDigitWidth = TypefaceUtils.getReferenceDigitWidth(paint);
                 final float hintLabelWidth = TypefaceUtils.getStringWidth(hintLabel, paint);
                 hintBaseline = -paint.ascent();
-                hintX = isFunctionalKeyAndRoundedStyle
-                        ? keyWidth - hintBaseline
-                        : keyWidth - mKeyHintLetterPadding - Math.max(hintDigitWidth, hintLabelWidth) / 2.0f;
+                if (centre) {
+                    // This fork centres the hint above the label instead; see
+                    // TypographyTokens.hintCentered.
+                    hintX = centerX;
+                } else if (isFunctionalKeyAndRoundedStyle) {
+                    hintX = keyWidth - hintBaseline;
+                } else {
+                    hintX = keyWidth - mKeyHintLetterPadding - Math.max(hintDigitWidth, hintLabelWidth) / 2.0f;
+                }
                 paint.setTextAlign(Align.CENTER);
             }
-            final float adjustmentY = isFunctionalKeyAndRoundedStyle
+            final float adjustmentY = (isFunctionalKeyAndRoundedStyle && !centre)
                     ? hintBaseline * 0.5f
                     : params.mHintLabelVerticalAdjustment * labelCharHeight;
             canvas.drawText(hintLabel, 0, hintLabel.length(), hintX, hintBaseline + adjustmentY, paint);
         } else if (hintIcon != null) {
             int iconSize = (int) (key.selectHintTextSize(params) * mHintFontSizeMultiplier);
             boolean isFunctionalKeyAndRoundedStyle = mColors.getThemeStyle().equals(STYLE_ROUNDED) && (key.hasFunctionalBackground() || key.hasActionKeyBackground());
+            final boolean centre = mCenteredHints && !key.hasHintLabel() && !key.hasShiftedLetterHintIcon();
             float hintX, hintBaseline;
             if (key.hasHintLabel()) {
                 // The hint icon is placed just right of the key label. Used mainly on "phone number" layout.
@@ -518,11 +535,15 @@ public class KeyboardView extends View {
             } else { // key.hasHintLetter()
                 // The hint letter is placed at top-right corner of the key. Used mainly on phone.
                 hintBaseline = 0;
-                hintX = isFunctionalKeyAndRoundedStyle
-                        ? keyWidth - iconSize * 1.5f
-                        : keyWidth - mKeyHintLetterPadding - iconSize;
+                if (centre) {
+                    hintX = centerX - iconSize / 2.0f; // drawIcon takes the icon's left edge
+                } else if (isFunctionalKeyAndRoundedStyle) {
+                    hintX = keyWidth - iconSize * 1.5f;
+                } else {
+                    hintX = keyWidth - mKeyHintLetterPadding - iconSize;
+                }
             }
-            float adjustmentY = isFunctionalKeyAndRoundedStyle
+            float adjustmentY = (isFunctionalKeyAndRoundedStyle && !centre)
                                       ? iconSize * 0.5f
                                       : params.mHintLabelVerticalAdjustment * iconSize;
             hintIcon.setColorFilter(key.selectHintTextColor(params), PorterDuff.Mode.MULTIPLY);

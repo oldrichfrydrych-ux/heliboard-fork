@@ -847,6 +847,8 @@ New dictionary:
     <string name="theming_keyboard_height">Keyboard height</string>
     <string name="theming_label_size">Label size</string>
     <string name="theming_hint_size">Hint size</string>
+    <string name="theming_hint_centered">Centre hints</string>
+    <string name="theming_hint_centered_note">Draws the accented letter above the key label instead of in the top-right corner.</string>
     <string name="theming_mode_follow_system">Follow system</string>
     <string name="theming_mode_always_light">Always light</string>
     <string name="theming_mode_always_dark">Always dark</string>

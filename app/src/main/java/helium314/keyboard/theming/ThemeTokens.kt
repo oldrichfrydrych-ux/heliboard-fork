@@ -32,12 +32,19 @@ data class ShapeTokens(
 /** [labelBold] is schema-only for now, like [MotionTokens]: the key label typeface comes from
  *  `KeyVisualAttributes` via `KeyDrawParams`, which nothing here hooks, so there is no control
  *  for it and no preset sets it. It stays in the schema so a `.kbtheme` written now keeps working
- *  once a hook exists. */
+ *  once a hook exists.
+ *
+ *  [hintCentered] is the one token whose fall-through is **not** upstream's behaviour. Upstream
+ *  draws the more-keys hint -- the accented letter shown above a key -- in the key's top-right
+ *  corner; the design this fork follows centres it above the label, and that reads as the right
+ *  placement rather than as a matter of taste, so the fork's default is centred and a theme sets
+ *  `false` to get the corner back. See `KeyboardView.onDrawKeyTopVisuals`. */
 @Serializable
 data class TypographyTokens(
     val labelScale: Float? = null,
     val labelBold: Boolean? = null,
     val hintScale: Float? = null,
+    val hintCentered: Boolean? = null,
 )
 
 /** A solid colour, or a two-stop gradient. No image: background images stay global, keyed by

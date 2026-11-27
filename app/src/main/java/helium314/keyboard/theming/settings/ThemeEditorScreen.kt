@@ -18,8 +18,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -86,26 +88,13 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
         if (prefs.contains(key)) prefs.edit().remove(key).apply()
     }
 
-    val colorsOf = remember(refreshKey, editingNight) {
-        val list = KeyboardTheme.readUserColors(prefs, themeName)
-        fun c(name: String) = KeyboardTheme.determineUserColor(list, ctx, name, editingNight)
-        ThemePreviewColors(
-            background = Color(c(KeyboardTheme.COLOR_BACKGROUND)),
-            key = Color(c(KeyboardTheme.COLOR_KEYS)),
-            functionalKey = Color(c(KeyboardTheme.COLOR_FUNCTIONAL_KEYS)),
-            label = Color(c(KeyboardTheme.COLOR_TEXT)),
-            hint = Color(c(KeyboardTheme.COLOR_HINT_TEXT)),
-            accent = Color(c(KeyboardTheme.COLOR_ACCENT)),
-            suggestion = Color(c(KeyboardTheme.COLOR_SUGGESTION_TEXT)),
-        )
-    }
+    // Resolved the same way the picker's thumbnails are, through KeyboardTheme.getThemeColors, so
+    // the two never disagree about what a name looks like -- and so a built-in slot shows its real
+    // colours here instead of a derivation of its own.
+    val colorsOf = remember(refreshKey, editingNight) { themePreviewColors(ctx, themeName, editingNight) }
 
-    val labelOnKey = remember(refreshKey, editingNight) {
-        val list = KeyboardTheme.readUserColors(prefs, themeName)
-        ThemeContrast.ratio(
-            KeyboardTheme.determineUserColor(list, ctx, KeyboardTheme.COLOR_TEXT, editingNight),
-            KeyboardTheme.determineUserColor(list, ctx, KeyboardTheme.COLOR_KEYS, editingNight),
-        )
+    val labelOnKey = remember(colorsOf) {
+        colorsOf?.let { ThemeContrast.ratio(it.label.toArgb(), it.key.toArgb()) } ?: ThemeContrast.MIN_RATIO
     }
 
     val style = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)!!
@@ -127,7 +116,7 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
         settings = emptyList(),
     ) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            ThemePreview(colorsOf, theme)
+            colorsOf?.let { ThemePreview(it, theme, Modifier.fillMaxWidth()) }
 
             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 FilterChip(
@@ -210,6 +199,12 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                 clearGlobalFontOverride(Settings.PREF_HINT_FONT_SCALE)
                 save(theme.copy(typography = theme.typography.copy(hintScale = it)))
             }
+            TokenSwitch(
+                label = stringResource(R.string.theming_hint_centered),
+                note = stringResource(R.string.theming_hint_centered_note),
+                checked = theme.typography.hintCentered != false,
+                enabled = editable,
+            ) { save(theme.copy(typography = theme.typography.copy(hintCentered = it))) }
             // No "Bold labels" control: nothing reads TypographyTokens.labelBold yet. The key
             // label typeface comes from KeyVisualAttributes via KeyDrawParams, which this change
             // does not hook, so a switch here would be a knob that does nothing.
@@ -251,6 +246,29 @@ private fun modeLabel(mode: ThemeSlots.Mode): String = stringResource(
         ThemeSlots.Mode.SCHEDULE -> R.string.theming_mode_schedule
     }
 )
+
+@Composable
+private fun TokenSwitch(
+    label: String,
+    note: String?,
+    checked: Boolean,
+    enabled: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f))
+            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        }
+        if (note != null) {
+            Text(
+                note,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
 
 @Composable
 private fun TokenSlider(
