@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.theming.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +38,7 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.preferences.PreferenceCategory
 import helium314.keyboard.theming.KbTheme
+import helium314.keyboard.theming.KbThemeFile
 import helium314.keyboard.theming.ShippedThemes
 import helium314.keyboard.theming.ThemeContrast
 import helium314.keyboard.theming.ThemeDrawables
@@ -252,6 +257,25 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                     )
                 }
             }
+
+            PreferenceCategory(stringResource(R.string.theming_category_share))
+            val copied = stringResource(R.string.theming_export_copied)
+            Button(
+                onClick = {
+                    val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(
+                        ClipData.newPlainText(themeName, KbThemeFile.encode(ctx, themeName))
+                    )
+                    Toast.makeText(ctx, copied, Toast.LENGTH_SHORT).show()
+                },
+                enabled = editable,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            ) { Text(stringResource(R.string.theming_export)) }
+            Text(
+                stringResource(R.string.theming_export_note),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
 
             PreferenceCategory(stringResource(R.string.theming_category_presets))
             Button(

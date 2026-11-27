@@ -4,7 +4,6 @@ package helium314.keyboard.settings.dialogs
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -61,6 +60,7 @@ import helium314.keyboard.settings.filePicker
 import helium314.keyboard.latin.utils.previewDark
 import helium314.keyboard.settings.screens.SaveThoseColors
 import helium314.keyboard.settings.contentTextDirectionStyle
+import helium314.keyboard.theming.KbThemeFile
 import helium314.keyboard.theming.ShippedThemes
 import helium314.keyboard.theming.ThemeStore
 import helium314.keyboard.theming.settings.ThemeThumbnail
@@ -143,7 +143,7 @@ fun ColorThemePickerDialog(
         ctx.getActivity()?.contentResolver?.openInputStream(uri)?.use {
             val text = it.reader().readText()
             // theme not added when done without coroutine (maybe prefs listener is not yet registered?)
-            scope.launch { errorDialog = !loadColorString(text, prefs) }
+            scope.launch { errorDialog = !loadColorString(text, ctx) }
         }
     }
     if (showLoadDialog) {
@@ -168,7 +168,7 @@ fun ColorThemePickerDialog(
                 val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 val clip = cm.primaryClip?.takeIf { it.itemCount > 0 } ?: return@ConfirmationDialog
                 val text = clip.getItemAt(0).text
-                errorDialog = !loadColorString(text.toString(), prefs)
+                errorDialog = !loadColorString(text.toString(), ctx)
             },
             neutralButtonText = stringResource(R.string.paste)
         )
@@ -271,7 +271,12 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
 }
 
 // returns whether the string was successfully deserialized and stored in prefs
-private fun loadColorString(colorString: String, prefs: SharedPreferences): Boolean {
+private fun loadColorString(colorString: String, ctx: Context): Boolean {
+    val prefs = ctx.prefs()
+    // A .kbtheme carries the shape, typography and motion tokens as well as the colours, so it is
+    // tried first; the two formats below are colours only. Its schema check means a file meant for
+    // a later version is refused here rather than being half-read as one of them.
+    if (KbThemeFile.decodeAndStore(ctx, colorString) is KbThemeFile.ImportResult.Ok) return true
     try {
         val that = Json.decodeFromString<SaveThoseColors>(colorString)
         val themeName = KeyboardTheme.getUnusedThemeName(that.name ?: "imported colors", prefs)
