@@ -61,6 +61,9 @@ import helium314.keyboard.settings.filePicker
 import helium314.keyboard.latin.utils.previewDark
 import helium314.keyboard.settings.screens.SaveThoseColors
 import helium314.keyboard.settings.contentTextDirectionStyle
+import helium314.keyboard.theming.ShippedThemes
+import helium314.keyboard.theming.ThemeStore
+import helium314.keyboard.theming.settings.ThemeThumbnail
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -79,6 +82,13 @@ fun ColorThemePickerDialog(
     val b = (LocalContext.current.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
     if ((b?.value ?: 0) < 0)
         Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
+
+    // The fork's presets are seeded here because this is the screen where a theme is actually
+    // picked, so it is the one place they must exist by. Synchronous in composition, before the
+    // list below is read, so they show on the very first open. seedIfNeeded skips any preset
+    // whose colours already exist, so it never overwrites an edit.
+    val seedContext = LocalContext.current
+    remember { ShippedThemes.seedIfNeeded(seedContext) }
 
     val defaultColors = KeyboardTheme.getAvailableDefaultColors(prefs, isNight)
 
@@ -120,7 +130,7 @@ fun ColorThemePickerDialog(
                         if (item == "") {
                             AddColorRow(onDismissRequest, userColors, targetScreen, setting.key)
                         } else {
-                            ColorItemRow(onDismissRequest, item, item == selectedColor, item in userColors, targetScreen, setting.key)
+                            ColorItemRow(onDismissRequest, item, item == selectedColor, item in userColors, targetScreen, setting.key, isNight)
                         }
                     }
                 }
@@ -199,7 +209,7 @@ private fun AddColorRow(onDismissRequest: () -> Unit, userColors: Collection<Str
 }
 
 @Composable
-private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected: Boolean, isUser: Boolean, targetScreen: String, prefKey: String) {
+private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected: Boolean, isUser: Boolean, targetScreen: String, prefKey: String, isNight: Boolean) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
     Row(
@@ -222,6 +232,9 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
                 KeyboardSwitcher.getInstance().setThemeNeedsReload()
             }
         )
+        // a name says nothing about what a theme looks like; this is the slot being picked for,
+        // so a theme that only makes sense at night is shown as it will actually be drawn
+        ThemeThumbnail(item, isNight)
         Text(
             text = item.getStringResourceOrName("theme_name_", ctx),
             style = MaterialTheme.typography.bodyLarge,
@@ -246,6 +259,10 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
                             remove(Settings.PREF_USER_MORE_COLORS_PREFIX + item)
                             if (isSelected) remove(prefKey)
                         }
+                        // the theme's non-colour tokens are keyed by the same name, so they go
+                        // with it -- otherwise the bundle is orphaned and a later theme reusing
+                        // the name would silently inherit it
+                        ThemeStore.delete(prefs, item)
                         KeyboardSwitcher.getInstance().setThemeNeedsReload()
                     }
                 )

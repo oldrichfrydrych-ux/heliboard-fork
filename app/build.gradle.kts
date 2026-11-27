@@ -145,3 +145,21 @@ dependencies {
     testImplementation("androidx.test:runner:1.7.0")
     testImplementation("androidx.test:core:1.7.0")
 }
+
+// Robolectric refuses to emulate Android SDK 36 on Java 17 ("requires Java 21"), which made every
+// Robolectric test class fail to initialise. The app itself still compiles against Java 17
+// (compileOptions above) and CI only runs assembleDebug, so only the unit-test JVM moves to 21.
+tasks.withType<Test>().configureEach {
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+
+    // XLinkTest opens real HttpURLConnections to Codeberg and to every heli- link in README.md,
+    // and only skips itself when BUILD_TYPE is "runTests". Running the suite repeatedly during
+    // development spams those hosts -- as its own comment warns -- and once they throttle, the
+    // run hangs on sockets rather than failing. Opt in with -PskipNetworkTests to leave it out.
+    // Default behaviour is unchanged, so CI and a plain ./gradlew test still include it.
+    if (providers.gradleProperty("skipNetworkTests").isPresent) {
+        filter { excludeTestsMatching("*XLinkTest*") }
+    }
+}

@@ -22,12 +22,13 @@ import helium314.keyboard.latin.common.DefaultColors
 import helium314.keyboard.latin.common.DynamicColors
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
-import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.brightenOrDarken
 import helium314.keyboard.latin.utils.isBrightColor
 import helium314.keyboard.latin.utils.isGoodContrast
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsActivity
+import helium314.keyboard.theming.ThemeSlots
+import helium314.keyboard.theming.ThemeStore
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.EnumMap
@@ -133,8 +134,10 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         @JvmStatic
         fun getColorsForCurrentTheme(context: Context): Colors {
             val prefs = context.prefs()
-            val isNight = SettingsActivity.forceNight
-                ?: (ResourceUtils.isNight(context.resources) && prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT))
+            // forceNight is the settings screen's transient preview flag and still wins.
+            // Otherwise ThemeSlots decides, so the four-way mode and the schedule apply here too;
+            // its FOLLOW_SYSTEM branch is the expression this line used to hold.
+            val isNight = SettingsActivity.forceNight ?: ThemeSlots.isNight(context)
             val themeName = SettingsActivity.forceTheme ?: if (isNight)
                 prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)
             else
@@ -144,7 +147,10 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             return getThemeColors(themeName!!, themeStyle!!, context, prefs, isNight)
         }
 
-        private fun getThemeColors(themeName: String, themeStyle: String, context: Context, prefs: SharedPreferences, isNight: Boolean): Colors {
+        // not private: the theme picker renders a thumbnail per theme name, and this is the only
+        // place that resolves a name to what the keyboard actually draws -- including the derived
+        // built-ins and Material You, which readUserColors knows nothing about
+        fun getThemeColors(themeName: String, themeStyle: String, context: Context, prefs: SharedPreferences, isNight: Boolean): Colors {
             val hasBorders = prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
             val backgroundImage = Settings.readUserBackgroundImage(context, isNight)
             return when (themeName) {
@@ -461,6 +467,10 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                 if (prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) == from)
                     putString(Settings.PREF_THEME_COLORS_NIGHT, to)
             }
+            // A theme's non-colour tokens are keyed by the same name, so move them too. Placed
+            // after the early returns above, so a refused rename never moves the bundle. A name
+            // with no bundle is a no-op, which is the common case.
+            ThemeStore.rename(prefs, from, to)
             return true
         }
 

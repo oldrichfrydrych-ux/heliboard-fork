@@ -37,6 +37,7 @@ import androidx.core.graphics.drawable.toDrawable
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.theming.ThemeDrawables
 
 interface Colors {
     // these theme parameters should no be in here, but are still used
@@ -65,6 +66,13 @@ interface Colors {
 
     /** returns a colored drawable selected from [attr], which must contain using R.styleable.KeyboardView_* */
     fun selectAndColorDrawable(attr: TypedArray, color: ColorType): Drawable {
+        // A theme's key corner radius cannot come from these XML drawables, so it is built in
+        // code. Null unless a theme sets one and the current style can express it, in which case
+        // nothing below changes.
+        ThemeDrawables.themedKeyBackground(color, themeStyle, hasKeyBorders)?.let {
+            setColor(it, color)
+            return it
+        }
         val drawable = when (color) {
             KEY_BACKGROUND, MORE_SUGGESTIONS_WORD_BACKGROUND, ACTION_KEY_POPUP_KEYS_BACKGROUND, POPUP_KEYS_BACKGROUND ->
                 attr.getDrawable(R.styleable.KeyboardView_keyBackground)

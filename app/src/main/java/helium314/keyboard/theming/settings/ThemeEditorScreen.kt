@@ -1,0 +1,304 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.theming.settings
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import helium314.keyboard.keyboard.KeyboardTheme
+import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.latin.R
+import helium314.keyboard.latin.settings.Defaults
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.settings.SearchSettingsScreen
+import helium314.keyboard.settings.preferences.PreferenceCategory
+import helium314.keyboard.theming.KbTheme
+import helium314.keyboard.theming.ShippedThemes
+import helium314.keyboard.theming.ThemeContrast
+import helium314.keyboard.theming.ThemeDrawables
+import helium314.keyboard.theming.ThemeSlots
+import helium314.keyboard.theming.ThemeStore
+
+/**
+ * Edits the non-colour half of a theme: the shape and typography tokens, the day/night mode and
+ * its schedule, with a live preview of the slot being edited.
+ *
+ * Colours stay in the existing Colors screen, which already does them well. This screen says
+ * which theme each slot holds and edits the tokens upstream has no home for.
+ *
+ * The controls are plain Compose rather than upstream's `SliderPreference` and `SwitchPreference`,
+ * because those read and write a preference *key* while these tokens live in [ThemeStore] under a
+ * theme name.
+ */
+@Composable
+fun ThemeEditorScreen(onClickBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val prefs = ctx.prefs()
+
+    // Presets are seeded here rather than at app startup: seeding in App.onCreate runs in a
+    // background coroutine and races every reader of the theme store. This is the first place
+    // they are ever shown, and seedIfNeeded is idempotent.
+    remember { ShippedThemes.seedIfNeeded(ctx) }
+
+    var editingNight by remember { mutableStateOf(ThemeSlots.isNight(ctx)) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+
+    val slotKey = if (editingNight) Settings.PREF_THEME_COLORS_NIGHT else Settings.PREF_THEME_COLORS
+    val themeName = remember(refreshKey, editingNight) {
+        prefs.getString(slotKey, if (editingNight) Defaults.PREF_THEME_COLORS_NIGHT else Defaults.PREF_THEME_COLORS)!!
+    }
+    val theme = remember(refreshKey, editingNight) { ThemeStore.get(ctx, themeName) ?: KbTheme() }
+
+    fun save(updated: KbTheme) {
+        ThemeStore.put(ctx, themeName, updated)
+        // Without this the live keyboard keeps the Colors object and the key background it
+        // captured when its view was inflated, so a radius change never appears and a mode
+        // change does not swap colours. Every comparable upstream control does the same.
+        KeyboardSwitcher.getInstance().setThemeNeedsReload()
+        refreshKey++
+    }
+
+    /** A theme's label and hint scale can only take effect while the matching global preference
+     *  is absent: `SliderPreference` always writes its key on confirm and only removes it via its
+     *  Default button, so a user who has ever touched Label size would otherwise find the theme's
+     *  value silently inert. Setting it here means the theme wins, which is what the user just
+     *  asked for by moving this slider. */
+    fun clearGlobalFontOverride(key: String) {
+        if (prefs.contains(key)) prefs.edit().remove(key).apply()
+    }
+
+    // Resolved the same way the picker's thumbnails are, through KeyboardTheme.getThemeColors, so
+    // the two never disagree about what a name looks like -- and so a built-in slot shows its real
+    // colours here instead of a derivation of its own.
+    val colorsOf = remember(refreshKey, editingNight) { themePreviewColors(ctx, themeName, editingNight) }
+
+    val labelOnKey = remember(colorsOf) {
+        colorsOf?.let { ThemeContrast.ratio(it.label.toArgb(), it.key.toArgb()) } ?: ThemeContrast.MIN_RATIO
+    }
+
+    val style = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)!!
+    val borders = prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
+
+    // A slot can hold one of upstream's built-in colour themes -- and does by default, since
+    // PREF_THEME_COLORS starts as "light". Those cannot be edited here: their colours are derived
+    // rather than stored, so the preview would show a derivation instead of what the keyboard
+    // draws (badly wrong for Material You), the contrast warning would fire on colours the user
+    // cannot change from this screen, and a bundle written against a built-in name could never be
+    // deleted, because the picker gives built-ins no Delete.
+    val isBuiltIn = themeName in KeyboardTheme.getAvailableDefaultColors(prefs, editingNight)
+    val editable = !isBuiltIn
+    val radiusSupported = editable && ThemeDrawables.supportsRadius(style, borders)
+
+    SearchSettingsScreen(
+        onClickBack = onClickBack,
+        title = stringResource(R.string.settings_screen_theming),
+        settings = emptyList(),
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            colorsOf?.let { ThemePreview(it, theme, Modifier.fillMaxWidth()) }
+
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                FilterChip(
+                    selected = !editingNight,
+                    onClick = { editingNight = false },
+                    label = { Text(stringResource(R.string.theming_slot_light)) },
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+                FilterChip(
+                    selected = editingNight,
+                    onClick = { editingNight = true },
+                    label = { Text(stringResource(R.string.theming_slot_dark)) },
+                )
+            }
+            Text(
+                stringResource(R.string.theming_editing_theme, themeName),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+            if (isBuiltIn) {
+                Text(
+                    stringResource(R.string.theming_builtin_not_editable),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            } else if (labelOnKey < ThemeContrast.MIN_RATIO) {
+                // only ever on the theme being edited: a built-in's colours are derived with
+                // isGoodContrast, so a WCAG warning there would contradict the derivation
+                Text(
+                    stringResource(R.string.theming_contrast_warning, "%.1f".format(labelOnKey)),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            }
+
+            PreferenceCategory(stringResource(R.string.theming_category_shape))
+            TokenSlider(
+                label = stringResource(R.string.theming_key_radius),
+                value = theme.shape.keyRadiusDp ?: 8f,
+                range = 0f..24f,
+                enabled = radiusSupported,
+                disabledNote = stringResource(R.string.theming_key_radius_unsupported),
+                format = { "%.0f dp".format(it) },
+            ) { save(theme.copy(shape = theme.shape.copy(keyRadiusDp = it))) }
+            TokenSlider(
+                label = stringResource(R.string.theming_key_gap),
+                value = theme.shape.keyGapScale ?: 1f,
+                range = 0.5f..2f,
+                enabled = editable,
+                format = { "%.2f ×".format(it) },
+            ) { save(theme.copy(shape = theme.shape.copy(keyGapScale = it))) }
+            TokenSlider(
+                label = stringResource(R.string.theming_keyboard_height),
+                value = theme.shape.keyboardHeightScale ?: 1f,
+                range = 0.5f..1.5f,
+                enabled = editable,
+                format = { "%.2f ×".format(it) },
+            ) { save(theme.copy(shape = theme.shape.copy(keyboardHeightScale = it))) }
+
+            PreferenceCategory(stringResource(R.string.theming_category_typography))
+            TokenSlider(
+                label = stringResource(R.string.theming_label_size),
+                value = theme.typography.labelScale ?: 1f,
+                range = 0.7f..1.5f,
+                enabled = editable,
+                format = { "%.2f ×".format(it) },
+            ) {
+                clearGlobalFontOverride(Settings.PREF_FONT_SCALE)
+                save(theme.copy(typography = theme.typography.copy(labelScale = it)))
+            }
+            TokenSlider(
+                label = stringResource(R.string.theming_hint_size),
+                value = theme.typography.hintScale ?: 1f,
+                range = 0.7f..1.5f,
+                enabled = editable,
+                format = { "%.2f ×".format(it) },
+            ) {
+                clearGlobalFontOverride(Settings.PREF_HINT_FONT_SCALE)
+                save(theme.copy(typography = theme.typography.copy(hintScale = it)))
+            }
+            TokenSwitch(
+                label = stringResource(R.string.theming_hint_centered),
+                note = stringResource(R.string.theming_hint_centered_note),
+                checked = theme.typography.hintCentered != false,
+                enabled = editable,
+            ) { save(theme.copy(typography = theme.typography.copy(hintCentered = it))) }
+            // No "Bold labels" control: nothing reads TypographyTokens.labelBold yet. The key
+            // label typeface comes from KeyVisualAttributes via KeyDrawParams, which this change
+            // does not hook, so a switch here would be a knob that does nothing.
+
+            PreferenceCategory(stringResource(R.string.theming_category_mode))
+            ThemeSlots.Mode.entries.forEach { mode ->
+                var current by remember(refreshKey) { mutableStateOf(ThemeSlots.mode(ctx)) }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                ) {
+                    FilterChip(
+                        selected = current == mode,
+                        onClick = { ThemeSlots.setMode(ctx, mode); KeyboardSwitcher.getInstance().setThemeNeedsReload(); current = mode; refreshKey++ },
+                        label = { Text(modeLabel(mode)) },
+                    )
+                }
+            }
+
+            PreferenceCategory(stringResource(R.string.theming_category_presets))
+            Button(
+                onClick = { ShippedThemes.resetAll(ctx); refreshKey++ },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            ) { Text(stringResource(R.string.theming_reset_presets)) }
+            Text(
+                stringResource(R.string.theming_reset_presets_note),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun modeLabel(mode: ThemeSlots.Mode): String = stringResource(
+    when (mode) {
+        ThemeSlots.Mode.FOLLOW_SYSTEM -> R.string.theming_mode_follow_system
+        ThemeSlots.Mode.ALWAYS_LIGHT -> R.string.theming_mode_always_light
+        ThemeSlots.Mode.ALWAYS_DARK -> R.string.theming_mode_always_dark
+        ThemeSlots.Mode.SCHEDULE -> R.string.theming_mode_schedule
+    }
+)
+
+@Composable
+private fun TokenSwitch(
+    label: String,
+    note: String?,
+    checked: Boolean,
+    enabled: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f))
+            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        }
+        if (note != null) {
+            Text(
+                note,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TokenSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    enabled: Boolean = true,
+    disabledNote: String? = null,
+    format: (Float) -> String,
+    onChange: (Float) -> Unit,
+) {
+    var local by remember(value) { mutableStateOf(value) }
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            Text(label, Modifier.weight(1f))
+            Text(if (enabled) format(local) else "—")
+        }
+        Slider(
+            value = local,
+            onValueChange = { local = it },
+            onValueChangeFinished = { onChange(local) },
+            valueRange = range,
+            enabled = enabled,
+        )
+        if (!enabled && disabledNote != null) {
+            Text(
+                disabledNote,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
