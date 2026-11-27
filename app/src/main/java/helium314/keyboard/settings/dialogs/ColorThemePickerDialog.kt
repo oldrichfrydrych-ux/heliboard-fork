@@ -137,13 +137,13 @@ fun ColorThemePickerDialog(
             }
         },
     )
-    var errorDialog by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val loadFilePicker = filePicker { uri ->
         ctx.getActivity()?.contentResolver?.openInputStream(uri)?.use {
             val text = it.reader().readText()
             // theme not added when done without coroutine (maybe prefs listener is not yet registered?)
-            scope.launch { errorDialog = !loadColorString(text, ctx) }
+            scope.launch { errorMessage = loadColorString(text, ctx) }
         }
     }
     if (showLoadDialog) {
@@ -168,13 +168,14 @@ fun ColorThemePickerDialog(
                 val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 val clip = cm.primaryClip?.takeIf { it.itemCount > 0 } ?: return@ConfirmationDialog
                 val text = clip.getItemAt(0).text
-                errorDialog = !loadColorString(text.toString(), ctx)
+                errorMessage = loadColorString(text.toString(), ctx)
             },
             neutralButtonText = stringResource(R.string.paste)
         )
     }
-    if (errorDialog)
-        InfoDialog(stringResource(R.string.file_read_error)) { errorDialog = false } // todo: text (not always a file)
+    // the importer now says why, so a .kbtheme refused for its version reports that rather than
+    // the generic read error
+    errorMessage?.let { message -> InfoDialog(message) { errorMessage = null } }
 }
 
 @Composable
@@ -270,13 +271,20 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
     }
 }
 
-// returns whether the string was successfully deserialized and stored in prefs
-private fun loadColorString(colorString: String, ctx: Context): Boolean {
+// returns null when the string was successfully deserialized and stored in prefs, otherwise the
+// reason to show the user
+private fun loadColorString(colorString: String, ctx: Context): String? {
     val prefs = ctx.prefs()
-    // A .kbtheme carries the shape, typography and motion tokens as well as the colours, so it is
-    // tried first; the two formats below are colours only. Its schema check means a file meant for
-    // a later version is refused here rather than being half-read as one of them.
-    if (KbThemeFile.decodeAndStore(ctx, colorString) is KbThemeFile.ImportResult.Ok) return true
+    // A .kbtheme carries the shape, typography, background and motion tokens as well as the
+    // colours, so it is tried first; the two formats below are colours only.
+    when (val kbTheme = KbThemeFile.decodeAndStore(ctx, colorString)) {
+        is KbThemeFile.ImportResult.Ok -> return null
+        // it says it is a .kbtheme and it is not a usable one. Stop here and say why: the last
+        // decoder below accepts almost any flat numeric JSON, so letting this fall through is how
+        // a refused file becomes a bogus empty theme that reports success.
+        is KbThemeFile.ImportResult.Failed -> return kbTheme.reason
+        KbThemeFile.ImportResult.NotOurFormat -> {} // somebody else's format; try the two below
+    }
     try {
         val that = Json.decodeFromString<SaveThoseColors>(colorString)
         val themeName = KeyboardTheme.getUnusedThemeName(that.name ?: "imported colors", prefs)
@@ -300,10 +308,10 @@ private fun loadColorString(colorString: String, ctx: Context): Boolean {
             KeyboardTheme.writeUserAllColors(prefs, themeName, allColors)
             KeyboardTheme.writeUserMoreColors(prefs, themeName, 2)
         } catch (_: SerializationException) {
-            return false
+            return ctx.getString(R.string.file_read_error)
         }
     }
-    return true
+    return null
 }
 
 @Preview

@@ -269,18 +269,22 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
             val saveFilePicker = filePicker { uri ->
                 val wrote = runCatching {
                     ctx.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(KbThemeFile.encode(ctx, themeName).toByteArray())
+                        out.write(KbThemeFile.encode(ctx, themeName, editingNight).toByteArray())
                     } ?: error("no output stream for $uri")
                 }.isSuccess
                 Toast.makeText(ctx, if (wrote) saved else writeFailed, Toast.LENGTH_SHORT).show()
             }
             Button(
                 onClick = {
-                    val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(
-                        ClipData.newPlainText(themeName, KbThemeFile.encode(ctx, themeName))
-                    )
-                    Toast.makeText(ctx, copied, Toast.LENGTH_SHORT).show()
+                    // guarded like the file path: readUserColors parses stored JSON without a
+                    // net, so a corrupt settings backup would otherwise crash the settings screen
+                    val ok = runCatching {
+                        val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(
+                            ClipData.newPlainText(themeName, KbThemeFile.encode(ctx, themeName, editingNight))
+                        )
+                    }.isSuccess
+                    Toast.makeText(ctx, if (ok) copied else writeFailed, Toast.LENGTH_SHORT).show()
                 },
                 enabled = editable,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
