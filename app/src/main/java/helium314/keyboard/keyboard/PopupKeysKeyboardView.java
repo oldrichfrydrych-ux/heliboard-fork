@@ -294,9 +294,6 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
     }
 
     private void springPanelIn(final View container) {
-        if (!animatesPanelKeys()) {
-            return;
-        }
         final Motion motion = getKeyMotion().getMotion();
         if (!motion.getEnabled()) {
             return;
@@ -304,6 +301,13 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
         MotionSprings.INSTANCE.cancelAndReset(container);
         container.setPivotX(container.getMeasuredWidth() / 2.0f);
         container.setPivotY(container.getMeasuredHeight());
+        if (!animatesPanelKeys()) {
+            // the more-suggestions list: it pops in as one piece, quickly, with no per-key rise.
+            // It is read rather than aimed at, so it gets a smaller scale and the fast springs.
+            MotionSprings.INSTANCE.springIn(container, motion, 0.92f, null, null, 0L,
+                    SpringRole.SPATIAL_FAST, SpringRole.EFFECTS_FAST);
+            return;
+        }
         MotionSprings.INSTANCE.springIn(container, motion, 0.7f, null, null, 0L,
                 SpringRole.SPATIAL_DEFAULT, SpringRole.EFFECTS_DEFAULT);
         final Keyboard keyboard = getKeyboard();

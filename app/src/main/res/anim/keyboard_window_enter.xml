@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-License-Identifier: GPL-3.0-only
+
+    The keyboard arriving. Deliberately small and quick: this plays while you are waiting to
+    type, so it rises a short way rather than sliding the whole window up from off screen, and
+    it grows from its bottom edge, which is where the keyboard is anchored.
+
+    No overshoot. A window that wobbles under a finger that is already reaching for a key reads
+    as slack, not as polish.
+-->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:interpolator/decelerate_quad"
+    android:shareInterpolator="true" >
+
+    <translate
+        android:fromYDelta="7%p"
+        android:toYDelta="0"
+        android:duration="140" />
+
+    <scale
+        android:fromXScale="1.0"
+        android:toXScale="1.0"
+        android:fromYScale="0.985"
+        android:toYScale="1.0"
+        android:pivotX="50%"
+        android:pivotY="100%"
+        android:duration="140" />
+
+    <alpha
+        android:fromAlpha="0.0"
+        android:toAlpha="1.0"
+        android:duration="90" />
+</set>
