@@ -30,6 +30,50 @@ object TextExpanderController {
     private const val MAX_LOOKBACK = 100
 
     /**
+     * The expansion that just happened, for the next backspace to undo.
+     *
+     * One slot, and cleared by anything that is not an expansion, so a revert can only ever undo
+     * the expansion that just happened. Not upstream's `revertCommit`, which does the same job for
+     * autocorrect but also calls `unlearnWord` — the expander must leave the personal dictionary
+     * alone.
+     */
+    private var lastExpansion: LastExpansion? = null
+
+    private fun remember(trigger: String, inserted: String, cursorOffsetFromEnd: Int?) {
+        lastExpansion = LastExpansion(
+            trigger = trigger,
+            inserted = inserted,
+            cursorWithin = inserted.length - (cursorOffsetFromEnd ?: 0),
+        )
+    }
+
+    /**
+     * Undoes the expansion that just happened, if the text still shows it.
+     *
+     * Returns whether it did, so the caller can skip its own deletion for that keystroke. No
+     * `unlearnWord`: see [lastExpansion].
+     */
+    @JvmStatic
+    fun onBackspace(connection: RichInputConnection, context: Context): Boolean = try {
+        val revert = ExpanderEngine.revertFor(
+            lastExpansion,
+            connection.getTextBeforeCursor(MAX_LOOKBACK, 0) ?: "",
+            connection.getTextAfterCursor(MAX_LOOKBACK, 0) ?: "",
+        )
+        if (revert == null) {
+            false
+        } else {
+            lastExpansion = null
+            connection.replaceTextAtCursor(revert.replaced, revert.insert, 1)
+            true
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "reverting an expansion failed, skipping", e)
+        lastExpansion = null
+        false
+    }
+
+    /**
      * Called right after a separator has been committed, for [TriggerMode.ON_DELIMITER] snippets.
      * This path still performs its own expansion: the separator is committed text and the
      * composing word has already been resolved by the time it runs.
@@ -67,9 +111,20 @@ object TextExpanderController {
         context: Context,
         inputType: Int,
     ): ImmediateExpansion? = try {
-        findImmediate(connection, composingWord, shiftWasPressed, context, inputType)
+        val found = findImmediate(connection, composingWord, shiftWasPressed, context, inputType)
+        // the caller always performs a non-null result, so this is where the record belongs; and
+        // a keystroke that expanded nothing is exactly what must clear it
+        if (found == null) {
+            lastExpansion = null
+        } else {
+            val length = found.composingToReplace + found.committedToReplace
+            val typed = connection.getTextBeforeCursor(length, 0)?.toString() ?: ""
+            remember(typed, found.text, found.cursorOffsetFromEnd)
+        }
+        found
     } catch (e: Exception) {
         Log.e(TAG, "immediate expansion failed, skipping", e)
+        lastExpansion = null
         null
     }
 
@@ -114,10 +169,23 @@ object TextExpanderController {
         val separator = textWithSeparator.last()
         val textBeforeSeparator = textWithSeparator.subSequence(0, textWithSeparator.length - 1)
 
-        val (expansion, triggerLength) =
-            ExpanderEngine.match(textBeforeSeparator, snippets, shiftWasPressed) {
-                resolvePlaceholders(it, context)
-            } ?: return
+        val match = ExpanderEngine.match(textBeforeSeparator, snippets, shiftWasPressed) {
+            resolvePlaceholders(it, context)
+        }
+        if (match == null) {
+            lastExpansion = null
+            return
+        }
+        val (expansion, triggerLength) = match
+
+        // The separator is part of what this path inserts, so the record covers it and the
+        // abbreviation comes back with it: reverting `;dk ` leaves `;dk `.
+        val typedTrigger = textBeforeSeparator.takeLast(triggerLength).toString()
+        val offsetInExpansion = expansion.cursorOffsetFromEnd
+        // the cursor is moved only when the offset is positive, and then it lands one further
+        // back than the expansion says, because the separator was re-inserted after it
+        val offsetInInserted = if (offsetInExpansion != null && offsetInExpansion > 0) offsetInExpansion + 1 else null
+        remember(typedTrigger + separator, expansion.text + separator, offsetInInserted)
 
         connection.deleteTextBeforeCursor(triggerLength + 1) // the trigger plus the separator
         connection.commitText(expansion.text + separator, 1)

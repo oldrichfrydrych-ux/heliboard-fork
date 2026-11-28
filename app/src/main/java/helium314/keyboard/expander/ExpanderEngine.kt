@@ -21,6 +21,26 @@ data class ImmediateExpansion(
     val committedToReplace: Int,
 )
 
+/**
+ * The expansion that just happened, kept so the next backspace can undo it.
+ *
+ * [inserted] is everything the expansion put into the field — for a delimiter expansion that
+ * includes the separator, because that is what was inserted — and [trigger] is what comes back,
+ * with the same separator, so reverting `;dk ` leaves `;dk `. [cursorWithin] is where the cursor
+ * was left inside [inserted], which is its length unless the snippet used `{cursor}`.
+ */
+data class LastExpansion(val trigger: String, val inserted: String, val cursorWithin: Int)
+
+/**
+ * How to undo an expansion: [replaced] is the text to take back out, [insert] what goes in its
+ * place.
+ *
+ * [replaced] may span the cursor, which is what happens whenever the snippet used `{cursor}`;
+ * `RichInputConnection.replaceTextAtCursor` already handles that case, so this says what to
+ * replace rather than how many characters lie on each side.
+ */
+data class Revert(val replaced: String, val insert: String)
+
 /** Why a trigger could never fire immediately. Both cases are refused where the user chooses the
  *  mode, because both would otherwise look like the feature simply not working. */
 enum class ImmediateRefusal {
@@ -166,6 +186,26 @@ object ExpanderEngine {
             return expansion.replaceFirstChar { it.uppercaseChar() }
         }
         return expansion
+    }
+
+    /**
+     * How to undo [record], or null if the text no longer shows what it describes.
+     *
+     * Both sides of the cursor are checked, because a snippet using `{cursor}` deliberately
+     * leaves the cursor inside the inserted text — checking only what precedes it would make
+     * revert quietly impossible for exactly the snippets most worth reverting.
+     */
+    fun revertFor(
+        record: LastExpansion?,
+        textBeforeCursor: CharSequence,
+        textAfterCursor: CharSequence,
+    ): Revert? {
+        if (record == null) return null
+        val before = record.inserted.take(record.cursorWithin)
+        val after = record.inserted.drop(record.cursorWithin)
+        if (!textBeforeCursor.endsWith(before)) return null
+        if (!textAfterCursor.startsWith(after)) return null
+        return Revert(record.inserted, record.trigger)
     }
 
     /** Splits the cursor marker out of resolved text into an offset from the end. */

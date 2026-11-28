@@ -1312,6 +1312,15 @@ public final class InputLogic {
      * @param inputTransaction The transaction in progress.
      */
     private void handleBackspaceEvent(Event event, InputTransaction inputTransaction, boolean deleteWord) {
+        // Text expander: a backspace straight after an expansion turns it back into the
+        // abbreviation, and consumes the keystroke. Deliberately not routed through
+        // revertCommit(), which unlearns the word it reverts.
+        if (!deleteWord && TextExpanderController.onBackspace(mConnection, mLatinIME)) {
+            mSpaceState = SpaceState.NONE;
+            resetComposingState(false /* alsoResetLastComposedWord */);
+            inputTransaction.setRequiresUpdateSuggestions();
+            return;
+        }
         mSpaceState = SpaceState.NONE;
         mDeleteCount++;
         SettingsValues sv = inputTransaction.getSettingsValues();
