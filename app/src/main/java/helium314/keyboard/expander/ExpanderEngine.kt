@@ -6,6 +6,33 @@ package helium314.keyboard.expander
  *  land afterwards (null = leave the cursor at the end, the normal case). */
 data class Expansion(val text: String, val cursorOffsetFromEnd: Int?)
 
+/**
+ * An expansion that fires mid-word, with the trigger split the way the text field holds it.
+ *
+ * A typed letter is live *composing* text while its word is being written, but punctuation is
+ * committed, so a trigger like `;dk` spans one committed character and two composing ones. The
+ * caller has to discard those two differently — committed text is deleted, composing text is
+ * dropped — which is why one length is not enough. Their sum is the trigger's length.
+ */
+data class ImmediateExpansion(
+    val text: String,
+    val cursorOffsetFromEnd: Int?,
+    val composingToReplace: Int,
+    val committedToReplace: Int,
+)
+
+/** Why a trigger could never fire immediately. Both cases are refused where the user chooses the
+ *  mode, because both would otherwise look like the feature simply not working. */
+enum class ImmediateRefusal {
+    /** The trigger ends in a space or punctuation, so it completes on the separator path, which
+     *  immediate mode does not run on. */
+    ENDS_WITH_SEPARATOR,
+
+    /** Another trigger starts with this one, so the text can never end with this one at the
+     *  moment it is complete — one more character and it is no longer at the end. */
+    EXTENDED_BY_ANOTHER,
+}
+
 /** Pure matching logic, kept separate from [TextExpanderController] so it can be tested without
  *  any Android input-connection machinery involved. Nothing here reads a `Context`, an input
  *  connection or the word composer, which is what makes every rule below testable. */
@@ -45,6 +72,71 @@ object ExpanderEngine {
         val resolved = applyCase(typed, match.trigger, resolve(match.expansion), shiftWasPressed)
         return expansionOf(resolved) to match.trigger.length
     }
+
+    /**
+     * The expansion for a trigger that has just become complete, or null.
+     *
+     * [textBeforeCursor] is everything before the cursor, committed text and the composing word
+     * together; [composingLength] says how much of its tail is composing. Only
+     * [TriggerMode.IMMEDIATE] snippets are considered, and a trigger that another trigger extends
+     * is suppressed — see [ImmediateRefusal.EXTENDED_BY_ANOTHER] for why that is permanent rather
+     * than a delay.
+     */
+    fun immediateMatch(
+        textBeforeCursor: CharSequence,
+        composingLength: Int,
+        snippets: List<Snippet>,
+        shiftWasPressed: Boolean,
+        resolve: (String) -> String,
+    ): ImmediateExpansion? {
+        if (textBeforeCursor.isEmpty() || snippets.isEmpty()) return null
+        val match = snippets
+            .filter {
+                it.mode == TriggerMode.IMMEDIATE && it.trigger.isNotEmpty() &&
+                    endsWithTriggerAtWordBoundary(textBeforeCursor, it.trigger) &&
+                    !isExtendedByAnother(it.trigger, snippets)
+            }
+            .maxByOrNull { it.trigger.length }
+            ?: return null
+
+        val length = match.trigger.length
+        val typed = textBeforeCursor.takeLast(length).toString()
+        val resolved = applyCase(typed, match.trigger, resolve(match.expansion), shiftWasPressed)
+        val expansion = expansionOf(resolved)
+        val composing = minOf(length, composingLength)
+        return ImmediateExpansion(
+            text = expansion.text,
+            cursorOffsetFromEnd = expansion.cursorOffsetFromEnd,
+            composingToReplace = composing,
+            committedToReplace = length - composing,
+        )
+    }
+
+    /**
+     * Why [trigger] could not be an immediate trigger alongside [others], or null if it could.
+     *
+     * This is the save-time half of the extension rule. At runtime an extended trigger simply
+     * does not fire, which is the safe failure; but setting one and watching it do nothing for
+     * ever, with no explanation, is the "a trigger that can never be typed" problem the rule
+     * exists to prevent. So the editor refuses it at the moment the user creates it.
+     *
+     * [others] should not contain the snippet being edited — a trigger does not extend itself,
+     * but an identical trigger in the list would be reported as a collision rather than ignored.
+     */
+    fun immediateRefusalFor(trigger: String, others: List<Snippet>): ImmediateRefusal? {
+        val last = trigger.lastOrNull() ?: return null
+        if (!last.isLetterOrDigit()) return ImmediateRefusal.ENDS_WITH_SEPARATOR
+        if (isExtendedByAnother(trigger, others)) return ImmediateRefusal.EXTENDED_BY_ANOTHER
+        return null
+    }
+
+    /** Whether any snippet's trigger is strictly longer than [trigger] and starts with it. The
+     *  other snippet's own mode is deliberately not considered: a trigger the user could never
+     *  reach is no better for being on the delimiter path. */
+    private fun isExtendedByAnother(trigger: String, snippets: List<Snippet>): Boolean =
+        snippets.any {
+            it.trigger.length > trigger.length && it.trigger.startsWith(trigger, ignoreCase = true)
+        }
 
     /**
      * Carries the case the user typed into the expansion.
