@@ -3,17 +3,27 @@ package helium314.keyboard.expander
 
 import android.content.Context
 import helium314.keyboard.latin.RichInputConnection
+import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.Log
 
 /**
- * Single entry point called from [helium314.keyboard.latin.inputlogic.InputLogic] right after a
- * separator (space or punctuation) has been committed to the text field. This is the only place
- * where the text expander touches HeliBoard's own input handling - everything else about the
- * feature (storage, matching, placeholders, settings UI) lives in this package, per CLAUDE.md's
- * "new features live in their own files/modules" rule.
+ * Where the text expander meets HeliBoard's own input handling, and the only place it does —
+ * everything else about the feature (storage, matching, placeholders, settings UI) lives in this
+ * package, per CLAUDE.md's "new features live in their own files/modules" rule.
+ *
+ * The split matters for immediate mode. A typed letter is live *composing* text, held by
+ * `WordComposer`, and rewriting it from out here would leave the composer holding the trigger for
+ * the next separator to re-commit after the expansion. The composer is package-private to
+ * `InputLogic` and cannot be reset from here, so this object only ever *decides*: it answers what
+ * should be expanded and what the expansion replaces, and `InputLogic` performs it. That keeps
+ * every rule testable and keeps the expander away from the personal dictionary, which upstream's
+ * own reset and revert paths write to.
  *
  * Deliberately defensive: any failure here is swallowed (after logging) rather than risking the
- * user's actual typing, since this runs on every single separator keystroke.
+ * user's actual typing, since this now runs on every single keystroke. `Throwable`, not
+ * `Exception`, because the first real failure was an `ExceptionInInitializerError` — a bad regex
+ * in [resolvePlaceholders]' own file — which an `Exception` catch let straight through, and the
+ * keyboard vanished mid-sentence. Nothing this feature does is worth that.
  */
 object TextExpanderController {
     private const val TAG = "TextExpanderController"
@@ -22,17 +32,203 @@ object TextExpanderController {
     // couple of words), so there's no reason to scan further back than this.
     private const val MAX_LOOKBACK = 100
 
+    /**
+     * The expansion that just happened, for the next backspace to undo.
+     *
+     * One slot, and cleared by anything that is not an expansion, so a revert can only ever undo
+     * the expansion that just happened. Not upstream's `revertCommit`, which does the same job for
+     * autocorrect but also calls `unlearnWord` — the expander must leave the personal dictionary
+     * alone.
+     */
+    private var lastExpansion: LastExpansion? = null
+
+    private fun remember(trigger: String, inserted: String, cursorOffsetFromEnd: Int?) {
+        lastExpansion = LastExpansion(
+            trigger = trigger,
+            inserted = inserted,
+            cursorWithin = inserted.length - (cursorOffsetFromEnd ?: 0),
+            // Stamped by [expansionApplied] once the edit has actually been made; until then the
+            // record describes no position, and an unstamped record never reverts.
+            cursorEnd = -1,
+        )
+    }
+
+    /**
+     * Stamps the pending record with where the cursor ended up.
+     *
+     * The immediate path's record is made before the edit, because only the caller can perform
+     * it, so the position is not known until afterwards. Calling this is what makes the record
+     * usable: a record that is never stamped can never revert, which is the safe direction.
+     */
     @JvmStatic
-    fun onSeparatorCommitted(connection: RichInputConnection, context: Context) {
+    fun expansionApplied(connection: RichInputConnection) {
+        lastExpansion = lastExpansion?.copy(cursorEnd = connection.expectedSelectionEnd)
+    }
+
+    /**
+     * Drops the revert record.
+     *
+     * Called when the text field itself changes under the expander — a new editor, or input
+     * finishing — because at that point nothing it remembers describes anything any more. A
+     * cursor move inside the same field is caught by the record's own position stamp instead.
+     */
+    @JvmStatic
+    fun forget() {
+        lastExpansion = null
+    }
+
+    /**
+     * Undoes the expansion that just happened, if the text still shows it.
+     *
+     * Returns whether it did, so the caller can skip its own deletion for that keystroke. No
+     * `unlearnWord`: see [lastExpansion].
+     */
+    @JvmStatic
+    fun onBackspace(connection: RichInputConnection, context: Context): Boolean {
+        // Backspace is a key that repeats, and this runs before the deletion it might replace.
+        // With no record there is nothing to undo, so the keystroke must cost nothing at all —
+        // not a text read, and certainly not the uncached read of what follows the cursor.
+        val record = lastExpansion ?: return false
+        return try {
+            val revert = ExpanderEngine.revertFor(
+                record,
+                connection.expectedSelectionEnd,
+                connection.getTextBeforeCursor(MAX_LOOKBACK, 0) ?: "",
+            ) { connection.getTextAfterCursor(MAX_LOOKBACK, 0) ?: "" }
+            // Either way the record is spent: a revert consumes it, and a check that failed means
+            // it no longer describes the field, so keeping it could only mislead a later press.
+            lastExpansion = null
+            if (revert == null) {
+                false
+            } else {
+                performRevert(connection, revert)
+                true
+            }
+        } catch (e: Throwable) {
+            Log.e(TAG, "reverting an expansion failed, skipping", e)
+            lastExpansion = null
+            false
+        }
+    }
+
+    /**
+     * Puts the abbreviation back, through calls [RichInputConnection] keeps track of.
+     *
+     * Deliberately not `replaceTextAtCursor`, for two reasons the tests show. It deletes through
+     * the raw input connection, leaving the cached text and the expected cursor position
+     * describing text that is no longer there: the keyboard then reads both on the next
+     * keystroke, and the cursor update that follows arrives as a surprise, which restarts
+     * composing on the restored abbreviation and has the next separator learn it into the
+     * personal dictionary. And where a composing region happens to cover exactly the text being
+     * replaced, it re-commits that text instead of the replacement, so the keystroke does
+     * nothing at all.
+     */
+    private fun performRevert(connection: RichInputConnection, revert: Revert) {
+        // A revert can meet a composing region it did not create — suggestions resumed over the
+        // expansion after a cursor move — and deleteTextBeforeCursor is only correct with the
+        // cursor immediately after the composition.
+        connection.finishComposingText()
+        if (revert.afterCursor > 0) {
+            // A `{cursor}` snippet left the cursor inside the expansion; move to the end of it so
+            // the whole of it lies before the cursor and one tracked delete covers it.
+            val end = connection.expectedSelectionEnd + revert.afterCursor
+            connection.setSelection(end, end)
+        }
+        connection.deleteTextBeforeCursor(revert.replaced.length)
+        connection.commitText(revert.insert, 1)
+    }
+
+    /**
+     * Called right after a separator has been committed, for [TriggerMode.ON_DELIMITER] snippets.
+     * This path still performs its own expansion: the separator is committed text and the
+     * composing word has already been resolved by the time it runs.
+     */
+    @JvmStatic
+    fun onSeparatorCommitted(
+        connection: RichInputConnection,
+        context: Context,
+        shiftWasPressed: Boolean,
+        inputType: Int,
+    ) {
         try {
-            tryExpand(connection, context)
-        } catch (e: Exception) {
+            tryExpand(connection, context, shiftWasPressed, inputType)
+        } catch (e: Throwable) {
             Log.e(TAG, "text expansion failed, skipping", e)
         }
     }
 
-    private fun tryExpand(connection: RichInputConnection, context: Context) {
-        if (!SnippetStore.isEnabled(context)) return
+    /**
+     * The expansion to apply now, or null if there is nothing to do.
+     *
+     * [composingWord] is what `WordComposer` currently holds — empty when suggestions are off and
+     * characters are committed directly — and its length is what tells the caller how much of the
+     * trigger is composing rather than committed text.
+     *
+     * Returning a value does **not** change anything: the caller discards the composing text,
+     * deletes the committed part of the trigger and commits the expansion, because only it can
+     * reset the composer.
+     */
+    @JvmStatic
+    fun immediateExpansion(
+        connection: RichInputConnection,
+        composingWord: String,
+        shiftWasPressed: Boolean,
+        context: Context,
+        inputType: Int,
+    ): ImmediateExpansion? = try {
+        val found = findImmediate(connection, composingWord, shiftWasPressed, context, inputType)
+        // the caller always performs a non-null result, so this is where the record belongs; and
+        // a keystroke that expanded nothing is exactly what must clear it
+        if (found == null) {
+            lastExpansion = null
+        } else {
+            val length = found.composingToReplace + found.committedToReplace
+            val typed = connection.getTextBeforeCursor(length, 0)?.toString() ?: ""
+            remember(typed, found.text, found.cursorOffsetFromEnd)
+        }
+        found
+    } catch (e: Throwable) {
+        Log.e(TAG, "immediate expansion failed, skipping", e)
+        lastExpansion = null
+        null
+    }
+
+    private fun findImmediate(
+        connection: RichInputConnection,
+        composingWord: String,
+        shiftWasPressed: Boolean,
+        context: Context,
+        inputType: Int,
+    ): ImmediateExpansion? {
+        if (!SnippetStore.isEnabled(context) || isPasswordField(inputType)) return null
+        // The gate: an immediate trigger can only complete on its own last character, and a
+        // trigger ending in a separator is refused where the mode is chosen. So a keystroke whose
+        // character is not one of those cannot start an expansion, and costs nothing further.
+        // Empty means nobody has an immediate snippet, which is most stores — and that answer
+        // comes before the text is read, so those keystrokes pay nothing at all.
+        val gate = SnippetStore.immediateLastChars(context)
+        if (gate.isEmpty()) return null
+        // Served from RichInputConnection's own cache at this length, so this is not an IPC.
+        val text = connection.getTextBeforeCursor(MAX_LOOKBACK, 0)
+        if (text.isNullOrEmpty()) return null
+        if (text.last() !in gate) return null
+        return ExpanderEngine.immediateMatch(
+            text, composingWord.length, SnippetStore.getAll(context), shiftWasPressed
+        ) { resolvePlaceholders(it, context) }
+    }
+
+    /** A password box is not a place to paste a stored snippet. The spec only forbids *learning*
+     *  in these fields, but this is the same class of mistake. */
+    private fun isPasswordField(inputType: Int): Boolean =
+        InputTypeUtils.isPasswordInputType(inputType) || InputTypeUtils.isVisiblePasswordInputType(inputType)
+
+    private fun tryExpand(
+        connection: RichInputConnection,
+        context: Context,
+        shiftWasPressed: Boolean,
+        inputType: Int,
+    ) {
+        if (!SnippetStore.isEnabled(context) || isPasswordField(inputType)) return
         val snippets = SnippetStore.getAll(context)
         if (snippets.isEmpty()) return
 
@@ -42,9 +238,23 @@ object TextExpanderController {
         val separator = textWithSeparator.last()
         val textBeforeSeparator = textWithSeparator.subSequence(0, textWithSeparator.length - 1)
 
-        val (expansion, triggerLength) = ExpanderEngine.match(textBeforeSeparator, snippets) {
+        val match = ExpanderEngine.match(textBeforeSeparator, snippets, shiftWasPressed) {
             resolvePlaceholders(it, context)
-        } ?: return
+        }
+        if (match == null) {
+            lastExpansion = null
+            return
+        }
+        val (expansion, triggerLength) = match
+
+        // The separator is part of what this path inserts, so the record covers it and the
+        // abbreviation comes back with it: reverting `;dk ` leaves `;dk `.
+        val typedTrigger = textBeforeSeparator.takeLast(triggerLength).toString()
+        val offsetInExpansion = expansion.cursorOffsetFromEnd
+        // the cursor is moved only when the offset is positive, and then it lands one further
+        // back than the expansion says, because the separator was re-inserted after it
+        val offsetInInserted = if (offsetInExpansion != null && offsetInExpansion > 0) offsetInExpansion + 1 else null
+        remember(typedTrigger + separator, expansion.text + separator, offsetInInserted)
 
         connection.deleteTextBeforeCursor(triggerLength + 1) // the trigger plus the separator
         connection.commitText(expansion.text + separator, 1)
@@ -56,5 +266,7 @@ object TextExpanderController {
             val pos = (end - offset - 1).coerceAtLeast(0)
             connection.setSelection(pos, pos)
         }
+        // This path made its own edits, so it stamps its own record.
+        expansionApplied(connection)
     }
 }

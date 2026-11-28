@@ -4,17 +4,32 @@ package helium314.keyboard.expander
 import kotlinx.serialization.Serializable
 
 /**
- * A single text-expansion snippet: typing [trigger] followed by a delimiter (space or
- * punctuation) replaces it with [expansion], after placeholder resolution (see
- * [resolvePlaceholders]).
+ * When a snippet's [Snippet.trigger] turns into its expansion.
  *
- * This is the whole data model for v1 of the text expander. Deliberately simple: one trigger
- * mode (expand on delimiter), no per-snippet options. See the project's spec doc for the fuller
- * feature set (immediate-trigger mode, suggestion-chip mode, {input:...}/{choice:...}
- * placeholders, espanso import) planned for later iterations.
+ * [ON_DELIMITER] is what every snippet did before trigger modes existed, and is the default, so a
+ * snippet stored by an older build reads back behaving exactly as it did.
+ *
+ * [IMMEDIATE] fires the moment the trigger is complete, with no delimiter — the spec recommends it
+ * with a prefix like `;`. It cannot be used for a trigger another trigger starts with, or for one
+ * ending in a space or punctuation, because neither could ever fire; see
+ * [ExpanderEngine.immediateRefusalFor], which is what the snippet editor refuses on.
+ */
+@Serializable
+enum class TriggerMode { ON_DELIMITER, IMMEDIATE }
+
+/**
+ * A single text-expansion snippet: typing [trigger] replaces it with [expansion], after
+ * placeholder resolution (see [resolvePlaceholders]), either when a delimiter follows or as soon
+ * as the trigger is complete, per [mode].
+ *
+ * Triggers are matched case-insensitively, and the case the user typed carries into the
+ * expansion — see [ExpanderEngine.applyCase]. The spec's remaining expander features
+ * (`{input:}`/`{choice:}`/`{snippet:}` placeholders, the suggestion chip, the snippets panel and
+ * espanso import) are not built; see the project's spec doc.
  */
 @Serializable
 data class Snippet(
     val trigger: String,
     val expansion: String,
+    val mode: TriggerMode = TriggerMode.ON_DELIMITER,
 )

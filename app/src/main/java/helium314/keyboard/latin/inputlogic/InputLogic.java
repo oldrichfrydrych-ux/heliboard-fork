@@ -28,6 +28,7 @@ import androidx.annotation.Nullable;
 import helium314.keyboard.compat.AppWorkarounds;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.event.InputTransaction;
+import helium314.keyboard.expander.ImmediateExpansion;
 import helium314.keyboard.expander.TextExpanderController;
 import helium314.keyboard.keyboard.Keyboard;
 import helium314.keyboard.keyboard.KeyboardElement;
@@ -133,6 +134,13 @@ public final class InputLogic {
 
     private long mCursorMoveExpectedUntil = 0L;
 
+    // Text expander: whether shift was manually pressed for the first character of the word being
+    // typed. Sampled there and kept, because a one-shot shift is consumed by the character that
+    // follows it — by the time a trigger is complete, the keystroke that completes it knows
+    // nothing about the capital at its start. See TextExpanderController and ExpanderEngine's
+    // applyCase, which is what consumes this.
+    private boolean mExpanderShiftAtWordStart = false;
+
     /**
      * Create a new instance of the input logic.
      * @param latinIME the instance of the parent LatinIME. We should remove this when we can.
@@ -161,6 +169,10 @@ public final class InputLogic {
      * @param settingsValues the current settings values
      */
     public void startInput(String combiningSpec, SettingsValues settingsValues) {
+        // Text expander: a new text field, so nothing it remembered describes anything that is
+        // still in front of the user, and a capital typed in the old field says nothing here.
+        TextExpanderController.forget();
+        mExpanderShiftAtWordStart = false;
         mConnection.onStartInput();
         if (!mWordComposer.getTypedWord().isEmpty()) {
             // For messaging apps that offer send button, the IME does not get the opportunity
@@ -215,6 +227,7 @@ public final class InputLogic {
      * Clean up the input logic after input is finished.
      */
     public void finishInput() {
+        TextExpanderController.forget(); // see startInput
         if (mWordComposer.isComposingWord()) {
             mConnection.finishComposingText();
             StatsUtils.onWordCommitUserTyped(mWordComposer.getTypedWord(), mWordComposer.isBatchMode());
@@ -397,6 +410,11 @@ public final class InputLogic {
             // note that arrow keys are not considered, because for them isBelatedExpectedUpdate returns false
             return expectCursorMove;
         }
+
+        // Past that check the cursor really did move, and not because we moved it. Text expander:
+        // a revert undoes the expansion that just happened, which this no longer is — and with
+        // suggestions resumed over the expansion, a revert here would not even be a revert.
+        TextExpanderController.forget();
 
         // if all text is gone, we treat it like onStartInput
         if (GestureDataGatheringKt.useBackgroundGathering && newSelStart == 0 && newSelEnd == 0 && !mConnection.hasTextAfterCursor())
@@ -1009,6 +1027,12 @@ public final class InputLogic {
         // handleNonSpecialCharacterEvent which has the same name as other handle* methods but is
         // not the same.
         boolean isComposingWord = mWordComposer.isComposingWord();
+        // Text expander: sample the shift state while this character is still the first of its
+        // word. Read from the cache, no IPC. A capital later in the word cannot help the case
+        // rule, which requires the rest of the trigger to match what was stored.
+        if (isCursorAtStartOrAfterSeparator(settingsValues)) {
+            mExpanderShiftAtWordStart = shiftWasPressed(inputTransaction);
+        }
         mWordComposer.unsetBatchMode(); // relevant in case we continue a batch word with normal typing
 
         // if we continue directly after a sometimesWordConnector, restart suggestions for the whole word
@@ -1110,7 +1134,65 @@ public final class InputLogic {
                 mConnection.commitCodePoint(codePoint);
             }
         }
+        // Text expander, immediate mode: the character has reached the field either as composing
+        // text (the branch above) or committed (the else branch), so one call covers both.
+        tryImmediateExpansion(inputTransaction);
         inputTransaction.setRequiresUpdateSuggestions();
+    }
+
+    /**
+     * Whether the capital in what was just typed came from the user holding shift, rather than
+     * from auto-capitalisation.
+     *
+     * The text expander's case rule needs the difference: auto-caps at the start of a sentence
+     * produces the same characters as a deliberate capital, and treating those alike would
+     * capitalise expansions nobody asked to capitalise. {@link CapsMode} already draws exactly
+     * this line, so there is nothing to infer.
+     */
+    private static boolean shiftWasPressed(final InputTransaction inputTransaction) {
+        final CapsMode shiftState = inputTransaction.getShiftState();
+        return shiftState == CapsMode.MANUAL || shiftState == CapsMode.MANUAL_LOCKED;
+    }
+
+    /**
+     * Performs an immediate text expansion if the expander says there is one.
+     *
+     * The decision is entirely the expander's; this method exists because the trigger is live
+     * composing text and only this class can reset {@link WordComposer}. Leaving the composer
+     * holding the trigger would have the next separator re-commit it after the expansion.
+     *
+     * Uses {@link #resetComposingState(boolean)} rather than {@link #resetEntireInputState} or
+     * {@code commitTyped}: the first only resets the composer, while the others commit or learn
+     * the word being discarded, and the expander must not touch the personal dictionary.
+     *
+     * @return whether an expansion was applied.
+     */
+    private boolean tryImmediateExpansion(final InputTransaction inputTransaction) {
+        final EditorInfo editorInfo = getCurrentInputEditorInfo();
+        final ImmediateExpansion expansion = TextExpanderController.immediateExpansion(
+                mConnection, mWordComposer.getTypedWord(), mExpanderShiftAtWordStart,
+                mLatinIME, editorInfo == null ? 0 : editorInfo.inputType);
+        if (expansion == null) {
+            return false;
+        }
+        // Discard the composing text rather than committing it, then forget the word.
+        mConnection.setComposingText("", 1);
+        mConnection.finishComposingText();
+        resetComposingState(false /* alsoResetLastComposedWord */);
+        if (expansion.getCommittedToReplace() > 0) {
+            mConnection.deleteTextBeforeCursor(expansion.getCommittedToReplace());
+        }
+        mConnection.commitText(expansion.getText(), 1);
+
+        final Integer offset = expansion.getCursorOffsetFromEnd();
+        if (offset != null && offset > 0) {
+            final int pos = Math.max(0, mConnection.getExpectedSelectionEnd() - offset);
+            mConnection.setSelection(pos, pos);
+        }
+        // The edit is made, so the expander can now record where the cursor ended up; without
+        // this the expansion cannot be reverted.
+        TextExpanderController.expansionApplied(mConnection);
+        return true;
     }
 
     private boolean isCursorAtStartOrAfterSeparator(SettingsValues settingsValues) {
@@ -1242,7 +1324,10 @@ public final class InputLogic {
 
         // Text expander: try to expand a trigger word now that its separator has been committed.
         // See helium314.keyboard.expander for everything this delegates to.
-        TextExpanderController.onSeparatorCommitted(mConnection, mLatinIME);
+        final EditorInfo expanderEditorInfo = getCurrentInputEditorInfo();
+        TextExpanderController.onSeparatorCommitted(mConnection, mLatinIME,
+                mExpanderShiftAtWordStart,
+                expanderEditorInfo == null ? 0 : expanderEditorInfo.inputType);
 
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
     }
@@ -1253,6 +1338,19 @@ public final class InputLogic {
      * @param inputTransaction The transaction in progress.
      */
     private void handleBackspaceEvent(Event event, InputTransaction inputTransaction, boolean deleteWord) {
+        // Text expander: a backspace straight after an expansion turns it back into the
+        // abbreviation, and consumes the keystroke. Deliberately not routed through
+        // revertCommit(), which unlearns the word it reverts.
+        if (!deleteWord && TextExpanderController.onBackspace(mConnection, mLatinIME)) {
+            mSpaceState = SpaceState.NONE;
+            resetComposingState(false /* alsoResetLastComposedWord */);
+            inputTransaction.setRequiresUpdateSuggestions();
+            // For a backspace this is the only thing that recomputes auto-caps — KeyboardState
+            // has no DELETE branch. Without it, an expansion ending in a period leaves the shift
+            // key lit over the abbreviation it was just turned back into.
+            inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
+            return;
+        }
         mSpaceState = SpaceState.NONE;
         mDeleteCount++;
         SettingsValues sv = inputTransaction.getSettingsValues();

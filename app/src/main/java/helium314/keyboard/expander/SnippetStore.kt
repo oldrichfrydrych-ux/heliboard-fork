@@ -29,21 +29,70 @@ object SnippetStore {
         context.prefs().edit { putBoolean(KEY_ENABLED, enabled) }
     }
 
-    fun getAll(context: Context): List<Snippet> {
-        val raw = context.prefs().getString(KEY_SNIPPETS, null) ?: return emptyList()
-        return runCatching { json.decodeFromString<List<Snippet>>(raw) }.getOrDefault(emptyList())
+    /**
+     * The parsed snippets, and what is derived from them, for one state of the stored string.
+     *
+     * Immediate mode reads the snippets on **every keystroke**, and parsing JSON that often is not
+     * acceptable. Keying the cache on the raw string rather than invalidating it on write means
+     * there is no invalidation to get wrong: `SharedPreferences` serves the string from memory, so
+     * every writer is covered, including the settings screen and a backup restore.
+     */
+    private class Snapshot(
+        val raw: String?,
+        val snippets: List<Snippet>,
+        val immediateLastChars: Set<Char>,
+    )
+
+    @Volatile
+    private var snapshot: Snapshot? = null
+
+    private fun snapshot(context: Context): Snapshot {
+        val raw = context.prefs().getString(KEY_SNIPPETS, null)
+        snapshot?.let { if (it.raw == raw) return it }
+        val snippets = if (raw == null) emptyList()
+        else runCatching { json.decodeFromString<List<Snippet>>(raw) }.getOrDefault(emptyList())
+        // Both cases of each final character, because matching ignores case: a trigger stored as
+        // `;dK` must still fire when it is typed `;dk`, and the gate is what the keystroke meets
+        // first. One case in the set would make such a snippet silently dead for ever.
+        val lastChars = snippets
+            .filter { it.mode == TriggerMode.IMMEDIATE && it.trigger.isNotEmpty() }
+            .flatMapTo(mutableSetOf()) {
+                val last = it.trigger.last()
+                listOf(last.lowercaseChar(), last.uppercaseChar())
+            }
+        return Snapshot(raw, snippets, lastChars).also { snapshot = it }
     }
+
+    fun getAll(context: Context): List<Snippet> = snapshot(context).snippets
+
+    /** The final characters of every immediate trigger. An immediate trigger can only complete on
+     *  its own last character, so a keystroke outside this set cannot start an expansion and needs
+     *  no further work at all. */
+    fun immediateLastChars(context: Context): Set<Char> = snapshot(context).immediateLastChars
+
+    /**
+     * Lower-cased triggers held by more than one snippet.
+     *
+     * Uniqueness became case-insensitive when matching did, but a store written before that can
+     * already hold `;adr` and `;Adr`. Dropping one of them would be destroying the user's data to
+     * tidy up after a rule change, so they are reported instead and the settings screen says so.
+     */
+    fun findCollisions(context: Context): List<String> =
+        getAll(context).groupBy { it.trigger.lowercase() }
+            .filter { it.value.size > 1 }
+            .keys.toList()
 
     private fun saveAll(context: Context, snippets: List<Snippet>) {
         context.prefs().edit { putString(KEY_SNIPPETS, json.encodeToString(snippets)) }
     }
 
-    /** Adds [updated], or replaces [original] with it. Triggers are unique: adding a snippet
-     *  whose trigger matches an existing one (other than [original]) replaces that one too. */
+    /** Adds [updated], or replaces [original] with it. Triggers are unique **ignoring case**,
+     *  because matching ignores case: if `;adr` and `;Adr` could both exist, one of them could
+     *  never be reached and the case rule would have nothing to compare against. */
     fun upsert(context: Context, original: Snippet?, updated: Snippet) {
         val list = getAll(context).toMutableList()
         if (original != null) list.remove(original)
-        list.removeAll { it.trigger == updated.trigger }
+        list.removeAll { it.trigger.equals(updated.trigger, ignoreCase = true) }
         list.add(updated)
         saveAll(context, list.sortedBy { it.trigger.lowercase() })
     }

@@ -882,6 +882,15 @@ New dictionary:
     <string name="expander_expansion_hint">Expansion text</string>
     <!-- Short help text in the snippet editor listing the supported placeholders -->
     <string name="expander_placeholder_help">Supports {date}, {date:pattern}, {time}, {time:pattern}, {clipboard} and {cursor}</string>
+    <string name="expander_mode">Expand</string>
+    <string name="expander_mode_delimiter">After a space or punctuation</string>
+    <string name="expander_mode_immediate">As soon as it is typed</string>
+    <string name="expander_mode_immediate_note">Backspace right after an expansion turns it back into the trigger.</string>
+    <string name="expander_mode_immediate_separator_error">An immediate trigger cannot end in a space or punctuation — it would never fire.</string>
+    <string name="expander_mode_immediate_extended_error">Another trigger starts with this one, so this would never fire. Leave it expanding after a space, or change the other trigger.</string>
+    <!-- %s is an existing trigger that expands immediately -->
+    <string name="expander_trigger_extends_immediate_error">“%s” expands immediately and this trigger starts with it, so “%s” would stop firing.</string>
+    <string name="expander_collision_warning">Two snippets differ only in case. Triggers now ignore case, so one of them will never be used.</string>
     <!-- Hidden features title -->
     <string name="hidden_features_title">Description of hidden features</string>
     <!-- Hidden features summary -->
