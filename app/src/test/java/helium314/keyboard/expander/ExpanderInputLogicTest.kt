@@ -110,6 +110,33 @@ class ExpanderInputLogicTest {
         assertEquals("Děkuji", text)
     }
 
+    /**
+     * Reported from the device: this exact snippet "does nothing". Its expansion starts lower
+     * case and contains a space, and its trigger ends in a letter no other test uses — so if any
+     * of that mattered, this is where it would show.
+     */
+    @Test fun theSnippetReportedFromTheDeviceFires() {
+        snippet(";adr", "my address", TriggerMode.IMMEDIATE)
+        chainInput(";adr")
+        assertEquals("my address", text)
+    }
+
+    @Test fun theSnippetReportedFromTheDeviceFiresMidSentence() {
+        snippet(";adr", "my address", TriggerMode.IMMEDIATE)
+        chainInput("hello ;adr")
+        assertEquals("hello my address", text)
+    }
+
+    /** The same snippet left on the default mode needs its separator, and does nothing without
+     *  one — which is what "does nothing" looks like from the outside. */
+    @Test fun theSameSnippetOnTheDelimiterModeDoesNothingUntilASeparator() {
+        snippet(";adr", "my address", TriggerMode.ON_DELIMITER)
+        chainInput(";adr")
+        assertEquals(";adr", text)
+        input(' ')
+        assertEquals("my address ", text)
+    }
+
     @Test fun anImmediateExpansionDoesNotLearnTheTrigger() {
         snippet(";dk", "Děkuji", TriggerMode.IMMEDIATE)
         chainInput(";dk")

@@ -11,7 +11,12 @@ import java.util.Locale
  *  stripped out by [helium314.keyboard.expander.TextExpanderController]; never actually typed. */
 internal const val CURSOR_MARKER = "\u0000EXPANDER_CURSOR\u0000"
 
-private val PLACEHOLDER_REGEX = Regex("""\{(date|time|clipboard|cursor)(?::([^}]*))?}""")
+// Every literal brace is escaped, including the one inside the character class. Android's
+// regular expressions are ICU-backed and reject a bare `}` when the pattern is compiled, while
+// the JVM's engine accepts it — so an unescaped brace here compiles in every unit test and throws
+// from this file's static initialiser on the phone, taking the keyboard with it. See
+// PlaceholdersTest, which guards the text of this pattern for that reason.
+internal val PLACEHOLDER_REGEX = Regex("""\{(date|time|clipboard|cursor)(?::([^\}]*))?\}""")
 
 /**
  * Resolves placeholders in [template] and returns the final text to insert.

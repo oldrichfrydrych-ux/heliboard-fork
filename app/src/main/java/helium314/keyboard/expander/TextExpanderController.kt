@@ -20,7 +20,10 @@ import helium314.keyboard.latin.utils.Log
  * own reset and revert paths write to.
  *
  * Deliberately defensive: any failure here is swallowed (after logging) rather than risking the
- * user's actual typing, since this now runs on every single keystroke.
+ * user's actual typing, since this now runs on every single keystroke. `Throwable`, not
+ * `Exception`, because the first real failure was an `ExceptionInInitializerError` — a bad regex
+ * in [resolvePlaceholders]' own file — which an `Exception` catch let straight through, and the
+ * keyboard vanished mid-sentence. Nothing this feature does is worth that.
  */
 object TextExpanderController {
     private const val TAG = "TextExpanderController"
@@ -101,7 +104,7 @@ object TextExpanderController {
                 performRevert(connection, revert)
                 true
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.e(TAG, "reverting an expansion failed, skipping", e)
             lastExpansion = null
             false
@@ -149,7 +152,7 @@ object TextExpanderController {
     ) {
         try {
             tryExpand(connection, context, shiftWasPressed, inputType)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.e(TAG, "text expansion failed, skipping", e)
         }
     }
@@ -184,7 +187,7 @@ object TextExpanderController {
             remember(typed, found.text, found.cursorOffsetFromEnd)
         }
         found
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         Log.e(TAG, "immediate expansion failed, skipping", e)
         lastExpansion = null
         null
