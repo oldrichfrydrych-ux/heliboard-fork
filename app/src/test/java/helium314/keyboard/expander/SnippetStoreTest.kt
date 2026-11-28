@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.expander
+
+import android.content.Context
+import androidx.core.content.edit
+import androidx.test.core.app.ApplicationProvider
+import helium314.keyboard.latin.utils.prefs
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+
+@RunWith(RobolectricTestRunner::class)
+class SnippetStoreTest {
+    private val context get() = ApplicationProvider.getApplicationContext<Context>()
+
+    /** Robolectric does not reset HeliBoard's SharedPreferences between test methods. */
+    @BeforeTest fun clearSnippets() {
+        context.prefs().edit {
+            remove("text_expander_snippets_json")
+            remove("text_expander_enabled")
+        }
+    }
+
+    private fun writeRaw(json: String) {
+        context.prefs().edit { putString("text_expander_snippets_json", json) }
+    }
+
+    /** Every snippet stored before this change has no mode field, and must keep behaving as it
+     *  does today. The default on the field is the whole migration. */
+    @Test fun aStoredSnippetWithNoModeReadsAsOnDelimiter() {
+        writeRaw("""[{"trigger":";dk","expansion":"Děkuji"}]""")
+        assertEquals(TriggerMode.ON_DELIMITER, SnippetStore.getAll(context).single().mode)
+    }
+
+    @Test fun theModeRoundTrips() {
+        SnippetStore.upsert(context, null, Snippet(";dk", "Děkuji", TriggerMode.IMMEDIATE))
+        assertEquals(TriggerMode.IMMEDIATE, SnippetStore.getAll(context).single().mode)
+    }
+
+    /** The gate: an immediate trigger can only complete on its own last character, so these are
+     *  the only keystrokes that need to cost anything. */
+    @Test fun immediateLastCharsHoldsOnlyTheFinalCharacterOfImmediateTriggers() {
+        SnippetStore.upsert(context, null, Snippet(";dk", "a", TriggerMode.IMMEDIATE))
+        SnippetStore.upsert(context, null, Snippet(";dnes", "b", TriggerMode.IMMEDIATE))
+        SnippetStore.upsert(context, null, Snippet(";adr", "c", TriggerMode.ON_DELIMITER))
+        assertEquals(setOf('k', 's'), SnippetStore.immediateLastChars(context))
+    }
+
+    @Test fun immediateLastCharsIsEmptyWithNoImmediateSnippets() {
+        SnippetStore.upsert(context, null, Snippet(";adr", "c", TriggerMode.ON_DELIMITER))
+        assertEquals(emptySet(), SnippetStore.immediateLastChars(context))
+    }
+
+    /** Reading per keystroke must not re-parse the stored JSON every time. */
+    @Test fun getAllDoesNotReParseWhenTheStoredStringIsUnchanged() {
+        writeRaw("""[{"trigger":";dk","expansion":"Děkuji"}]""")
+        assertSame(SnippetStore.getAll(context), SnippetStore.getAll(context))
+    }
+
+    @Test fun getAllReParsesWhenTheStoredStringChanges() {
+        writeRaw("""[{"trigger":";dk","expansion":"Děkuji"}]""")
+        val first = SnippetStore.getAll(context)
+        SnippetStore.upsert(context, null, Snippet(";adr", "my address"))
+        val second = SnippetStore.getAll(context)
+        assertNotSame(first, second)
+        assertEquals(2, second.size)
+    }
+
+    @Test fun aTriggerDifferingOnlyInCaseReplacesTheExistingOne() {
+        SnippetStore.upsert(context, null, Snippet(";adr", "lower"))
+        SnippetStore.upsert(context, null, Snippet(";Adr", "upper"))
+        val all = SnippetStore.getAll(context)
+        assertEquals(1, all.size)
+        assertEquals(";Adr", all.single().trigger)
+    }
+
+    /**
+     * A store written before uniqueness became case-insensitive can already hold a collision.
+     * Neither snippet may be silently dropped — that is the user's data — so the store reports it
+     * and the settings screen says so.
+     */
+    @Test fun aCollisionAlreadyInTheStoreIsReportedAndNothingIsDropped() {
+        writeRaw("""[{"trigger":";adr","expansion":"a"},{"trigger":";Adr","expansion":"b"}]""")
+        assertEquals(2, SnippetStore.getAll(context).size)
+        assertEquals(listOf(";adr"), SnippetStore.findCollisions(context))
+    }
+
+    @Test fun findCollisionsIsEmptyWhenEveryTriggerIsDistinct() {
+        SnippetStore.upsert(context, null, Snippet(";adr", "a"))
+        SnippetStore.upsert(context, null, Snippet(";dk", "b"))
+        assertTrue(SnippetStore.findCollisions(context).isEmpty())
+    }
+}
