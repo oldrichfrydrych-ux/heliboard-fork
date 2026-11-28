@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.theming.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.Switch
 import androidx.compose.ui.Alignment
@@ -32,8 +38,10 @@ import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SearchSettingsScreen
+import helium314.keyboard.settings.filePicker
 import helium314.keyboard.settings.preferences.PreferenceCategory
 import helium314.keyboard.theming.KbTheme
+import helium314.keyboard.theming.KbThemeFile
 import helium314.keyboard.theming.ShippedThemes
 import helium314.keyboard.theming.ThemeContrast
 import helium314.keyboard.theming.ThemeDrawables
@@ -63,7 +71,10 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
     // they are ever shown, and seedIfNeeded is idempotent.
     remember { ShippedThemes.seedIfNeeded(ctx) }
 
-    var editingNight by remember { mutableStateOf(ThemeSlots.isNight(ctx)) }
+    // saveable, not just remembered: the save-as-file picker is an activity, and if the process is
+    // killed behind it this would otherwise come back re-initialised, so the file the user named
+    // after one slot's theme would receive the other one's
+    var editingNight by rememberSaveable { mutableStateOf(ThemeSlots.isNight(ctx)) }
     var refreshKey by remember { mutableIntStateOf(0) }
 
     val slotKey = if (editingNight) Settings.PREF_THEME_COLORS_NIGHT else Settings.PREF_THEME_COLORS
@@ -252,6 +263,53 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                     )
                 }
             }
+
+            PreferenceCategory(stringResource(R.string.theming_category_share))
+            val copied = stringResource(R.string.theming_export_copied)
+            val saved = stringResource(R.string.theming_export_saved)
+            val writeFailed = stringResource(R.string.theming_export_failed)
+            // the same generic picker upstream uses for opening, pointed at a create-document
+            // intent: it only hands back the chosen Uri, so it serves either direction
+            val saveFilePicker = filePicker { uri ->
+                val wrote = runCatching {
+                    ctx.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(KbThemeFile.encode(ctx, themeName, editingNight).toByteArray())
+                    } ?: error("no output stream for $uri")
+                }.isSuccess
+                Toast.makeText(ctx, if (wrote) saved else writeFailed, Toast.LENGTH_SHORT).show()
+            }
+            Button(
+                onClick = {
+                    // guarded like the file path: readUserColors parses stored JSON without a
+                    // net, so a corrupt settings backup would otherwise crash the settings screen
+                    val ok = runCatching {
+                        val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(
+                            ClipData.newPlainText(themeName, KbThemeFile.encode(ctx, themeName, editingNight))
+                        )
+                    }.isSuccess
+                    Toast.makeText(ctx, if (ok) copied else writeFailed, Toast.LENGTH_SHORT).show()
+                },
+                enabled = editable,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            ) { Text(stringResource(R.string.theming_export)) }
+            Button(
+                onClick = {
+                    saveFilePicker.launch(
+                        Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("application/json") // .kbtheme is not a registered type
+                            .putExtra(Intent.EXTRA_TITLE, "$themeName.kbtheme")
+                    )
+                },
+                enabled = editable,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            ) { Text(stringResource(R.string.theming_export_file)) }
+            Text(
+                stringResource(R.string.theming_export_note),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
 
             PreferenceCategory(stringResource(R.string.theming_category_presets))
             Button(
