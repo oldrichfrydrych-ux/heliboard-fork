@@ -891,6 +891,15 @@ New dictionary:
     <!-- %s is an existing trigger that expands immediately -->
     <string name="expander_trigger_extends_immediate_error">“%s” expands immediately and this trigger starts with it, so “%s” would stop firing.</string>
     <string name="expander_collision_warning">Two snippets differ only in case. Triggers now ignore case, so one of them will never be used.</string>
+    <!-- Content description of the toolbar key that opens the snippets panel. Named after
+         ToolbarKey.SNIPPETS, which is how createToolbarKey looks it up. -->
+    <string name="snippets">Snippets</string>
+    <!-- Shown in the snippets panel when no snippets have been saved yet -->
+    <string name="snippets_panel_empty">No snippets yet.\nAdd them in Settings → Text expander.</string>
+    <!-- Shown in the snippets panel when nothing matches what has been typed. %s is the typed text -->
+    <string name="snippets_panel_no_match">Nothing matches “%s”.</string>
+    <!-- Header of the snippets panel while the list is narrowed. %s is the typed text -->
+    <string name="snippets_panel_filter">Matching “%s”</string>
     <!-- Hidden features title -->
     <string name="hidden_features_title">Description of hidden features</string>
     <!-- Hidden features summary -->

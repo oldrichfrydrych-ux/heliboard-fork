@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-License-Identifier: GPL-3.0-only
+-->
+<!-- Feedback is provided by the keyboard's own settings, so the system's audio and haptics are
+     ignored here, as in clipboard_entry_key.xml. -->
+<LinearLayout
+        xmlns:android="http://schemas.android.com/apk/res/android"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingVertical="6dp"
+        android:paddingHorizontal="10dp"
+        android:hapticFeedbackEnabled="false"
+        android:soundEffectsEnabled="false">
+
+    <TextView
+        android:id="@+id/snippet_entry_trigger"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textStyle="bold"/>
+
+    <TextView
+        android:id="@+id/snippet_entry_preview"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2"/>
+
+</LinearLayout>
