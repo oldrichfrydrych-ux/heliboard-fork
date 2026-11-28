@@ -28,6 +28,7 @@ import androidx.annotation.Nullable;
 import helium314.keyboard.compat.AppWorkarounds;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.event.InputTransaction;
+import helium314.keyboard.expander.ImmediateExpansion;
 import helium314.keyboard.expander.TextExpanderController;
 import helium314.keyboard.keyboard.Keyboard;
 import helium314.keyboard.keyboard.KeyboardElement;
@@ -1110,7 +1111,62 @@ public final class InputLogic {
                 mConnection.commitCodePoint(codePoint);
             }
         }
+        // Text expander, immediate mode: the character has reached the field either as composing
+        // text (the branch above) or committed (the else branch), so one call covers both.
+        tryImmediateExpansion(inputTransaction);
         inputTransaction.setRequiresUpdateSuggestions();
+    }
+
+    /**
+     * Whether the capital in what was just typed came from the user holding shift, rather than
+     * from auto-capitalisation.
+     *
+     * The text expander's case rule needs the difference: auto-caps at the start of a sentence
+     * produces the same characters as a deliberate capital, and treating those alike would
+     * capitalise expansions nobody asked to capitalise. {@link CapsMode} already draws exactly
+     * this line, so there is nothing to infer.
+     */
+    private static boolean shiftWasPressed(final InputTransaction inputTransaction) {
+        final CapsMode shiftState = inputTransaction.getShiftState();
+        return shiftState == CapsMode.MANUAL || shiftState == CapsMode.MANUAL_LOCKED;
+    }
+
+    /**
+     * Performs an immediate text expansion if the expander says there is one.
+     *
+     * The decision is entirely the expander's; this method exists because the trigger is live
+     * composing text and only this class can reset {@link WordComposer}. Leaving the composer
+     * holding the trigger would have the next separator re-commit it after the expansion.
+     *
+     * Uses {@link #resetComposingState(boolean)} rather than {@link #resetEntireInputState} or
+     * {@code commitTyped}: the first only resets the composer, while the others commit or learn
+     * the word being discarded, and the expander must not touch the personal dictionary.
+     *
+     * @return whether an expansion was applied.
+     */
+    private boolean tryImmediateExpansion(final InputTransaction inputTransaction) {
+        final EditorInfo editorInfo = getCurrentInputEditorInfo();
+        final ImmediateExpansion expansion = TextExpanderController.immediateExpansion(
+                mConnection, mWordComposer.getTypedWord(), shiftWasPressed(inputTransaction),
+                mLatinIME, editorInfo == null ? 0 : editorInfo.inputType);
+        if (expansion == null) {
+            return false;
+        }
+        // Discard the composing text rather than committing it, then forget the word.
+        mConnection.setComposingText("", 1);
+        mConnection.finishComposingText();
+        resetComposingState(false /* alsoResetLastComposedWord */);
+        if (expansion.getCommittedToReplace() > 0) {
+            mConnection.deleteTextBeforeCursor(expansion.getCommittedToReplace());
+        }
+        mConnection.commitText(expansion.getText(), 1);
+
+        final Integer offset = expansion.getCursorOffsetFromEnd();
+        if (offset != null && offset > 0) {
+            final int pos = Math.max(0, mConnection.getExpectedSelectionEnd() - offset);
+            mConnection.setSelection(pos, pos);
+        }
+        return true;
     }
 
     private boolean isCursorAtStartOrAfterSeparator(SettingsValues settingsValues) {
@@ -1242,7 +1298,10 @@ public final class InputLogic {
 
         // Text expander: try to expand a trigger word now that its separator has been committed.
         // See helium314.keyboard.expander for everything this delegates to.
-        TextExpanderController.onSeparatorCommitted(mConnection, mLatinIME);
+        final EditorInfo expanderEditorInfo = getCurrentInputEditorInfo();
+        TextExpanderController.onSeparatorCommitted(mConnection, mLatinIME,
+                shiftWasPressed(inputTransaction),
+                expanderEditorInfo == null ? 0 : expanderEditorInfo.inputType);
 
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
     }
