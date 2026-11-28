@@ -199,19 +199,30 @@ In delimiter mode the separator proves the trigger is complete, so longest-match
 Immediate mode has no such proof, and the naive version makes triggers unreachable: with `;d`
 immediate, `;date` can never be typed.
 
-**An immediate trigger fires only when no other trigger extends it.** `;d` waits while `;date`
-exists and fires on the first character that rules `;date` out.
+**An immediate trigger does not fire while another trigger extends it.** The check is against
+**every** snippet, not only the immediate ones: if `;date` is on delimiter and `;d` is immediate,
+`;d` must still hold, because the mode of the snippet blocking you is irrelevant to you.
+"Extends" means a strictly longer trigger having the candidate as a prefix, compared
+case-insensitively, consistent with matching.
 
-Two details that are easy to get wrong:
+**Correction to an earlier draft of this document, found while writing the plan's tests.** That
+draft said `;d` "waits while `;date` exists and fires on the first character that rules `;date`
+out". That is wrong, and the mistake matters. A trigger only matches when the text *ends with* it,
+so once another character arrives the text ends with `;dq` and `;d` is no longer a candidate at
+all. The honest statement is that **`;d` never fires while `;date` exists** — not "fires later".
 
-- The check is against **every** snippet, not only the immediate ones. If `;date` is on delimiter
-  and `;d` is immediate, `;d` must still wait — the mode of the snippet blocking you is irrelevant
-  to you.
-- "Extends" means a strictly longer trigger having the fired one as a prefix, compared
-  case-insensitively, consistent with matching.
+So the rule has two halves:
 
-Consequence, stated because it will look like a bug: `;d` set to immediate while `;date` exists
-fires only after a non-`a` character. The settings screen should say so where the mode is chosen.
+- **At runtime**, an extended trigger does not fire. That is the safe failure for a store that
+  somehow holds the conflict anyway — an imported snippet file, say.
+- **At save time, the conflict is refused.** The snippet editor will not let a trigger be set to
+  immediate while another trigger extends it, and will not let a trigger be added that would
+  extend an existing immediate one. Both directions, or the conflict appears later by the back
+  door.
+
+Without the second half, setting `;d` to immediate would appear to do nothing for ever, with no
+explanation — exactly the "a trigger that can never be typed" anti-goal. With it, the user is told
+at the moment they create the problem.
 
 ### Triggers that cannot fire immediately
 
@@ -219,8 +230,19 @@ By Constraints 6 and the mechanism above, an immediate trigger whose last charac
 (`;dk.`, `btw `) completes inside `handleSeparatorEvent`, not the character path, so it would never
 fire. **Ruling:** the snippet editor refuses `IMMEDIATE` for a trigger ending in a separator, with
 a message, rather than the matcher growing a second path. Such a trigger is pathological anyway —
-it would fire while you were typing punctuation. This is the anti-goal "a trigger that can never be
-typed", caught at the only place it can be caught cheaply.
+it would fire while you were typing punctuation.
+
+This is the same class of problem as the extension rule, and it gets the same treatment: both are
+reasons a trigger could never fire immediately, both are refused at save time, and both are
+therefore one pure function rather than two pieces of UI logic —
+
+```kotlin
+enum class ImmediateRefusal { ENDS_WITH_SEPARATOR, EXTENDED_BY_ANOTHER }
+fun immediateRefusalFor(trigger: String, others: List<Snippet>): ImmediateRefusal?
+```
+
+so the rules are tested where every other matching rule is tested, and the settings screen only
+renders the answer.
 
 ### Case following
 
