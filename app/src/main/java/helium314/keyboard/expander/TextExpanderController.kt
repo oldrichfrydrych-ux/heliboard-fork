@@ -42,7 +42,7 @@ object TextExpanderController {
         val separator = textWithSeparator.last()
         val textBeforeSeparator = textWithSeparator.subSequence(0, textWithSeparator.length - 1)
 
-        val (expansion, triggerLength) = ExpanderEngine.match(textBeforeSeparator, snippets) {
+        val (expansion, triggerLength) = ExpanderEngine.match(textBeforeSeparator, snippets, false) {
             resolvePlaceholders(it, context)
         } ?: return
 
