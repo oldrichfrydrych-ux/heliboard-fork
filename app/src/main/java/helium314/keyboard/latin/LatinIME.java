@@ -41,6 +41,7 @@ import helium314.keyboard.keyboard.emoji.EmojiSearchActivityKt;
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.event.Event;
+import helium314.keyboard.expander.Snippet;
 import helium314.keyboard.event.InputTransaction;
 import helium314.keyboard.keyboard.KeyboardId;
 import helium314.keyboard.keyboard.KeyboardLayoutSet;
@@ -1258,6 +1259,12 @@ public class LatinIME extends InputMethodService implements
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
         updateStateAfterInputTransaction(completeInputTransaction);
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+    }
+
+    /** Inserts the snippet the user tapped in the snippets panel. See
+     *  {@link helium314.keyboard.expander.panel.SnippetPanel}. */
+    public void insertSnippet(final Snippet snippet) {
+        mInputLogic.insertSnippet(snippet);
     }
 
     public void onTextInput(@Nullable String rawText) {

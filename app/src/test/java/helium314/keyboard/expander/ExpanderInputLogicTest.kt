@@ -3,6 +3,7 @@ package helium314.keyboard.expander
 
 import android.os.Handler
 import android.os.Message
+import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
 import helium314.keyboard.ShadowInputMethodManager2
@@ -207,6 +208,70 @@ class ExpanderInputLogicTest {
         assertEquals("Děkuj", text)
     }
 
+    // ------- inserting from the panel -------
+
+    @Test fun insertingFromThePanelWithNothingTypedAppendsTheExpansion() {
+        val s = Snippet(";dk", "Děkuji", TriggerMode.IMMEDIATE)
+        snippet(s.trigger, s.expansion, s.mode)
+        insertSnippet(s)
+        assertEquals("Děkuji", text)
+        assertEquals(6, cursor)
+    }
+
+    @Test fun insertingFromThePanelReplacesTheHalfTypedTrigger() {
+        val s = Snippet(";dkx", "Děkuji", TriggerMode.ON_DELIMITER)
+        snippet(s.trigger, s.expansion, s.mode)
+        chainInput(";d")
+        insertSnippet(s)
+        assertEquals("Děkuji", text)
+    }
+
+    @Test fun insertingFromThePanelKeepsTheTextBeforeTheQuery() {
+        val s = Snippet(";dkx", "Děkuji", TriggerMode.ON_DELIMITER)
+        snippet(s.trigger, s.expansion, s.mode)
+        chainInput("ahoj ;d")
+        insertSnippet(s)
+        assertEquals("ahoj Děkuji", text)
+    }
+
+    @Test fun insertingFromThePanelHonoursTheCursorPlaceholder() {
+        val s = Snippet(";zj", "Dear {cursor}, bye", TriggerMode.ON_DELIMITER)
+        snippet(s.trigger, s.expansion, s.mode)
+        insertSnippet(s)
+        assertEquals("Dear , bye", text)
+        assertEquals(5, cursor)
+    }
+
+    @Test fun backspaceAfterAPanelInsertionRestoresWhatWasTyped() {
+        val s = Snippet(";dkx", "Děkuji", TriggerMode.ON_DELIMITER)
+        snippet(s.trigger, s.expansion, s.mode)
+        chainInput(";d")
+        insertSnippet(s)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals(";d", text)
+    }
+
+    @Test fun aPanelInsertionDoesNotLearnAnything() {
+        val s = Snippet(";dk", "Děkuji", TriggerMode.IMMEDIATE)
+        snippet(s.trigger, s.expansion, s.mode)
+        insertSnippet(s)
+        input(' ')
+        assertEquals("", lastAddedWord)
+    }
+
+    /**
+     * Review Focus: an automatic expansion is refused in a password field, because pasting a
+     * stored snippet into one by accident is the mistake that guard exists to prevent. Tapping a
+     * snippet is not an accident, and refusing it would look like the panel was broken.
+     */
+    @Test fun insertingFromThePanelWorksInAPasswordField() {
+        val s = Snippet(";dk", "Děkuji", TriggerMode.IMMEDIATE)
+        snippet(s.trigger, s.expansion, s.mode)
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        insertSnippet(s)
+        assertEquals("Děkuji", text)
+    }
+
     // ------- helper functions -------
 
     @BeforeTest fun reset() {
@@ -220,6 +285,19 @@ class ExpanderInputLogicTest {
     private fun snippet(trigger: String, expansion: String, mode: TriggerMode) {
         SnippetStore.setEnabled(latinIME, true)
         SnippetStore.upsert(latinIME, null, Snippet(trigger, expansion, mode))
+    }
+
+    /** A tap on a panel row, which is all the panel itself does. */
+    private fun insertSnippet(snippet: Snippet) {
+        latinIME.insertSnippet(snippet)
+        handleMessages()
+        checkConnectionConsistency()
+    }
+
+    /** The input type only takes effect when input starts, as in `InputLogicTest`. */
+    private fun setInputType(inputType: Int) {
+        ShadowInputMethodService.currentInputType = inputType
+        setText(text)
     }
 
     private fun chainInput(text: String) = text.forEach { input(it) }

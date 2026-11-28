@@ -29,6 +29,7 @@ import helium314.keyboard.compat.AppWorkarounds;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.event.InputTransaction;
 import helium314.keyboard.expander.ImmediateExpansion;
+import helium314.keyboard.expander.Snippet;
 import helium314.keyboard.expander.TextExpanderController;
 import helium314.keyboard.keyboard.Keyboard;
 import helium314.keyboard.keyboard.KeyboardElement;
@@ -1175,7 +1176,18 @@ public final class InputLogic {
         if (expansion == null) {
             return false;
         }
-        // Discard the composing text rather than committing it, then forget the word.
+        performExpansion(expansion);
+        return true;
+    }
+
+    /**
+     * Puts an expansion into the field: the one sequence by which a snippet reaches the text,
+     * whether its trigger was typed or its row was tapped in the snippets panel.
+     *
+     * The composing text is discarded rather than committed, and the composer forgotten, so the
+     * next separator cannot re-commit the trigger and nothing is learned from it.
+     */
+    private void performExpansion(final ImmediateExpansion expansion) {
         mConnection.setComposingText("", 1);
         mConnection.finishComposingText();
         resetComposingState(false /* alsoResetLastComposedWord */);
@@ -1192,7 +1204,27 @@ public final class InputLogic {
         // The edit is made, so the expander can now record where the cursor ended up; without
         // this the expansion cannot be reverted.
         TextExpanderController.expansionApplied(mConnection);
-        return true;
+    }
+
+    /**
+     * Inserts the snippet the user tapped in the snippets panel, replacing whatever part of it
+     * they had already typed.
+     *
+     * Called from outside {@link #onCodeInput}, so it opens its own batch edit and asks for the
+     * shift state to be recomputed itself.
+     */
+    public void insertSnippet(final Snippet snippet) {
+        final ImmediateExpansion insertion = TextExpanderController.panelInsertion(
+                mConnection, mWordComposer.getTypedWord(), snippet, mLatinIME);
+        if (insertion == null) {
+            return;
+        }
+        mConnection.beginBatchEdit();
+        performExpansion(insertion);
+        mConnection.endBatchEdit();
+        final SettingsValues settingsValues = Settings.getValues();
+        KeyboardSwitcher.getInstance().updateShiftState(
+                getCurrentAutoCapsState(settingsValues), getCurrentRecapitalizeState());
     }
 
     private boolean isCursorAtStartOrAfterSeparator(SettingsValues settingsValues) {

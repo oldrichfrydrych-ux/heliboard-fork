@@ -3,6 +3,7 @@ package helium314.keyboard.expander
 
 import android.content.Context
 import helium314.keyboard.latin.RichInputConnection
+import helium314.keyboard.expander.panel.SnippetPanel
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.Log
 
@@ -189,6 +190,39 @@ object TextExpanderController {
         found
     } catch (e: Throwable) {
         Log.e(TAG, "immediate expansion failed, skipping", e)
+        lastExpansion = null
+        null
+    }
+
+    /**
+     * What tapping [snippet] in the snippets panel should insert.
+     *
+     * Unlike the two typing paths this is never refused: it is not guarded by the expander's
+     * on/off switch, and not by [isPasswordField]. Those guards exist so that an expansion
+     * nobody asked for cannot happen — a snippet pasted into a password box by accident, or
+     * triggers firing for someone who turned the feature off. A tap on a row is the user asking,
+     * in a panel they opened, and refusing it silently would look like the panel was broken.
+     *
+     * Returns the decision only; [helium314.keyboard.latin.inputlogic.InputLogic] performs it,
+     * for the same reason the immediate path works that way.
+     */
+    @JvmStatic
+    fun panelInsertion(
+        connection: RichInputConnection,
+        composingWord: String,
+        snippet: Snippet,
+        context: Context,
+    ): ImmediateExpansion? = try {
+        val query = SnippetPanel.query(connection.getTextBeforeCursor(MAX_LOOKBACK, 0) ?: "")
+        val insertion = SnippetPanel.insertionFor(snippet, query, composingWord.length) {
+            resolvePlaceholders(it, context)
+        }
+        // The query is what comes back on a revert: it is what the user had typed, and it is
+        // what this insertion takes away. With nothing typed, reverting simply removes it.
+        remember(query, insertion.text, insertion.cursorOffsetFromEnd)
+        insertion
+    } catch (e: Throwable) {
+        Log.e(TAG, "inserting a snippet from the panel failed, skipping", e)
         lastExpansion = null
         null
     }
