@@ -4,6 +4,7 @@ package helium314.keyboard.theming
 import android.content.Context
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
+import helium314.keyboard.keyboard.ColorSetting
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.settings.Settings
@@ -201,6 +202,45 @@ class KbThemeFileTest {
         val b = okName(specExample)
         assertNotEquals(a, b)
         assertNotNull(ThemeStore.get(context, a))
+    }
+
+    /**
+     * `toColorInt` accepts named colours like "red", so the refusal message — which promises
+     * #RRGGBB — would have been a lie for half the strings it let through. A format should accept
+     * exactly what it documents.
+     */
+    @Test fun aColourThatIsNotHexIsRefused() {
+        failure(specExample.replace("#ECE9F5", "red"))
+        failure(specExample.replace("#ECE9F5", "#ABC"))
+        failure(specExample.replace("#ECE9F5", "#GGGGGG"))
+    }
+
+    /** Eight digits are accepted and kept: the colour picker can make a key translucent, and
+     *  masking alpha off on export would quietly flatten it. */
+    @Test fun alphaSurvivesTheRoundTrip() {
+        val translucent = 0x80123456.toInt()
+        KeyboardTheme.writeUserColors(
+            context.prefs(), "T",
+            listOf(ColorSetting(KeyboardTheme.COLOR_KEYS, false, translucent)),
+        )
+        val encoded = KbThemeFile.encode(context, "T", night = false)
+        assertTrue(encoded.contains("#80123456"), encoded)
+        val name = okName(encoded)
+        val restored = KeyboardTheme.readUserColors(context.prefs(), name)
+            .firstOrNull { it.name == KeyboardTheme.COLOR_KEYS }
+        assertEquals(translucent, restored?.color)
+    }
+
+    /**
+     * `getUnusedThemeName` scans only the colour prefixes, so a bundle left behind without a
+     * colour entry would be overwritten by an import that happened to share its name — against
+     * the promise that an import never replaces anything.
+     */
+    @Test fun anOrphanedBundleIsNotOverwritten() {
+        ThemeStore.put(context, "Soft Lavender", KbTheme(shape = ShapeTokens(keyRadiusDp = 3f)))
+        val name = okName(specExample) // its name is "Soft Lavender"
+        assertNotEquals("Soft Lavender", name)
+        assertEquals(3f, ThemeStore.get(context, "Soft Lavender")?.shape?.keyRadiusDp)
     }
 
     @Test fun theImportedColoursReachUpstreamsStore() {

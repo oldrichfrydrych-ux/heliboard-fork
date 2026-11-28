@@ -2,6 +2,7 @@
 package helium314.keyboard.theming
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.core.graphics.toColorInt
 import helium314.keyboard.keyboard.ColorSetting
 import helium314.keyboard.keyboard.KeyboardTheme
@@ -126,6 +127,20 @@ object KbThemeFile {
      */
     private val PLAUSIBLE_SCALE = 0.5f..3.0f
 
+    /**
+     * Exactly what the format documents, and nothing else.
+     *
+     * `toColorInt` also accepts named colours like "red" and three-digit forms, which would make
+     * the refusal message — promising #RRGGBB — untrue for half the strings it let through.
+     */
+    private val HEX_COLOR = Regex("^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+
+    /** Throws on anything the format does not document; the caller turns that into a refusal. */
+    private fun String.asColor(): Int {
+        require(HEX_COLOR.matches(this)) { "not a hex colour: $this" }
+        return toColorInt()
+    }
+
     /** Generous next to the editor's 0..24 slider, but it keeps a nonsense radius out. */
     private val PLAUSIBLE_RADIUS_DP = 0f..64f
 
@@ -156,8 +171,14 @@ object KbThemeFile {
             emptyMap()
         }
         val stored = KeyboardTheme.readUserColors(prefs, themeName)
-        fun hex(colorName: String): String? = if (moreColors == 2) null else
-            String.format(Locale.ROOT, "#%06X", 0xFFFFFF and KeyboardTheme.determineUserColor(stored, context, colorName, night))
+        // eight digits when the colour is not opaque: the colour picker can make a key
+        // translucent, and masking alpha off here would quietly flatten it
+        fun hex(colorName: String): String? {
+            if (moreColors == 2) return null
+            val color = KeyboardTheme.determineUserColor(stored, context, colorName, night)
+            return if ((color ushr 24) == 0xFF) String.format(Locale.ROOT, "#%06X", 0xFFFFFF and color)
+            else String.format(Locale.ROOT, "#%08X", color)
+        }
 
         return json.encodeToString(
             Doc(
@@ -220,13 +241,11 @@ object KbThemeFile {
             return ImportResult.Failed("this file carries no theme")
         }
         val colors = runCatching { colorsOf(doc) }.getOrNull()
-            ?: return ImportResult.Failed("a colour in the file is not a #RRGGBB value")
+            ?: return ImportResult.Failed("a colour in the file is not a #RRGGBB or #AARRGGBB value")
 
         // every failure is behind us; from here nothing can throw and leave half a theme
         val prefs = context.prefs()
-        val name = KeyboardTheme.getUnusedThemeName(
-            doc.name?.takeIf { it.isNotBlank() } ?: "imported theme", prefs
-        )
+        val name = unusedName(doc.name?.takeIf { it.isNotBlank() } ?: "imported theme", context, prefs)
         if (doc.allColors.isNotEmpty()) {
             val map = EnumMap<ColorType, Int>(ColorType::class.java)
             doc.allColors.forEach { (key, value) ->
@@ -242,6 +261,23 @@ object KbThemeFile {
         }
         ThemeStore.put(context, name, bundleOf(doc))
         return ImportResult.Ok(name)
+    }
+
+    /**
+     * A name no stored theme is using.
+     *
+     * `KeyboardTheme.getUnusedThemeName` scans only the three colour prefixes, so a bundle left
+     * behind in [ThemeStore] without a colour entry of its own would be overwritten by an import
+     * that happened to share its name — against the promise that an import replaces nothing.
+     */
+    private fun unusedName(initial: String, context: Context, prefs: SharedPreferences): String {
+        var candidate = KeyboardTheme.getUnusedThemeName(initial, prefs)
+        var suffix = 2
+        while (ThemeStore.get(context, candidate) != null) {
+            candidate = KeyboardTheme.getUnusedThemeName("$initial $suffix", prefs)
+            suffix++
+        }
+        return candidate
     }
 
     /** Whether the document contains a theme at all, rather than merely carrying `schema: 1`. */
@@ -286,12 +322,12 @@ object KbThemeFile {
      * Throws if a colour string is not a colour, which the caller turns into a refusal.
      */
     private fun colorsOf(doc: Doc): List<ColorSetting> {
-        val background = doc.surfaces.background?.toColorInt()
-        val key = doc.surfaces.key?.toColorInt()
-        val functional = doc.surfaces.functionalKey?.toColorInt()
-        val label = doc.text.keyLabel?.toColorInt()
-        val hint = doc.text.hint?.toColorInt()
-        val accent = doc.accent?.toColorInt()
+        val background = doc.surfaces.background?.asColor()
+        val key = doc.surfaces.key?.asColor()
+        val functional = doc.surfaces.functionalKey?.asColor()
+        val label = doc.text.keyLabel?.asColor()
+        val hint = doc.text.hint?.asColor()
+        val accent = doc.accent?.asColor()
         return listOfNotNull(
             background?.let { ColorSetting(KeyboardTheme.COLOR_BACKGROUND, false, it) },
             key?.let { ColorSetting(KeyboardTheme.COLOR_KEYS, false, it) },

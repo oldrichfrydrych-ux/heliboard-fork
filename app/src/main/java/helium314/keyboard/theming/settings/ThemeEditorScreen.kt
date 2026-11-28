@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.Switch
 import androidx.compose.ui.Alignment
@@ -70,7 +71,10 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
     // they are ever shown, and seedIfNeeded is idempotent.
     remember { ShippedThemes.seedIfNeeded(ctx) }
 
-    var editingNight by remember { mutableStateOf(ThemeSlots.isNight(ctx)) }
+    // saveable, not just remembered: the save-as-file picker is an activity, and if the process is
+    // killed behind it this would otherwise come back re-initialised, so the file the user named
+    // after one slot's theme would receive the other one's
+    var editingNight by rememberSaveable { mutableStateOf(ThemeSlots.isNight(ctx)) }
     var refreshKey by remember { mutableIntStateOf(0) }
 
     val slotKey = if (editingNight) Settings.PREF_THEME_COLORS_NIGHT else Settings.PREF_THEME_COLORS
