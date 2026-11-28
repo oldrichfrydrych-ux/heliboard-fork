@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,7 +30,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import helium314.keyboard.expander.ExpanderEngine
+import helium314.keyboard.expander.ImmediateRefusal
 import helium314.keyboard.expander.Snippet
+import helium314.keyboard.expander.TriggerMode
 import helium314.keyboard.expander.SnippetStore
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.Theme
@@ -88,6 +92,17 @@ fun ExpanderScreen(
             }
         }
     )
+    // A store written before triggers ignored case can hold ;adr and ;Adr. Neither is deleted —
+    // that would be destroying the user's data to tidy up after a rule change — so it is said out
+    // loud instead, and the user decides which to keep.
+    if (SnippetStore.findCollisions(ctx).isNotEmpty()) {
+        Text(
+            stringResource(R.string.expander_collision_warning),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+    }
     if (selected != null) {
         EditSnippetDialog(selected!!, onDismiss = { selected = null; refresh() })
     }
@@ -108,15 +123,43 @@ private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismis
     val ctx = LocalContext.current
     var trigger by remember { mutableStateOf(snippet.trigger) }
     var expansion by remember { mutableStateOf(snippet.expansion) }
+    var mode by remember { mutableStateOf(snippet.mode) }
+
+    // the snippet being edited is not its own obstacle
+    val others = remember { SnippetStore.getAll(ctx).filterNot { !isNew && it == snippet } }
+    val trimmed = trigger.trim()
+
+    // Why this trigger could never fire immediately, if it could not. The rules live in
+    // ExpanderEngine so that they are tested with every other matching rule; this only renders
+    // the answer.
+    val refusal = if (mode == TriggerMode.IMMEDIATE) ExpanderEngine.immediateRefusalFor(trimmed, others) else null
+
+    // The other direction: a trigger that *extends* an existing immediate one would stop that one
+    // firing, so it is refused too. Otherwise the conflict arrives by the back door — set one
+    // immediate today, add the longer one tomorrow, and the first quietly dies.
+    val extendedImmediate = others.firstOrNull {
+        it.mode == TriggerMode.IMMEDIATE && trimmed.length > it.trigger.length &&
+            trimmed.startsWith(it.trigger, ignoreCase = true)
+    }
+
+    val error = when {
+        refusal == ImmediateRefusal.ENDS_WITH_SEPARATOR ->
+            stringResource(R.string.expander_mode_immediate_separator_error)
+        refusal == ImmediateRefusal.EXTENDED_BY_ANOTHER ->
+            stringResource(R.string.expander_mode_immediate_extended_error)
+        extendedImmediate != null ->
+            stringResource(R.string.expander_trigger_extends_immediate_error, extendedImmediate.trigger, extendedImmediate.trigger)
+        else -> null
+    }
 
     fun save() {
-        SnippetStore.upsert(ctx, original = if (isNew) null else snippet, Snippet(trigger.trim(), expansion))
+        SnippetStore.upsert(ctx, original = if (isNew) null else snippet, Snippet(trimmed, expansion, mode))
     }
 
     ThreeButtonAlertDialog(
         onDismissRequest = onDismiss,
         onConfirmed = { save() },
-        checkOk = { trigger.isNotBlank() && expansion.isNotBlank() },
+        checkOk = { trigger.isNotBlank() && expansion.isNotBlank() && error == null },
         confirmButtonText = stringResource(R.string.save),
         neutralButtonText = if (isNew) null else stringResource(R.string.delete),
         onNeutral = { SnippetStore.delete(ctx, snippet); onDismiss() },
@@ -135,13 +178,36 @@ private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismis
                     onValueChange = { expansion = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.expander_expansion_hint)) },
-                    keyboardActions = KeyboardActions { if (trigger.isNotBlank() && expansion.isNotBlank()) { save(); onDismiss() } }
+                    keyboardActions = KeyboardActions { if (trigger.isNotBlank() && expansion.isNotBlank() && error == null) { save(); onDismiss() } }
                 )
                 Text(
                     stringResource(R.string.expander_placeholder_help),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                Text(stringResource(R.string.expander_mode), style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = mode == TriggerMode.ON_DELIMITER,
+                        onClick = { mode = TriggerMode.ON_DELIMITER },
+                        label = { Text(stringResource(R.string.expander_mode_delimiter)) },
+                    )
+                    FilterChip(
+                        selected = mode == TriggerMode.IMMEDIATE,
+                        onClick = { mode = TriggerMode.IMMEDIATE },
+                        label = { Text(stringResource(R.string.expander_mode_immediate)) },
+                    )
+                }
+                if (error != null) {
+                    Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                } else if (mode == TriggerMode.IMMEDIATE) {
+                    Text(
+                        stringResource(R.string.expander_mode_immediate_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     )
