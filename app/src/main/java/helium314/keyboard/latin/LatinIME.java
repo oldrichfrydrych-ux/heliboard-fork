@@ -1267,6 +1267,11 @@ public class LatinIME extends InputMethodService implements
         mInputLogic.insertSnippet(snippet);
     }
 
+    /** What the snippets panel narrows its list to: the word before the cursor. */
+    public String snippetQuery() {
+        return mInputLogic.snippetQuery();
+    }
+
     public void onTextInput(@Nullable String rawText) {
         if (rawText == null) return;
         // TODO: have the keyboard pass the correct key code when we need it.

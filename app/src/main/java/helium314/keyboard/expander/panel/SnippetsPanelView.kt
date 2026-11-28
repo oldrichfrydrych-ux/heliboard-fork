@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import helium314.keyboard.expander.Snippet
 import helium314.keyboard.expander.SnippetStore
 import helium314.keyboard.expander.resolvePlaceholders
 import helium314.keyboard.keyboard.KeyboardActionListener
@@ -22,7 +23,10 @@ import helium314.keyboard.keyboard.PointerTracker
 import helium314.keyboard.keyboard.clipboard.ClipboardLayoutParams
 import helium314.keyboard.keyboard.internal.KeyDrawParams
 import helium314.keyboard.keyboard.internal.KeyVisualAttributes
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ResourceUtils
 
@@ -50,6 +54,8 @@ class SnippetsPanelView @JvmOverloads constructor(
     private lateinit var placeholderView: TextView
     private lateinit var headerView: TextView
     private var adapter: SnippetsAdapter? = null
+    private var latinIME: LatinIME? = null
+    private var actionListener: KeyboardActionListener? = null
 
     init {
         val keyboardViewAttr = context.obtainStyledAttributes(
@@ -70,10 +76,13 @@ class SnippetsPanelView @JvmOverloads constructor(
     /** Fills the panel and shows it. Called every time the panel is opened, so the list is always
      *  what the store holds now. */
     fun start(
+        latinIME: LatinIME,
         keyVisualAttr: KeyVisualAttributes?,
         editorInfo: EditorInfo,
         keyboardActionListener: KeyboardActionListener,
     ) {
+        this.latinIME = latinIME
+        this.actionListener = keyboardActionListener
         val params = KeyDrawParams()
         params.updateParams(panelLayoutParams.bottomRowKeyboardHeight, keyVisualAttr)
         KeyboardTypeface.customTypeface()?.let { params.mTypeface = it }
@@ -81,18 +90,35 @@ class SnippetsPanelView @JvmOverloads constructor(
         initialize(params)
         setupBottomRowKeyboard(editorInfo, keyboardActionListener)
 
+        // What the user has already typed narrows the list, and is what a tap replaces.
+        val query = latinIME.snippetQuery()
         val snippets = SnippetStore.getAll(context)
-        val rows = SnippetPanel.rows(snippets, "") { resolvePlaceholders(it, context) }
+        val rows = SnippetPanel.rows(snippets, query) { resolvePlaceholders(it, context) }
         adapter?.rows = rows
-        headerView.visibility = GONE
+        headerView.apply {
+            text = context.getString(R.string.snippets_panel_filter, query)
+            visibility = if (query.isEmpty()) GONE else VISIBLE
+        }
         placeholderView.apply {
-            text = context.getString(R.string.snippets_panel_empty)
+            // "nothing matches" and "nothing saved" are different problems with different answers
+            text = if (snippets.isEmpty()) context.getString(R.string.snippets_panel_empty)
+            else context.getString(R.string.snippets_panel_no_match, query)
             visibility = if (rows.isEmpty()) VISIBLE else INVISIBLE
         }
     }
 
     fun stop() {
         list.adapter = null
+        latinIME = null
+        actionListener = null
+    }
+
+    /** A tap on a row: insert it, then get out of the way — there is nothing else to do in the
+     *  panel afterwards. */
+    private fun insert(snippet: Snippet) {
+        latinIME?.insertSnippet(snippet)
+        actionListener?.onCodeInput(
+            KeyCode.ALPHA, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
     }
 
     private fun initialize(params: KeyDrawParams) {
@@ -104,7 +130,7 @@ class SnippetsPanelView @JvmOverloads constructor(
             it.setTextColor(params.mTextColor)
             it.setTextSize(TypedValue.COMPLEX_UNIT_PX, params.mLabelSize.toFloat())
         }
-        adapter = SnippetsAdapter(panelLayoutParams) { /* wired in the next task */ }.apply {
+        adapter = SnippetsAdapter(panelLayoutParams, ::insert).apply {
             itemBackgroundId = keyBackgroundId
             itemTypeFace = params.mTypeface
             itemTextColor = params.mTextColor

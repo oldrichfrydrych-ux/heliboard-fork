@@ -195,6 +195,20 @@ object TextExpanderController {
     }
 
     /**
+     * What the user has typed that the snippets panel should narrow its list to.
+     *
+     * The same rule the insertion uses, read from the same place, so the list cannot be filtered
+     * by one thing and the tap replace another.
+     */
+    @JvmStatic
+    fun panelQuery(connection: RichInputConnection): String = try {
+        SnippetPanel.query(connection.getTextBeforeCursor(MAX_LOOKBACK, 0) ?: "")
+    } catch (e: Throwable) {
+        Log.e(TAG, "reading the panel's query failed, showing everything", e)
+        ""
+    }
+
+    /**
      * What tapping [snippet] in the snippets panel should insert.
      *
      * Unlike the two typing paths this is never refused: it is not guarded by the expander's

@@ -1213,6 +1213,12 @@ public final class InputLogic {
      * Called from outside {@link #onCodeInput}, so it opens its own batch edit and asks for the
      * shift state to be recomputed itself.
      */
+    /** What the snippets panel narrows its list to: see
+     *  {@link TextExpanderController#panelQuery}. */
+    public String snippetQuery() {
+        return TextExpanderController.panelQuery(mConnection);
+    }
+
     public void insertSnippet(final Snippet snippet) {
         final ImmediateExpansion insertion = TextExpanderController.panelInsertion(
                 mConnection, mWordComposer.getTypedWord(), snippet, mLatinIME);

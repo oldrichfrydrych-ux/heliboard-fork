@@ -682,7 +682,7 @@ class KeyboardSwitcher private constructor() {
             emojiPalettes?.isGone = true
             clipboardHistory?.isGone = true
             inputView.snippetsPanelView.start(
-                inputView.keyboardView.keyVisualAttribute,
+                latinIME, inputView.keyboardView.keyVisualAttribute,
                 latinIME.currentInputEditorInfo, latinIME.mKeyboardActionListener
             )
             inputView.snippetsPanelView.isGone = false
