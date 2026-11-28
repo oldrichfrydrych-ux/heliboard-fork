@@ -51,9 +51,15 @@ object SnippetStore {
         snapshot?.let { if (it.raw == raw) return it }
         val snippets = if (raw == null) emptyList()
         else runCatching { json.decodeFromString<List<Snippet>>(raw) }.getOrDefault(emptyList())
+        // Both cases of each final character, because matching ignores case: a trigger stored as
+        // `;dK` must still fire when it is typed `;dk`, and the gate is what the keystroke meets
+        // first. One case in the set would make such a snippet silently dead for ever.
         val lastChars = snippets
             .filter { it.mode == TriggerMode.IMMEDIATE && it.trigger.isNotEmpty() }
-            .mapTo(mutableSetOf()) { it.trigger.last() }
+            .flatMapTo(mutableSetOf()) {
+                val last = it.trigger.last()
+                listOf(last.lowercaseChar(), last.uppercaseChar())
+            }
         return Snapshot(raw, snippets, lastChars).also { snapshot = it }
     }
 

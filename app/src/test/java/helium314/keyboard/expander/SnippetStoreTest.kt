@@ -48,7 +48,18 @@ class SnippetStoreTest {
         SnippetStore.upsert(context, null, Snippet(";dk", "a", TriggerMode.IMMEDIATE))
         SnippetStore.upsert(context, null, Snippet(";dnes", "b", TriggerMode.IMMEDIATE))
         SnippetStore.upsert(context, null, Snippet(";adr", "c", TriggerMode.ON_DELIMITER))
-        assertEquals(setOf('k', 's'), SnippetStore.immediateLastChars(context))
+        assertEquals(setOf('k', 'K', 's', 'S'), SnippetStore.immediateLastChars(context))
+    }
+
+    /**
+     * Matching ignores case, so the gate has to as well. A trigger stored as `;dK` typed in lower
+     * case passes the word-boundary rule and would expand — but the gate sees `k`, and if only
+     * `K` were in the set the snippet would never fire, with nothing said about why. That is the
+     * "a trigger that can never be typed" problem arriving through a different door.
+     */
+    @Test fun immediateLastCharsHoldsBothCasesOfTheFinalCharacter() {
+        SnippetStore.upsert(context, null, Snippet(";dK", "a", TriggerMode.IMMEDIATE))
+        assertEquals(setOf('k', 'K'), SnippetStore.immediateLastChars(context))
     }
 
     @Test fun immediateLastCharsIsEmptyWithNoImmediateSnippets() {

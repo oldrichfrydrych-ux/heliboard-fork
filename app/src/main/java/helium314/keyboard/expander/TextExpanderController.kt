@@ -44,7 +44,34 @@ object TextExpanderController {
             trigger = trigger,
             inserted = inserted,
             cursorWithin = inserted.length - (cursorOffsetFromEnd ?: 0),
+            // Stamped by [expansionApplied] once the edit has actually been made; until then the
+            // record describes no position, and an unstamped record never reverts.
+            cursorEnd = -1,
         )
+    }
+
+    /**
+     * Stamps the pending record with where the cursor ended up.
+     *
+     * The immediate path's record is made before the edit, because only the caller can perform
+     * it, so the position is not known until afterwards. Calling this is what makes the record
+     * usable: a record that is never stamped can never revert, which is the safe direction.
+     */
+    @JvmStatic
+    fun expansionApplied(connection: RichInputConnection) {
+        lastExpansion = lastExpansion?.copy(cursorEnd = connection.expectedSelectionEnd)
+    }
+
+    /**
+     * Drops the revert record.
+     *
+     * Called when the text field itself changes under the expander — a new editor, or input
+     * finishing — because at that point nothing it remembers describes anything any more. A
+     * cursor move inside the same field is caught by the record's own position stamp instead.
+     */
+    @JvmStatic
+    fun forget() {
+        lastExpansion = null
     }
 
     /**
@@ -54,23 +81,58 @@ object TextExpanderController {
      * `unlearnWord`: see [lastExpansion].
      */
     @JvmStatic
-    fun onBackspace(connection: RichInputConnection, context: Context): Boolean = try {
-        val revert = ExpanderEngine.revertFor(
-            lastExpansion,
-            connection.getTextBeforeCursor(MAX_LOOKBACK, 0) ?: "",
-            connection.getTextAfterCursor(MAX_LOOKBACK, 0) ?: "",
-        )
-        if (revert == null) {
-            false
-        } else {
+    fun onBackspace(connection: RichInputConnection, context: Context): Boolean {
+        // Backspace is a key that repeats, and this runs before the deletion it might replace.
+        // With no record there is nothing to undo, so the keystroke must cost nothing at all —
+        // not a text read, and certainly not the uncached read of what follows the cursor.
+        val record = lastExpansion ?: return false
+        return try {
+            val revert = ExpanderEngine.revertFor(
+                record,
+                connection.expectedSelectionEnd,
+                connection.getTextBeforeCursor(MAX_LOOKBACK, 0) ?: "",
+            ) { connection.getTextAfterCursor(MAX_LOOKBACK, 0) ?: "" }
+            // Either way the record is spent: a revert consumes it, and a check that failed means
+            // it no longer describes the field, so keeping it could only mislead a later press.
             lastExpansion = null
-            connection.replaceTextAtCursor(revert.replaced, revert.insert, 1)
-            true
+            if (revert == null) {
+                false
+            } else {
+                performRevert(connection, revert)
+                true
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "reverting an expansion failed, skipping", e)
+            lastExpansion = null
+            false
         }
-    } catch (e: Exception) {
-        Log.e(TAG, "reverting an expansion failed, skipping", e)
-        lastExpansion = null
-        false
+    }
+
+    /**
+     * Puts the abbreviation back, through calls [RichInputConnection] keeps track of.
+     *
+     * Deliberately not `replaceTextAtCursor`, for two reasons the tests show. It deletes through
+     * the raw input connection, leaving the cached text and the expected cursor position
+     * describing text that is no longer there: the keyboard then reads both on the next
+     * keystroke, and the cursor update that follows arrives as a surprise, which restarts
+     * composing on the restored abbreviation and has the next separator learn it into the
+     * personal dictionary. And where a composing region happens to cover exactly the text being
+     * replaced, it re-commits that text instead of the replacement, so the keystroke does
+     * nothing at all.
+     */
+    private fun performRevert(connection: RichInputConnection, revert: Revert) {
+        // A revert can meet a composing region it did not create — suggestions resumed over the
+        // expansion after a cursor move — and deleteTextBeforeCursor is only correct with the
+        // cursor immediately after the composition.
+        connection.finishComposingText()
+        if (revert.afterCursor > 0) {
+            // A `{cursor}` snippet left the cursor inside the expansion; move to the end of it so
+            // the whole of it lies before the cursor and one tracked delete covers it.
+            val end = connection.expectedSelectionEnd + revert.afterCursor
+            connection.setSelection(end, end)
+        }
+        connection.deleteTextBeforeCursor(revert.replaced.length)
+        connection.commitText(revert.insert, 1)
     }
 
     /**
@@ -136,13 +198,17 @@ object TextExpanderController {
         inputType: Int,
     ): ImmediateExpansion? {
         if (!SnippetStore.isEnabled(context) || isPasswordField(inputType)) return null
-        // Served from RichInputConnection's own cache at this length, so this is not an IPC.
-        val text = connection.getTextBeforeCursor(MAX_LOOKBACK, 0)
-        if (text.isNullOrEmpty()) return null
         // The gate: an immediate trigger can only complete on its own last character, and a
         // trigger ending in a separator is refused where the mode is chosen. So a keystroke whose
         // character is not one of those cannot start an expansion, and costs nothing further.
-        if (text.last() !in SnippetStore.immediateLastChars(context)) return null
+        // Empty means nobody has an immediate snippet, which is most stores — and that answer
+        // comes before the text is read, so those keystrokes pay nothing at all.
+        val gate = SnippetStore.immediateLastChars(context)
+        if (gate.isEmpty()) return null
+        // Served from RichInputConnection's own cache at this length, so this is not an IPC.
+        val text = connection.getTextBeforeCursor(MAX_LOOKBACK, 0)
+        if (text.isNullOrEmpty()) return null
+        if (text.last() !in gate) return null
         return ExpanderEngine.immediateMatch(
             text, composingWord.length, SnippetStore.getAll(context), shiftWasPressed
         ) { resolvePlaceholders(it, context) }
@@ -197,5 +263,7 @@ object TextExpanderController {
             val pos = (end - offset - 1).coerceAtLeast(0)
             connection.setSelection(pos, pos)
         }
+        // This path made its own edits, so it stamps its own record.
+        expansionApplied(connection)
     }
 }

@@ -29,7 +29,12 @@ data class ImmediateExpansion(
  * with the same separator, so reverting `;dk ` leaves `;dk `. [cursorWithin] is where the cursor
  * was left inside [inserted], which is its length unless the snippet used `{cursor}`.
  */
-data class LastExpansion(val trigger: String, val inserted: String, val cursorWithin: Int)
+data class LastExpansion(
+    val trigger: String,
+    val inserted: String,
+    val cursorWithin: Int,
+    val cursorEnd: Int,
+)
 
 /**
  * How to undo an expansion: [replaced] is the text to take back out, [insert] what goes in its
@@ -39,7 +44,7 @@ data class LastExpansion(val trigger: String, val inserted: String, val cursorWi
  * `RichInputConnection.replaceTextAtCursor` already handles that case, so this says what to
  * replace rather than how many characters lie on each side.
  */
-data class Revert(val replaced: String, val insert: String)
+data class Revert(val replaced: String, val insert: String, val afterCursor: Int)
 
 /** Why a trigger could never fire immediately. Both cases are refused where the user chooses the
  *  mode, because both would otherwise look like the feature simply not working. */
@@ -197,15 +202,24 @@ object ExpanderEngine {
      */
     fun revertFor(
         record: LastExpansion?,
+        cursorEnd: Int,
         textBeforeCursor: CharSequence,
-        textAfterCursor: CharSequence,
+        textAfterCursor: () -> CharSequence,
     ): Revert? {
         if (record == null) return null
+        // The record describes one place in one text field. A cursor that is no longer there
+        // means whatever sits in front of it belongs to something else, however much it may
+        // look like the expansion — another field, or the same field after the user tapped
+        // somewhere and tapped back.
+        if (record.cursorEnd != cursorEnd) return null
         val before = record.inserted.take(record.cursorWithin)
-        val after = record.inserted.drop(record.cursorWithin)
         if (!textBeforeCursor.endsWith(before)) return null
-        if (!textAfterCursor.startsWith(after)) return null
-        return Revert(record.inserted, record.trigger)
+        val after = record.inserted.drop(record.cursorWithin)
+        // Reading what follows the cursor costs an IPC — it is the one thing on this path that
+        // is not served from a cache — so it is read only when the record reaches past the
+        // cursor, which only a `{cursor}` snippet does.
+        if (after.isNotEmpty() && !textAfterCursor().startsWith(after)) return null
+        return Revert(record.inserted, record.trigger, after.length)
     }
 
     /** Splits the cursor marker out of resolved text into an offset from the end. */
