@@ -34,8 +34,16 @@ object SnippetPanel {
      * The word before the cursor is where the query already is — there is no search box, because
      * a text field inside the keyboard cannot be typed into without the keyboard it replaced.
      */
-    fun query(textBeforeCursor: CharSequence): String =
-        textBeforeCursor.takeLastWhile { !it.isWhitespace() }.takeLast(QUERY_MAX_CHARS).toString()
+    fun query(textBeforeCursor: CharSequence): String {
+        // An abbreviation being typed ends in a letter or a digit. Anything else means there is
+        // no abbreviation in progress, and taking the run anyway would make a tap delete the word
+        // and punctuation the user had just finished: "ahoj." became the query, and inserting
+        // replaced it.
+        if (textBeforeCursor.lastOrNull()?.isLetterOrDigit() != true) return ""
+        return textBeforeCursor.takeLastWhile { !it.isWhitespace() }
+            .takeLast(QUERY_MAX_CHARS)
+            .toString()
+    }
 
     /** The snippets to list for [query], in the order given, each with its preview resolved. */
     fun rows(snippets: List<Snippet>, query: String, resolve: (String) -> String): List<PanelRow> =

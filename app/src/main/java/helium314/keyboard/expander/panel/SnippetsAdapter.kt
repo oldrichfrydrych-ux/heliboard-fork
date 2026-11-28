@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -22,9 +23,11 @@ import helium314.keyboard.latin.settings.Settings
  * panel's, and takes its colours and typeface from the keyboard's own draw params, so a theme
  * applies without this class knowing anything about themes.
  */
+@SuppressLint("ClickableViewAccessibility") // onClick does the work; onTouch only feeds back
 class SnippetsAdapter(
     private val layoutParams: ClipboardLayoutParams,
     private val onTapped: (Snippet) -> Unit,
+    private val onPressed: () -> Unit,
 ) : RecyclerView.Adapter<SnippetsAdapter.ViewHolder>() {
 
     @SuppressLint("NotifyDataSetChanged") // the whole list is replaced at once, on open
@@ -48,13 +51,16 @@ class SnippetsAdapter(
 
     override fun getItemCount() = rows.size
 
-    inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view), View.OnClickListener {
+    inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view), View.OnClickListener,
+        View.OnTouchListener {
         private val triggerView: TextView
         private val previewView: TextView
 
+        // onClick does the work; onTouch only feeds back
         init {
             view.apply {
                 setOnClickListener(this@ViewHolder)
+                setOnTouchListener(this@ViewHolder)
                 setBackgroundResource(itemBackgroundId)
                 isHapticFeedbackEnabled = false
             }
@@ -81,9 +87,13 @@ class SnippetsAdapter(
             previewView.visibility = if (row.preview.isEmpty()) View.GONE else View.VISIBLE
         }
 
-        @Suppress("UNCHECKED_CAST")
         override fun onClick(view: View) {
             onTapped(view.tag as Snippet)
+        }
+
+        override fun onTouch(view: View, event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) onPressed()
+            return false // the click listener still gets it
         }
     }
 }

@@ -405,6 +405,8 @@ class KeyboardSwitcher private constructor() {
                 clipboardHistory?.stopClipboardHistory()
                 clipboardHistory?.isGone = true
 
+                hideSnippetsPanel()
+
                 inputView?.keyboardFrame?.isGone = false
                 inputView?.keyboardView?.isGone = false
                 if (toggleState == KeyboardSwitchState.SYMBOLS_SHIFTED)
@@ -539,6 +541,9 @@ class KeyboardSwitcher private constructor() {
         inputView.keyboardView.deallocateMemory()
         emojiPalettes?.stopEmojiPalettes()
         clipboardHistory?.stopClipboardHistory()
+        // This singleton outlives the service, and a stopped panel holds neither the IME nor the
+        // resolved text of the user's snippets.
+        snippetsPanel?.stop()
     }
 
     fun trimMemory() {
@@ -569,6 +574,13 @@ class KeyboardSwitcher private constructor() {
 
     fun setSnippetsKeyboard() = state.setLayout(LayoutDirective.Utility.SNIPPETS)
 
+    /** Takes the snippets panel down. Every other layout that covers the keyboard has to call
+     *  this, or the panel stays on top of it. */
+    private fun hideSnippetsPanel() {
+        snippetsPanel?.stop()
+        snippetsPanel?.isGone = true
+    }
+
     fun toggleLayout(layout: LayoutDirective.Utility, autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?) =
         state.toggleLayout(layout, autoCapsFlags, recapitalizeMode)
 
@@ -587,7 +599,7 @@ class KeyboardSwitcher private constructor() {
     }
 
     fun saveKeyboardState() {
-        if (keyboard != null || isShowingEmojiPalettes || isShowingClipboardHistory) {
+        if (keyboard != null || isShowingEmojiPalettes || isShowingClipboardHistory || isShowingSnippetsPanel) {
             state.onSaveKeyboardState()
         }
     }
@@ -597,6 +609,9 @@ class KeyboardSwitcher private constructor() {
      */
     fun onEvent(event: Event, currentAutoCapsState: Int, currentRecapitalizeState: RecapitalizeMode?) {
         state.onEvent(event, currentAutoCapsState, currentRecapitalizeState)
+        // The snippets panel's bottom row edits the text under it — space, enter, backspace — so
+        // its list and header have to be re-read after any key pressed while it is open.
+        if (isShowingSnippetsPanel) snippetsPanel?.refresh()
     }
 
     // private SwitchActions implementation so e.g. setEmojiKeyboard can only be called via KeyboardState (avoid inconsistencies!)
@@ -635,6 +650,7 @@ class KeyboardSwitcher private constructor() {
             inputView.clipboardStripScrollView.isGone = true
             inputView.emojiTabStrip.isGone = false
             clipboardHistory?.isGone = true
+            hideSnippetsPanel()
             inputView.emojiPalettesView.startEmojiPalettes(
                 inputView.keyboardView.keyVisualAttribute,
                 latinIME.currentInputEditorInfo, latinIME.mKeyboardActionListener
@@ -657,6 +673,7 @@ class KeyboardSwitcher private constructor() {
             inputView.clipboardStripScrollView.post { inputView.clipboardStripScrollView.fullScroll(HorizontalScrollView.FOCUS_RIGHT) }
             inputView.clipboardStripScrollView.isGone = false
             emojiPalettes?.isGone = true
+            hideSnippetsPanel()
             inputView.clipboardHistoryView.startClipboardHistory(
                 latinIME.clipboardHistoryManager, inputView.keyboardView.keyVisualAttribute,
                 latinIME.currentInputEditorInfo, latinIME.mKeyboardActionListener
@@ -676,9 +693,10 @@ class KeyboardSwitcher private constructor() {
             inputView.emojiTabStrip.isGone = true
             inputView.clipboardStripScrollView.isGone = true
             inputView.suggestionStripView.isGone = true
-            // No strip of its own: the panel carries its own header inside its layout, and an
-            // empty strip above it would only be a blank bar.
-            inputView.stripContainer.isGone = true
+            // The panel has no strip of its own — its header lives inside its layout — but the
+            // container stays as the other two panels leave it. Hiding it shortened the whole
+            // input view, so the host app's layout jumped every time the panel opened and closed.
+            inputView.stripContainer.isVisible = Settings.getValues().isSecondaryStripVisible
             emojiPalettes?.isGone = true
             clipboardHistory?.isGone = true
             inputView.snippetsPanelView.start(

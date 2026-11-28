@@ -23,6 +23,7 @@ import helium314.keyboard.latin.DictionaryFacilitatorImpl
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.RichInputConnection
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.inputlogic.InputLogic
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.utils.prefs
@@ -270,6 +271,34 @@ class ExpanderInputLogicTest {
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         insertSnippet(s)
         assertEquals("Děkuji", text)
+    }
+
+    /**
+     * Review, critical: the toolbar key reached `InputLogic`'s `default:` branch, which logs
+     * "unknown event" and then throws in a debug build — which is the build that gets installed.
+     * So the first press of the new key killed the keyboard and the panel never opened. The key
+     * must do nothing here: `KeyboardState` is what opens the panel.
+     */
+    @Test fun theSnippetsKeyIsNotAnUnknownEvent() {
+        functionalKeyPress(KeyCode.SNIPPETS)
+        assertEquals("", text)
+    }
+
+    /**
+     * Review, important: a pending auto-space was neither inserted nor cleared, so a snippet
+     * arrived glued to the previous word and the space then turned up in front of whatever was
+     * typed next. `onTextInput` — the other path that inserts text from outside a keystroke —
+     * handles both.
+     */
+    @Test fun insertingFromThePanelHonoursAPendingAutoSpace() {
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, true) }
+        val s = Snippet(";dk", "Děkuji", TriggerMode.IMMEDIATE)
+        snippet(s.trigger, s.expansion, s.mode)
+        chainInput("ahoj.")
+        insertSnippet(s)
+        assertEquals("ahoj. Děkuji", text)
+        input('x')
+        assertEquals("ahoj. Děkujix", text)
     }
 
     // ------- helper functions -------

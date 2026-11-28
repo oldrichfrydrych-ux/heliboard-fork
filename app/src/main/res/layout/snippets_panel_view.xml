@@ -24,9 +24,12 @@
         android:maxLines="1"
         android:visibility="gone"/>
 
+    <!-- 0dp plus weight: the list takes whatever the header and the bottom row leave, so adding
+         the header cannot push the bottom row off the panel. -->
     <FrameLayout
+        android:layout_weight="1"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="0dp">
 
         <TextView
             android:id="@+id/snippets_empty_view"
@@ -39,7 +42,7 @@
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/snippets_list"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:orientation="vertical"/>
 
     </FrameLayout>

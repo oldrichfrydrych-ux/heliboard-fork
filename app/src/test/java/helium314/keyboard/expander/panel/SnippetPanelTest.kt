@@ -34,6 +34,22 @@ class SnippetPanelTest {
         assertEquals(";d", SnippetPanel.query("a\t;d"))
     }
 
+    /**
+     * Review, re-graded from minor: an abbreviation in progress ends in a letter or a digit, and
+     * taking the trailing run regardless made "ahoj." the query — so tapping a row deleted the
+     * word and the full stop the user had just finished. Nothing is in progress here.
+     */
+    @Test fun thereIsNoQueryAfterPunctuation() {
+        assertEquals("", SnippetPanel.query("ahoj."))
+        assertEquals("", SnippetPanel.query("ahoj,"))
+        assertEquals("", SnippetPanel.query(";"))
+    }
+
+    @Test fun aTriggerBeingTypedIsStillTheQuery() {
+        assertEquals(";d", SnippetPanel.query("ahoj. ;d"))
+        assertEquals(";d2", SnippetPanel.query(";d2"))
+    }
+
     /** A long run of non-whitespace is not a trigger anybody typed; it is a URL or a paste. */
     @Test fun theQueryIsCapped() {
         assertEquals(SnippetPanel.QUERY_MAX_CHARS, SnippetPanel.query("x".repeat(100)).length)
