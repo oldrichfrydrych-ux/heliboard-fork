@@ -911,7 +911,7 @@ public class LatinIME extends InputMethodService implements
             mHandler.cancelUpdateSuggestionStrip();
             setNeutralSuggestionStrip();
             if (hasSuggestionStripView() && currentSettingsValues.mAutoShowToolbar
-                    && !trySnippetSuggestion() && !tryShowClipboardSuggestion()) {
+                    && !trySnippetSuggestion(false) && !tryShowClipboardSuggestion()) {
                 mSuggestionStripView.setToolbarVisibility(true);
             }
         }
@@ -1359,6 +1359,12 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void setSuggestions(final SuggestedWords suggestedWords) {
+        // A trigger being typed wins the strip. This has to happen here rather than only on the
+        // empty-strip path below, because the strip is never empty while a word is composing —
+        // Suggest always includes the typed word — so a chip offered only there never appears.
+        // SnippetChip.matchWhileTyping is what keeps this from costing an ordinary word its
+        // suggestions.
+        if (trySnippetSuggestion(true)) return;
         if (suggestedWords.isEmpty()) {
             // avoids showing clipboard suggestion when starting gesture typing
             // should be fine, as there will be another suggestion in a few ms
@@ -1390,21 +1396,25 @@ public class LatinIME extends InputMethodService implements
     }
 
     /**
-     *  Checks if a recent clipboard suggestion is available. If available, it is set in suggestion strip.
-     *  returns whether a clipboard suggestion has been set.
-     */
-    /**
      *  Shows a chip for a snippet whose trigger is being typed, if there is one. Returns whether
      *  it did. See {@link helium314.keyboard.expander.chip.SnippetChip}.
+     *
+     *  @param whileTyping true when called while a word is composing, where the chip costs the
+     *  strip its dictionary suggestions and is therefore only offered for a query carrying
+     *  punctuation.
      */
-    public boolean trySnippetSuggestion() {
+    public boolean trySnippetSuggestion(final boolean whileTyping) {
         if (!hasSuggestionStripView()) return false;
-        final View chip = SnippetChipView.create(this, mSuggestionStripView);
+        final View chip = SnippetChipView.create(this, mSuggestionStripView, whileTyping);
         if (chip == null) return false;
         mSuggestionStripView.setExternalSuggestionView(chip, false);
         return true;
     }
 
+    /**
+     *  Checks if a recent clipboard suggestion is available. If available, it is set in suggestion strip.
+     *  returns whether a clipboard suggestion has been set.
+     */
     public boolean tryShowClipboardSuggestion() {
         if (!hasSuggestionStripView()) return false;
         View clipboardView = mClipboardHistoryManager.getClipboardSuggestionView(getCurrentInputEditorInfo(), mSuggestionStripView);
@@ -1424,7 +1434,7 @@ public class LatinIME extends InputMethodService implements
     public void setNeutralSuggestionStrip() {
         final SettingsValues currentSettings = mSettings.getCurrent();
         // A trigger being typed right now beats something copied minutes ago.
-        if (trySnippetSuggestion() || tryShowClipboardSuggestion()) {
+        if (trySnippetSuggestion(false) || tryShowClipboardSuggestion()) {
             // a chip has been set, snippet or clipboard
             if (hasSuggestionStripView() && currentSettings.mAutoHideToolbar)
                 mSuggestionStripView.setToolbarVisibility(false);

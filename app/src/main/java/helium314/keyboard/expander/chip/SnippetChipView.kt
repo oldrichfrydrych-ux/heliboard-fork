@@ -38,36 +38,58 @@ object SnippetChipView {
      * Refused where an expansion would be refused — the expander switched off, a password field —
      * because unlike a tap in the panel, a chip appears without being asked for.
      */
+    /**
+     * @param whileTyping true at the call site that runs while a word is composing, where a chip
+     * costs the strip its dictionary suggestions and so is only offered for a query carrying
+     * punctuation. False where the strip is free anyway.
+     */
     @JvmStatic
-    fun create(latinIME: LatinIME, parent: ViewGroup): View? = try {
-        buildChip(latinIME, parent)
+    fun create(latinIME: LatinIME, parent: ViewGroup, whileTyping: Boolean): View? = try {
+        buildChip(latinIME, parent, whileTyping)
     } catch (e: Throwable) {
         Log.e(TAG, "building the snippet chip failed, showing none", e)
         null
     }
 
-    private fun buildChip(latinIME: LatinIME, parent: ViewGroup): View? {
+    private fun buildChip(latinIME: LatinIME, parent: ViewGroup, whileTyping: Boolean): View? {
         if (!SnippetStore.isEnabled(latinIME)) return null
+        val snippets = SnippetStore.getAll(latinIME)
+        // Nothing stored means nothing to offer, and asking before reading any text keeps this
+        // off the keystroke path for everyone who does not use the feature.
+        if (snippets.isEmpty()) return null
         val inputType = latinIME.currentInputEditorInfo?.inputType ?: InputType.TYPE_NULL
         if (InputTypeUtils.isAnyPasswordInputType(inputType)) return null
-        val snippet = SnippetChip.match(latinIME.snippetQuery(), SnippetStore.getAll(latinIME))
-            ?: return null
+        // With a selection there is no query — see TextExpanderController.panelQuery — so a chip
+        // cannot appear over one, and the strip stays free for the copy and cut keys.
+        val query = latinIME.snippetQuery()
+        val snippet = (if (whileTyping) SnippetChip.matchWhileTyping(query, snippets)
+        else SnippetChip.match(query, snippets)) ?: return null
 
         val binding = SnippetSuggestionBinding.inflate(LayoutInflater.from(latinIME), parent, false)
         val textView = binding.snippetSuggestionText
         KeyboardTypeface.applyToTextView(textView)
         textView.text = SnippetChip.labelFor(snippet) { resolvePlaceholders(it, latinIME) }
 
-        val icon = KeyboardIconsSet.instance.getIconDrawable(ToolbarKey.SNIPPETS.name.lowercase(Locale.US))
+        // getNewDrawable, not getIconDrawable: the latter hands out the cached instance that keys
+        // also draw, and both setBounds and the tint below mutate it.
+        val icon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.SNIPPETS.name, latinIME)
         icon?.setBounds(0, 0, textView.lineHeight, textView.lineHeight) // scale the icon to the text
         textView.setCompoundDrawablesRelative(icon, null, null, null)
 
         val colors = Settings.getValues().mColors
         textView.setTextColor(colors.get(ColorType.KEY_TEXT))
-        // the same token the clipboard chip's icon uses: the two are siblings in the strip
+        // the same tokens the clipboard chip uses: the two are siblings in the strip. The
+        // background drawable is a hardcoded white pill, so the tint is the only thing that makes
+        // it theme-aware — without it the label is white on white in any dark theme.
+        colors.setBackground(binding.root, ColorType.CLIPBOARD_SUGGESTION_BACKGROUND)
         icon?.let { colors.setColor(it, ColorType.CLIPBOARD_SUGGESTION_ICON) }
 
         textView.setOnClickListener {
+            // Ask again rather than trusting what was captured: in a field whose strip is not
+            // updated, this chip can outlive the text it was built for.
+            if (!SnippetChip.stillOffers(snippet, latinIME.snippetQuery(), SnippetStore.getAll(latinIME))) {
+                return@setOnClickListener
+            }
             AudioAndHapticFeedbackManager.getInstance()
                 .performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, it, HapticEvent.KEY_PRESS)
             latinIME.insertSnippet(snippet)

@@ -35,6 +35,33 @@ object SnippetChip {
             .minByOrNull { it.trigger.length }
     }
 
+    /**
+     * The snippet to offer **while a word is being typed**, where showing a chip costs the strip
+     * its dictionary suggestions.
+     *
+     * [match] alone is not enough there. The strip is never empty while a word is composing —
+     * `Suggest` puts the typed word in the list unconditionally — so a chip offered only on the
+     * empty-strip path is a chip that never appears. Offering it on the path that does run means
+     * replacing suggestions, and that is only free when the query carries punctuation, which no
+     * dictionary has candidates for anyway. A plain word keeps its suggestions, which is the
+     * spec's own reason for recommending a `;` prefix on triggers.
+     */
+    fun matchWhileTyping(query: String, snippets: List<Snippet>): Snippet? {
+        if (query.all { it.isLetterOrDigit() }) return null
+        return match(query, snippets)
+    }
+
+    /**
+     * Whether [snippet] is still the one to offer for [query] — asked again when the chip is
+     * tapped, rather than trusting what it captured when it was built.
+     *
+     * In a field where the suggestion strip is not updated, a chip can outlive the text it was
+     * built for; a tap then deletes whatever is in front of the cursor now. One question at the
+     * only moment that matters covers every way that can happen.
+     */
+    fun stillOffers(snippet: Snippet, query: String, snippets: List<Snippet>): Boolean =
+        match(query, snippets) == snippet
+
     /** What the chip reads: the trigger and what it would insert, on one line. */
     fun labelFor(snippet: Snippet, resolve: (String) -> String): String =
         snippet.trigger + SEPARATOR + SnippetPanel.previewOf(resolve(snippet.expansion))
