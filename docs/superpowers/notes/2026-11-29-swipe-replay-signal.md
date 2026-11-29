@@ -255,6 +255,9 @@ Against a 50 ms budget that is a median with no headroom at all and a p95 nearly
 **The 150 000-word cap is not viable on this hardware**, and the earlier "6–13 ms median, 40–81 ms
 p95" was optimistic by an order of magnitude at the tail.
 
+> Both figures were then improved by the allocation fix two sections down: ≈ 18 ms median and
+> ≈ 80 ms p95. The cap is still not reached, but it is 1.6× away rather than 3.7×.
+
 One caveat, in the decoder's favour: this is a `debuggable` build, and ART optimises those less
 aggressively than a release build. Unquantified — but it cannot close a 3.7× gap at the p95.
 
@@ -265,13 +268,62 @@ algorithmic cost, it is an allocation cost: `SwipeScorer.score` builds a fresh 6
 per candidate, so a decode over 478 survivors allocates roughly 30 000 `SwipePoint` objects, and ART
 charges for every one. In order of expected gain:
 
-1. **Make scoring allocation-free** — reused flat `FloatArray`s instead of a `List<SwipePoint>` per
-   word. No behaviour change, and it is where four fifths of the time is.
+1. ~~**Make scoring allocation-free**~~ **Done** — 2.2× at the median and 2.4× at the p95 on the
+   phone, scores unchanged. See "Making scoring allocation-free" below.
 2. **Sweep `SAMPLE_COUNT` down from 64.** Both channels are linear in it, and the harness can say
-   what 32 costs in recall rather than anyone guessing.
-3. **Then re-measure here and set the cap from the measurement.** On today's code the p95 fits 50 ms
-   at roughly 41 000 words, and with headroom at nearer 20 000 — which for an inflected language is
-   thin enough that step 1 is worth doing before anyone accepts it.
+   what 32 costs in recall rather than anyone guessing. Now the only dial that cuts gates *and*
+   scoring, which after step 1 are about equally expensive at the p95.
+3. **Then re-measure here and set the cap from the measurement.** After step 1 the p95 fits 50 ms at
+   roughly 99 000 words and leaves headroom at about 70 000 — close enough to the planned 150 000
+   that step 2 may close it.
+
+### Making scoring allocation-free
+
+The diagnosis above said scoring was garbage rather than arithmetic, and it was worse than
+estimated. Each candidate built a fresh 64-point ideal path, and the shape channel normalised
+**both** paths into `List<Pair<Float, Float>>` — boxing every coordinate, and redoing *the gesture's
+own* normalisation once per word in the index. Around five hundred allocations per candidate; a
+quarter of a million per decode.
+
+`ScoreWorkspace` splits the work in two. What belongs to the gesture — resampling and its normalised
+form — happens once per decode. What belongs to a candidate is written into reused `FloatArray`s.
+Two boxed `Float`s then showed up as the last per-word allocations, both found by measuring rather
+than by reading: the hot function's `Float?` return (33 bytes/word), then `KeyMap.widthOf`'s
+`Float?` (17 bytes/word). With both unboxed the counter reads **1 byte per candidate**, which is
+rounding on the JIT's own bookkeeping.
+
+Scores are unchanged — the goldens in `ScoreUnchangedTest` were captured from the implementation
+before the rewrite, and recall on both machines came back identical to the digit, as did the stage
+histogram. The gate timings also did not move, which is the control: the change touched scoring and
+nothing else.
+
+| 21 034-word index, 850 gestures | before | after | gain |
+|---|---|---|---|
+| desktop, median | 599 µs | 347 µs | 1.7× |
+| desktop, p95 | 2 491 µs | 1 531 µs | 1.6× |
+| **phone, median** | **5 716 µs** | **2 581 µs** | **2.2×** |
+| **phone, p95** | **25 495 µs** | **10 585 µs** | **2.4×** |
+| phone, worst | 52 212 µs | 22 830 µs | 2.3× |
+| phone, per word scored | 66 µs | **18.9 µs** | 3.5× |
+| phone, gates alone | 1 310 µs | 1 317 µs | unchanged (control) |
+
+**The phone gained more than the desktop, and that was the prediction**: HotSpot bump-allocates into
+a TLAB and collects young garbage almost for free, while ART charges real time for both. A desktop
+measurement of an allocation fix systematically understates it — 1.7× there, 2.2× here — which is
+the same lesson as the 9.5× factor itself, in a different costume.
+
+The phone/desktop factor is now 7.4× at the median and 6.9× at the p95, down from 9.5× and 10.2×,
+because the part ART punished hardest is the part that went away.
+
+**Re-projected to 150 000 words**, on the phone: ≈ **18 ms median** (was 41 ms) and ≈ **80 ms p95**
+(was 186 ms). The median now sits comfortably inside the 50 ms budget. The p95 is over by 1.6×
+rather than 3.7×, and the viable cap moves with it: the p95 fits 50 ms at roughly **99 000 words**
+now, against 41 000 before, or about 70 000 with real headroom. The planned 150 000 is no longer far
+away.
+
+What is left is split almost evenly — at 150 000 words the projection is 37 ms of gates against
+43 ms of scoring at the p95 — so neither side can be ignored, and `SAMPLE_COUNT` is the one dial that
+cuts both: every channel and the ideal-path fill are linear in it, and 64 was never measured.
 
 ### Running it again
 

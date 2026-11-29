@@ -52,6 +52,17 @@ class KeyMapTest {
         assertEquals(listOf('c', 'č', 'ć'), chars)
     }
 
+    /**
+     * The unboxed width, for the one caller that asks per candidate word rather than per letter
+     * group: a `Float?` is a boxed `Float`, and that box was the last allocation left in the
+     * scorer's hot loop after its buffers were pooled.
+     */
+    @Test fun theUnboxedWidthMatchesTheNullableOneAndIsNaNOffTheLayout() {
+        assertEquals(10f, map.widthOrNaN('c'))
+        assertEquals(map.widthOf('ě'), map.widthOrNaN('ě'))
+        assertTrue(map.widthOrNaN('ж').isNaN())
+    }
+
     /** A key whose label is not a letter is still a key, and a stroke crosses it like any other. */
     @Test fun aKeyWithANonLetterLabelIsListedToo() {
         assertTrue(map.keys.any { ' ' in it.second })

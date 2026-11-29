@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.swipe
 
-import kotlin.math.hypot
-import kotlin.math.sqrt
 
 /**
  * How much each channel counts. Starting values: the baseline measurement is what makes them
@@ -41,34 +39,33 @@ object SwipeScorer {
         return SwipePath.resample(centres, count).takeIf { it.isNotEmpty() }
     }
 
-    /** How near [sampled] stays to [ideal], in key widths. Falls as the path misses the keys. */
+    /**
+     * How near [sampled] stays to [ideal], in key widths. Falls as the path misses the keys.
+     *
+     * Allocates a workspace per call, so it is for comparing two paths someone already has, not
+     * for a loop over an index — [score] with a [ScoreWorkspace] is that. Both go through the same
+     * channel code, which is the point: there is one implementation to be wrong.
+     */
     fun locationScore(sampled: List<SwipePoint>, ideal: List<SwipePoint>, keyWidth: Float): Float {
-        if (sampled.isEmpty() || sampled.size != ideal.size || keyWidth <= 0f) return 0f
-        var total = 0f
-        for (i in sampled.indices) {
-            total += hypot(sampled[i].x - ideal[i].x, sampled[i].y - ideal[i].y)
-        }
-        return 1f / (1f + (total / sampled.size) / keyWidth)
+        if (keyWidth <= 0f) return 0f
+        val workspace = ScoreWorkspace()
+        if (!workspace.prepare(sampled) || !workspace.loadIdeal(ideal)) return 0f
+        return workspace.locationScore(keyWidth)
     }
 
     /** How alike the two forms are, with position and size taken out of both. */
     fun shapeScore(sampled: List<SwipePoint>, ideal: List<SwipePoint>): Float {
-        if (sampled.isEmpty() || sampled.size != ideal.size) return 0f
-        val a = normalise(sampled)
-        val b = normalise(ideal)
-        var total = 0f
-        for (i in a.indices) {
-            total += hypot(a[i].first - b[i].first, a[i].second - b[i].second)
-        }
-        return 1f / (1f + total / a.size)
+        val workspace = ScoreWorkspace()
+        if (!workspace.prepare(sampled) || !workspace.loadIdeal(ideal)) return 0f
+        return workspace.shapeScore()
     }
 
     /**
      * The combined score for [word] against an already-sampled [sampled] path, or null if the
      * word cannot be scored on this layout.
      *
-     * The caller resamples; this compares. `keyWidth` is taken from the width the layout gives the
-     * word's first letter, so the location channel is in key widths on any keyboard size.
+     * Builds a workspace per call. Convenient for one word; for a whole index, prepare a workspace
+     * once and use the overload below, which is what a decode does.
      */
     fun score(
         sampled: List<SwipePoint>,
@@ -76,28 +73,51 @@ object SwipeScorer {
         keyMap: KeyMap,
         weights: ScoreWeights,
     ): Float? {
-        if (sampled.isEmpty()) return null
-        val ideal = idealPath(word.word, keyMap, sampled.size) ?: return null
-        val keyWidth = keyMap.widthOf(word.word.first()) ?: return null
-        val location = locationScore(sampled, ideal, keyWidth)
-        val shape = shapeScore(sampled, ideal)
+        val workspace = ScoreWorkspace()
+        if (!workspace.prepare(sampled)) return null
+        return score(workspace, word, keyMap, weights)
+    }
+
+    /**
+     * The combined score for [word] against the gesture already prepared in [workspace].
+     *
+     * **The hot path**, and the reason the workspace exists: the gesture's resampling and its
+     * normalised form are computed once in [ScoreWorkspace.prepare], and each candidate writes its
+     * ideal path into buffers that are reused. Nothing is allocated per word. On the phone this
+     * channel was 77 % of a median decode, and almost all of that was garbage, not arithmetic.
+     *
+     * `keyWidth` comes from the width the layout gives the word's first letter, so the location
+     * channel is in key widths on any keyboard size.
+     */
+    fun score(
+        workspace: ScoreWorkspace,
+        word: IndexedWord,
+        keyMap: KeyMap,
+        weights: ScoreWeights,
+    ): Float? = scoreOrNaN(workspace, word, keyMap, weights).takeIf { !it.isNaN() }
+
+    /**
+     * [score] without the box.
+     *
+     * `Float?` is a boxed `Float`, so a nullable return allocates one object for every candidate
+     * scored — the last allocation left in the hot loop once the workspace removed the rest, and
+     * the measurement that caught it reads 33 bytes per word with it and nothing without. `NaN`
+     * says "cannot be scored on this layout"; a real score is `1f / (1f + something non-negative)`
+     * and so can never be NaN.
+     */
+    fun scoreOrNaN(
+        workspace: ScoreWorkspace,
+        word: IndexedWord,
+        keyMap: KeyMap,
+        weights: ScoreWeights,
+    ): Float {
+        if (!workspace.fillIdeal(word.word, keyMap)) return Float.NaN
+        val keyWidth = keyMap.widthOrNaN(word.word.first())
+        if (keyWidth.isNaN()) return Float.NaN
+        val location = workspace.locationScore(keyWidth)
+        val shape = workspace.shapeScore()
         val total = weights.location + weights.shape + weights.prior
         if (total <= 0f) return 0f
         return (location * weights.location + shape * weights.shape + word.prior * weights.prior) / total
-    }
-
-    /** Centred on the origin and scaled to unit root-mean-square radius. */
-    private fun normalise(points: List<SwipePoint>): List<Pair<Float, Float>> {
-        val centreX = points.sumOf { it.x.toDouble() }.toFloat() / points.size
-        val centreY = points.sumOf { it.y.toDouble() }.toFloat() / points.size
-        var squared = 0.0
-        for (point in points) {
-            val dx = point.x - centreX
-            val dy = point.y - centreY
-            squared += (dx * dx + dy * dy).toDouble()
-        }
-        val scale = sqrt(squared / points.size).toFloat()
-        if (scale <= 0f) return points.map { 0f to 0f }
-        return points.map { (it.x - centreX) / scale to (it.y - centreY) / scale }
     }
 }

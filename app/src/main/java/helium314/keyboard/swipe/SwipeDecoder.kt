@@ -72,6 +72,11 @@ class SwipeDecoder(
     /** Built once here, not per decode: it depends on the words alone, never on the layout. */
     private val buckets = WordBuckets(index)
 
+    /** Reused across decodes, not just across the words of one decode. Scoring allocated a quarter
+     *  of a million objects per gesture before this existed; now it allocates none. One decoder
+     *  decodes one gesture at a time, which is what makes a shared buffer safe. */
+    private val workspace = ScoreWorkspace()
+
     fun decode(
         points: List<SwipePoint>,
         keyMap: KeyMap,
@@ -81,12 +86,14 @@ class SwipeDecoder(
         val sampled = SwipePath.resample(points, SwipePath.SAMPLE_COUNT)
         if (sampled.isEmpty()) return emptyList()
 
+        if (!workspace.prepare(sampled)) return emptyList()
+
         // Three candidates kept by bounded insert rather than sorting every survivor.
         val best = ArrayList<SwipeCandidate>(max + 1)
         walk(sampled, keyMap, onGroup = { _, _ -> }, onKeyTest = {}) { word, stage ->
             if (stage == PruneStage.SURVIVED) {
-                val score = SwipeScorer.score(sampled, word, keyMap, weights)
-                if (score != null && (best.size < max || outranks(score, word.word, best.last()))) {
+                val score = SwipeScorer.scoreOrNaN(workspace, word, keyMap, weights)
+                if (!score.isNaN() && (best.size < max || outranks(score, word.word, best.last()))) {
                     var at = best.size
                     while (at > 0 && outranks(score, word.word, best[at - 1])) at--
                     best.add(at, SwipeCandidate(word.word, score))

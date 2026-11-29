@@ -2,6 +2,7 @@
 package helium314.keyboard.swipe
 
 import kotlin.math.hypot
+import kotlin.math.sqrt
 
 /** One sampled point of a gesture. [millis] is relative to the gesture's start. */
 data class SwipePoint(val x: Float, val y: Float, val millis: Int)
@@ -67,4 +68,59 @@ object SwipePath {
         out.add(points.last())
         return out
     }
+
+    /**
+     * [resample] over flat arrays, writing into [dstX] and [dstY] and allocating nothing.
+     *
+     * The same walk, the same arc-length spacing, the same ends kept — only the containers differ.
+     * It exists because the decoder resamples a candidate's key centres **once per word**, and at a
+     * hundred thousand words a decode the `SwipePoint` objects that costs are most of the time
+     * ART spends on a gesture. `millis` is dropped: an ideal path has no timing to interpolate.
+     *
+     * Returns false for anything that is not a path, exactly as [resample] returns empty.
+     */
+    fun resampleInto(
+        srcX: FloatArray,
+        srcY: FloatArray,
+        srcCount: Int,
+        dstX: FloatArray,
+        dstY: FloatArray,
+        count: Int,
+    ): Boolean {
+        if (srcCount < 2 || count < 2 || dstX.size < count || dstY.size < count) return false
+        var total = 0f
+        for (i in 1 until srcCount) {
+            total += distance(srcX[i] - srcX[i - 1], srcY[i] - srcY[i - 1])
+        }
+        if (total <= 0f) return false
+
+        val step = total / (count - 1)
+        dstX[0] = srcX[0]
+        dstY[0] = srcY[0]
+        var segment = 1
+        var walked = 0f
+        for (i in 1 until count - 1) {
+            val target = i * step
+            while (segment < srcCount - 1) {
+                val length = distance(srcX[segment] - srcX[segment - 1], srcY[segment] - srcY[segment - 1])
+                if (walked + length >= target) break
+                walked += length
+                segment++
+            }
+            val fromX = srcX[segment - 1]
+            val fromY = srcY[segment - 1]
+            val length = distance(srcX[segment] - fromX, srcY[segment] - fromY)
+            val t = if (length <= 0f) 0f else ((target - walked) / length).coerceIn(0f, 1f)
+            dstX[i] = fromX + (srcX[segment] - fromX) * t
+            dstY[i] = fromY + (srcY[segment] - fromY) * t
+        }
+        dstX[count - 1] = srcX[srcCount - 1]
+        dstY[count - 1] = srcY[srcCount - 1]
+        return true
+    }
+
+    /** `hypot` widens to double and calls a correctly-rounded libm routine ART does not
+     *  intrinsify. Screen coordinates cannot overflow a float square, so the guard it buys is
+     *  worth nothing here and the accuracy it buys is below a pixel. */
+    internal fun distance(dx: Float, dy: Float): Float = sqrt(dx * dx + dy * dy)
 }
