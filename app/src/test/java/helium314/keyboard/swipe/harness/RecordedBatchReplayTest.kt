@@ -67,6 +67,23 @@ class RecordedBatchReplayTest {
                     recall.medianMicros, recall.p95Micros,
                 ))
             }
+
+            // How finely the path is sampled. Both channels and the ideal-path fill are linear in
+            // it, and it is the only dial that cuts the gates and the scorer at once -- 64 was a
+            // starting value. Recall is what it is traded against: too coarse and two words'
+            // strokes stop being distinguishable.
+            report.appendLine("sample count sweep (uniform prior)")
+            report.appendLine("  samples   top1    top3   gates us(med/p95)  decode us(med/p95)")
+            for (samples in SAMPLE_COUNTS) {
+                val decoder = SwipeDecoder(index, sampleCount = samples)
+                val recall = SwipeHarness.run(records, decoder, index)
+                val pruning = SwipeHarness.prune(records, decoder, index)
+                report.appendLine("  %7d  %.4f  %.4f  %6d/%-6d     %6d/%-6d".format(
+                    samples, recall.top1, recall.top3,
+                    pruning.medianMicros, pruning.p95Micros,
+                    recall.medianMicros, recall.p95Micros,
+                ))
+            }
         }
 
         val out = System.getenv("SWIPE_REPORT")?.let(::File)
@@ -84,5 +101,9 @@ class RecordedBatchReplayTest {
         /** How many missed letters to forgive. 0 was measured first and rejected a third of the
          *  correct answers; the question is whether it is one badly cut corner per word. */
         val MISSES = listOf(0, 1, 2)
+
+        /** Powers of two around the unmeasured 64, plus a deliberately absurd floor: a handful of
+         *  points cannot tell two words' strokes apart, and the sweep should show that. */
+        val SAMPLE_COUNTS = listOf(8, 12, 16, 24, 32, 48, 64, 96)
     }
 }

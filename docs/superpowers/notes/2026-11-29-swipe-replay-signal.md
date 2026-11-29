@@ -270,12 +270,15 @@ charges for every one. In order of expected gain:
 
 1. ~~**Make scoring allocation-free**~~ **Done** — 2.2× at the median and 2.4× at the p95 on the
    phone, scores unchanged. See "Making scoring allocation-free" below.
-2. **Sweep `SAMPLE_COUNT` down from 64.** Both channels are linear in it, and the harness can say
-   what 32 costs in recall rather than anyone guessing. Now the only dial that cuts gates *and*
-   scoring, which after step 1 are about equally expensive at the p95.
-3. **Then re-measure here and set the cap from the measurement.** After step 1 the p95 fits 50 ms at
-   roughly 99 000 words and leaves headroom at about 70 000 — close enough to the planned 150 000
-   that step 2 may close it.
+2. ~~**Sweep `SAMPLE_COUNT` down from 64.**~~ **Done, and it is a dead end** — 64 sits on the recall
+   plateau, and below it the saving is 13–20 % for 0.3–0.5 points of top-3. Kept at 64. See
+   "Sweeping the sample count" below, whose useful finding is that the *gates* do not respond to it
+   at all.
+3. **Cache each word's ideal path length per layout.** The length gate recomputes a
+   per-(word, layout) constant on every gesture, and the gate walk is now the larger half of the
+   p95. Worth roughly a third of it.
+4. **Then re-measure here and set the cap from the measurement.** After step 1 the p95 fits 50 ms at
+   roughly 99 000 words and leaves headroom at about 70 000; step 3 should move both.
 
 ### Making scoring allocation-free
 
@@ -324,6 +327,41 @@ away.
 What is left is split almost evenly — at 150 000 words the projection is 37 ms of gates against
 43 ms of scoring at the p95 — so neither side can be ignored, and `SAMPLE_COUNT` is the one dial that
 cuts both: every channel and the ideal-path fill are linear in it, and 64 was never measured.
+
+### Sweeping the sample count: a negative result
+
+`SAMPLE_COUNT = 64` had never been measured, and after the allocation fix it looked like the one
+dial that cuts the gates and the scorer together. It is not, and the sweep says so plainly. Czech
+batch 1, uniform prior:
+
+| samples | top-3 | gates µs med/p95 | decode µs med/p95 |
+|---|---|---|---|
+| 8 | 0.329 | 35 / 99 | 35 / 101 |
+| 16 | 0.735 | 45 / 144 | 55 / 179 |
+| 24 | 0.814 | 49 / 166 | 65 / 233 |
+| 32 | 0.828 | 51 / 172 | 72 / 266 |
+| 48 | 0.832 | 49 / 172 | 77 / 289 |
+| **64** | **0.831** | **51 / 172** | **83 / 297** |
+| 96 | 0.832 | 61 / 192 | 119 / 399 |
+
+Recall plateaus by 32 and 64 sits on the plateau — so the starting value was a good guess. But the
+saving below it is small: 32 buys 13–20 % of a decode across the three batches and costs 0.3–0.5
+points of top-3. **Keeping 64.** Trading recall for 15 % of latency is the same bad trade that was
+refused for the traversal gate's forgiveness, and for the same reason: recall is 66–83 % against a
+97 % target, and latency is now within reach of other changes that cost nothing.
+
+The sweep's real value is in the `gates` column: **it barely moves**. 51 µs at 64 samples, 51 µs at
+32, and the gate walk is now the larger half of the p95 at 150 000 words. Only `StrokeKeys` and the
+resampling scale with the sample count; everything else the gates do is per-word work on a word's
+letters, and no amount of coarser sampling touches it.
+
+**So the next lever is the length gate, not the sample count.** It recomputes each candidate's ideal
+polyline length on every gesture — one `sqrt` per letter, for every word in a surviving letter group
+— and that length depends only on the word and the layout, never on the stroke. It is a
+per-(word, layout) constant being recomputed a few hundred thousand times a decode. Cached when the
+layout changes, that gate becomes a subtraction, and on these numbers it is worth roughly a third of
+the gate walk: at 150 000 words the p95 projection would fall from about 80 ms toward 57 ms. That is
+the same shape of insight as bucketing — stop paying per word for something that is not per word.
 
 ### Running it again
 

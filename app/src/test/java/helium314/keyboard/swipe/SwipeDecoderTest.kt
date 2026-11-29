@@ -124,6 +124,24 @@ class SwipeDecoderTest {
         assertEquals(index.words.size, histogram.values.sum())
     }
 
+    // ------- how finely the path is sampled -------
+
+    /**
+     * Every channel and the ideal-path fill are linear in the sample count, so after the allocation
+     * fix it is the only dial that cuts the gates and the scorer together — and 64 was a starting
+     * value nobody had measured. The harness can only price it if the decoder takes it.
+     */
+    @Test fun aCoarserSampleCountStillDecodesTheRightWord() {
+        val decoded = SwipeDecoder(index, sampleCount = 8).decode(pathThrough("hey"), map)
+        assertEquals("hey", decoded.first().word)
+    }
+
+    /** And it has to be the count actually used: too few points to be a path at all decodes to
+     *  nothing, which a hardcoded 64 would quietly ignore. */
+    @Test fun aSampleCountTooSmallToBeAPathDecodesToNothing() {
+        assertTrue(SwipeDecoder(index, sampleCount = 1).decode(pathThrough("hey"), map).isEmpty())
+    }
+
     // ------- the stroke's own path as a gate -------
 
     /**

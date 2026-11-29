@@ -68,6 +68,10 @@ class SwipeDecoder(
     private val index: WordIndex,
     private val weights: ScoreWeights = ScoreWeights(),
     private val tuning: PruneTuning = PruneTuning(),
+    /** How many points every gesture and every candidate's ideal path are reduced to. Both scoring
+     *  channels and the ideal-path fill are linear in it, so it is the one dial that cuts the gates
+     *  and the scorer together — which is why it is a parameter the harness can sweep. */
+    private val sampleCount: Int = SwipePath.SAMPLE_COUNT,
 ) {
     /** Built once here, not per decode: it depends on the words alone, never on the layout. */
     private val buckets = WordBuckets(index)
@@ -83,7 +87,7 @@ class SwipeDecoder(
         max: Int = 3,
     ): List<SwipeCandidate> {
         if (index.words.isEmpty()) return emptyList()
-        val sampled = SwipePath.resample(points, SwipePath.SAMPLE_COUNT)
+        val sampled = SwipePath.resample(points, sampleCount)
         if (sampled.isEmpty()) return emptyList()
 
         if (!workspace.prepare(sampled)) return emptyList()
@@ -214,7 +218,7 @@ class SwipeDecoder(
      *  for a loop over an index — [pruneHistogram] is that — and it is the reference the bucketed
      *  walk is tested against. */
     internal fun stageFor(word: String, keyMap: KeyMap, points: List<SwipePoint>): PruneStage {
-        val sampled = SwipePath.resample(points, SwipePath.SAMPLE_COUNT)
+        val sampled = SwipePath.resample(points, sampleCount)
         if (sampled.isEmpty()) return PruneStage.TOO_SHORT
         return stageOf(
             word, keyMap, StrokeKeys.of(sampled, keyMap, tuning.traversedKeyRadius),
@@ -239,7 +243,7 @@ class SwipeDecoder(
     internal fun pruneWork(points: List<SwipePoint>, keyMap: KeyMap): PruneWork {
         val counts = LinkedHashMap<PruneStage, Int>()
         for (stage in PruneStage.entries) counts[stage] = 0
-        val sampled = SwipePath.resample(points, SwipePath.SAMPLE_COUNT)
+        val sampled = SwipePath.resample(points, sampleCount)
         if (sampled.isEmpty()) return PruneWork(counts, 0)
         var keyTests = 0
         walk(
