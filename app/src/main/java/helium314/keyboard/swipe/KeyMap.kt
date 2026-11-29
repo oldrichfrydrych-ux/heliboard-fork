@@ -29,6 +29,19 @@ class KeyMap(keys: List<Pair<KeyRect, List<String>>>) {
         }
     }
 
+    /**
+     * Each distinct key, with every character it produces.
+     *
+     * The inverse of [byChar], and the shape needed to ask which keys a stroke passed near: that is
+     * one distance test per *key*, and a key answers for all its popups at once. Walking the
+     * char-to-key map instead would measure to the same key once per accent.
+     */
+    internal val keys: List<Pair<KeyRect, List<Char>>> = buildList {
+        val byRect = LinkedHashMap<KeyRect, MutableList<Char>>()
+        for ((char, rect) in byChar) byRect.getOrPut(rect) { ArrayList() }.add(char)
+        for ((rect, chars) in byRect) add(rect to chars)
+    }
+
     /** The centre of the key [char] is produced by, or null if this layout cannot produce it. */
     fun centreOf(char: Char): Pair<Float, Float>? =
         byChar[char.lowercaseChar()]?.let { it.centreX to it.centreY }

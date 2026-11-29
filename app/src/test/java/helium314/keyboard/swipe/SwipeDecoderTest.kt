@@ -3,6 +3,7 @@ package helium314.keyboard.swipe
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
@@ -91,9 +92,22 @@ class SwipeDecoderTest {
         assertEquals(PruneStage.LAST_KEY, SwipeDecoder(index).stageFor("heel", map, pathThrough("hey")))
     }
 
-    /** Coverage runs third on purpose: it walks every letter, so the two cheap lookups go first. */
-    @Test fun aWordWithALetterOffTheLayoutStopsAtTheCoverageGate() {
-        assertEquals(PruneStage.NOT_COVERED, SwipeDecoder(index).stageFor("hxy", map, pathThrough("hey")))
+    /**
+     * A letter with no key on this layout was certainly never traversed, so the traversal gate
+     * answers for it and the old separate coverage walk is gone. The two cheap lookups still go
+     * first: this gate walks every letter.
+     */
+    @Test fun aWordWithAnInteriorLetterOffTheLayoutStopsAtTheTraversalGate() {
+        assertEquals(
+            PruneStage.NOT_TRAVERSED,
+            SwipeDecoder(index, tuning = strict).stageFor("hxy", map, pathThrough("hey")),
+        )
+    }
+
+    /** `NOT_COVERED` keeps its own meaning: a *first or last* letter with no key, which is decided
+     *  before any per-word work and rejects its whole letter group at once. */
+    @Test fun aWordStartingWithALetterOffTheLayoutStopsAtTheCoverageGate() {
+        assertEquals(PruneStage.NOT_COVERED, SwipeDecoder(index).stageFor("жey", map, pathThrough("hey")))
     }
 
     @Test fun aWordFarTooLongForTheStrokeStopsAtTheLengthGate() {
@@ -108,6 +122,74 @@ class SwipeDecoderTest {
     @Test fun thePruneHistogramAccountsForEveryWordInTheIndex() {
         val histogram = SwipeDecoder(index).pruneHistogram(pathThrough("hey"), map)
         assertEquals(index.words.size, histogram.values.sum())
+    }
+
+    // ------- the stroke's own path as a gate -------
+
+    /**
+     * The gate with no forgiveness and a radius inside this layout's key spacing, which is what
+     * the gate *mechanically is*. The shipped default is deliberately looser on both counts —
+     * radius 1.2, one missed letter forgiven — because that is what the recorded gestures measured
+     * out; see [theDefaultForgivesOneMissedLetterButNotTwo].
+     */
+    private val strict = PruneTuning(traversedKeyRadius = 0.9f, traversedMisses = 0)
+
+    /**
+     * The gate the latency tail needed. `hoy` and `hey` share both end letters, so no amount of
+     * bucketing or end-point testing separates them — only the stroke's own path does, and a trace
+     * of `hey` never goes near `o`.
+     */
+    @Test fun aWordWhoseMiddleLetterTheStrokeMissedIsPruned() {
+        val both = WordIndex(listOf(IndexedWord("hey", 0.5f), IndexedWord("hoy", 0.5f)))
+        val decoded = SwipeDecoder(both, tuning = strict).decode(pathThrough("hey"), map)
+        assertEquals(listOf("hey"), decoded.map { it.word })
+    }
+
+    @Test fun theStageSaysTheStrokeNeverWentThere() {
+        assertEquals(
+            PruneStage.NOT_TRAVERSED,
+            SwipeDecoder(index, tuning = strict).stageFor("hoy", map, pathThrough("hey")),
+        )
+    }
+
+    /**
+     * And the default's forgiveness, which is the whole reason this gate is shippable: demanding
+     * every letter cost a third of the correct answers on recorded gestures. One letter the stroke
+     * never went near is a rounded corner; two is a different word.
+     */
+    @Test fun theDefaultForgivesOneMissedLetterButNotTwo() {
+        val decoder = SwipeDecoder(index)
+        val path = pathThrough("hey")
+        assertNotEquals(PruneStage.NOT_TRAVERSED, decoder.stageFor("hly", map, path))
+        assertEquals(PruneStage.NOT_TRAVERSED, decoder.stageFor("hlly", map, path))
+    }
+
+    /**
+     * The gate's one unforgivable error is rejecting a word that really was swiped, so a human
+     * trace — corners rounded off, which is what a finger does — has to survive it.
+     */
+    @Test fun aRoundedTraceOfALongWordIsNotRejectedByTheTraversalGate() {
+        val words = WordIndex(listOf(IndexedWord("hoyelleyho", 0.9f)))
+        assertEquals(
+            PruneStage.SURVIVED,
+            SwipeDecoder(words).stageFor("hoyelleyho", map, roundedPathThrough("hoyelleyho")),
+        )
+    }
+
+    /**
+     * Tuning is the harness's job, so every constant has to be reachable from it — and the radius
+     * is the gate's whole behaviour: the same word and the same stroke, rejected at the default and
+     * waved through once the radius reaches the next key along. (No radius above zero rejects a
+     * *perfect* trace, which passes exactly through every key centre; only a real one can.)
+     */
+    @Test fun theTraversalRadiusIsWhatDecidesTheVerdict() {
+        val path = pathThrough("hey")
+        val tight = PruneTuning(traversedKeyRadius = 0.5f, traversedMisses = 0)
+        val loose = PruneTuning(traversedKeyRadius = 3f, traversedMisses = 0)
+        assertEquals(PruneStage.NOT_TRAVERSED,
+            SwipeDecoder(index, tuning = tight).stageFor("hoy", map, path))
+        assertEquals(PruneStage.SURVIVED,
+            SwipeDecoder(index, tuning = loose).stageFor("hoy", map, path))
     }
 
     // ------- the gates are tested per letter, not per word -------

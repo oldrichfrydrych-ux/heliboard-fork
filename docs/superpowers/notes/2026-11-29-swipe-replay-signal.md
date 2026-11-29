@@ -119,12 +119,10 @@ Two things follow, in this order:
 1. ~~**Bucket the index by first key, then by last key.**~~ **Done** — see the next section. Both
    gates read nothing but a word's first and last letter, so one test per *letter* answers for
    every word with it.
-2. **Then fix the tail, which bucketing does not touch.** Once the scan is gone, the p95 is the
-   survivor count: 2 000 words scored at 59 k, extrapolating to ~5 000 at 150 k, or ~20 ms of
-   scoring on a desktop. The length gate is the candidate — it removes only 1.9 %, which for the
-   one gate that looks at the stroke's *shape* rather than its ends is close to doing nothing.
-   Either it is tuned far too loose, or an interior-key gate (did the stroke pass anywhere near the
-   word's middle letters?) is the missing third cheap test.
+2. ~~**Then fix the tail, which bucketing does not touch.**~~ **Done** — the interior-key gate was
+   the missing third test, and it halved the survivor count. See "Fixing the tail" below. The
+   length gate it was measured against is now second-rate rather than useless: it removes 0.8 %
+   after traversal has taken 1.5 %.
 
 The accuracy gap and the latency gap point at the same place from opposite directions: too many
 wrong words are surviving to be scored.
@@ -165,6 +163,57 @@ by prior, since the prior is already one of the three channels inside the score.
 figures above therefore differ from the pre-bucketing run by a few tenths of a point in both
 directions; the frequency-prior top-1 is identical to the digit, because real priors leave almost
 no exact ties.
+
+## Fixing the tail: the gate the data had to choose
+
+The two key gates only look at a word's ends. `StrokeKeys` adds the missing third test — measure to
+each key once per gesture, then every letter of a word has to be a key the finger actually went near
+— and `PruneTuning` makes every pruning constant reachable from the harness, because a constant that
+cannot be swept never gets checked.
+
+**The intuition was wrong, and the recordings said so immediately.** Requiring the stroke to pass
+within 0.75 key widths of every letter threw away a third of the correct answers: top-3 on the Czech
+set fell from 0.83 to 0.50. Real fingers round corners by well over a key width. So the gate was
+given a second dial — how many missed letters to forgive — and both were swept, 15 combinations per
+batch:
+
+| radius | forgiven | top-3 (Czech b1) | scored med/p95 | decode µs med/p95 |
+|---|---|---|---|---|
+| 0.60 | 0 | 0.301 | 2 / 19 | 52 / 164 |
+| 0.75 | 0 | 0.496 | 4 / 31 | 45 / 192 |
+| 0.90 | 0 | 0.646 | 7 / 48 | 55 / 237 |
+| 0.90 | 1 | 0.821 | 24 / 113 | 132 / 528 |
+| **1.20** | **1** | **0.831** | **38 / 161** | **187 / 728** |
+| 1.20 | 2 | 0.827 | 58 / 211 | 261 / 914 |
+| gate off | — | 0.827 | 71 / 252 | 308 / 1064 |
+
+**Radius 1.2 forgiving one miss** is the pick, and it is the same pick on all three Czech batches:
+top-3 moves +0.4, 0.0 and −1.1 points while the words reaching the scorer roughly halve. At 1.2 the
+gate is *past* the neighbouring key centre, which is exactly where intuition said it would be
+useless — and on batch 1 it reads **above** the ungated figure, because removing distractors lets
+the right word into the top three. A gate that improves recall is not a trade at all.
+
+Zero forgiveness costs 2–6 points of top-3 for roughly another 1.5×, which is a bad trade while
+recall is the binding problem. Two barely prunes.
+
+**Confirmed on the English set, which the sweep never informed:** at 1.2/1, top-1 0.3884 and top-3
+0.6686 against 0.3906 / 0.6711 ungated — two or three tenths of a point — for 157/1156 words scored
+instead of 303/2000, and a decode of 810 µs median / 5.1 ms p95 instead of 1.37 ms / 8.3 ms.
+
+Where that leaves the English set end to end:
+
+| 58 618 words | linear scan | bucketed | bucketed + gated |
+|---|---|---|---|
+| whole decode, median | 4.49 ms | 1.39 ms | **0.81 ms** |
+| whole decode, p95 | 11.8 ms | 8.25 ms | **5.11 ms** |
+| words scored, median | 303 | 303 | **157** |
+| words scored, p95 | 2 000 | 2 000 | **1 156** |
+
+**Re-projected to 150 000 words:** ≈ 2.1 ms median and ≈ 13.5 ms p95 on this desktop JVM, so at the
+3–6× phone factor **6–13 ms median and 40–81 ms p95** against a 50 ms budget. The median is now
+comfortable. The p95 straddles the budget — it fits at the optimistic end of the phone factor and
+misses at the pessimistic one — which is a real answer in place of the 66–132 ms it was, and the
+remaining question is one a measurement on the phone settles rather than another projection.
 
 ## What it is not
 

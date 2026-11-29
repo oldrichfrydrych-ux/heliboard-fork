@@ -10,11 +10,47 @@ data class SwipeCandidate(val word: String, val score: Float)
 /**
  * Where a word left the pipeline, in the order the gates run.
  *
- * The order is the design: two map lookups reject most of the index before [NOT_COVERED] walks
- * every letter of what is left, and only [SURVIVED] words are scored. Naming the stages makes that
- * claim measurable — see `pruneHistogram`.
+ * The order is the design: the two key gates reject most of the index by first and last letter
+ * alone, [NOT_TRAVERSED] then asks whether the finger went near every *other* letter, and only
+ * [SURVIVED] words are scored. Naming the stages makes that claim measurable — see `pruneHistogram`.
  */
-enum class PruneStage { TOO_SHORT, FIRST_KEY, LAST_KEY, NOT_COVERED, LENGTH, SURVIVED }
+enum class PruneStage { TOO_SHORT, FIRST_KEY, LAST_KEY, NOT_COVERED, NOT_TRAVERSED, LENGTH, SURVIVED }
+
+/**
+ * Every constant the pruning gates trade recall against work with.
+ *
+ * Gathered into one object because they are **answers to a measurement, not preferences**: the
+ * replay harness sweeps them against recorded gestures, and defaults that cannot be overridden are
+ * defaults that never get checked. The values here are the starting ones.
+ */
+data class PruneTuning(
+    /** How far, in key widths, a word's first and last keys may sit from the path's ends. */
+    val firstLastKeyRadius: Float = 1.5f,
+    /**
+     * How near the stroke must pass to a letter's key for that letter to count as traversed.
+     *
+     * **Swept on 1 872 recorded Czech gestures**, against [traversedMisses], and 1.2 is where the
+     * frontier is. Tighter is where the intuition said to be — key centres sit one width apart, so
+     * 1.2 reaches past the neighbouring key — but the recordings disagreed: at 0.9 the gate costs
+     * up to 3.8 points of top-3 for 1.3× fewer scored words, and at 0.75 with no forgiveness it
+     * threw away a third of the correct answers outright. Fingers round corners by more than a key
+     * width, and that is not a tuning preference, it is what the data says.
+     */
+    val traversedKeyRadius: Float = 1.2f,
+    /**
+     * How many of a word's letters the stroke may have missed and still count.
+     *
+     * One. Zero costs 2-6 points of top-3 for roughly another 1.5× — a bad trade while recall is
+     * the binding problem — and two barely prunes. At one, top-3 across the three Czech batches
+     * moved +0.4, 0.0 and -1.1 points while the words reaching the scorer roughly halved.
+     */
+    val traversedMisses: Int = 1,
+    /** The fixed part of the length tolerance, in key widths. */
+    val lengthSlack: Float = 2f,
+    /** The part of the length tolerance that grows with the word: a finger rounds every corner, so
+     *  the longer the word the more it undershoots. */
+    val lengthSlackFraction: Float = 0.2f,
+)
 
 /**
  * Turns a gesture into ranked words.
@@ -31,6 +67,7 @@ enum class PruneStage { TOO_SHORT, FIRST_KEY, LAST_KEY, NOT_COVERED, LENGTH, SUR
 class SwipeDecoder(
     private val index: WordIndex,
     private val weights: ScoreWeights = ScoreWeights(),
+    private val tuning: PruneTuning = PruneTuning(),
 ) {
     /** Built once here, not per decode: it depends on the words alone, never on the layout. */
     private val buckets = WordBuckets(index)
@@ -44,13 +81,9 @@ class SwipeDecoder(
         val sampled = SwipePath.resample(points, SwipePath.SAMPLE_COUNT)
         if (sampled.isEmpty()) return emptyList()
 
-        val start = sampled.first()
-        val end = sampled.last()
-        val travelled = SwipePath.arcLength(sampled)
-
         // Three candidates kept by bounded insert rather than sorting every survivor.
         val best = ArrayList<SwipeCandidate>(max + 1)
-        walk(start, end, travelled, keyMap, onGroup = { _, _ -> }, onKeyTest = {}) { word, stage ->
+        walk(sampled, keyMap, onGroup = { _, _ -> }, onKeyTest = {}) { word, stage ->
             if (stage == PruneStage.SURVIVED) {
                 val score = SwipeScorer.score(sampled, word, keyMap, weights)
                 if (score != null && (best.size < max || outranks(score, word.word, best.last()))) {
@@ -79,14 +112,17 @@ class SwipeDecoder(
      * bookkeeping — [decode] — pays nothing for it.
      */
     private inline fun walk(
-        start: SwipePoint,
-        end: SwipePoint,
-        travelled: Float,
+        sampled: List<SwipePoint>,
         keyMap: KeyMap,
         onGroup: (PruneStage, Int) -> Unit,
         onKeyTest: () -> Unit,
         onWord: (IndexedWord, PruneStage) -> Unit,
     ) {
+        val start = sampled.first()
+        val end = sampled.last()
+        val travelled = SwipePath.arcLength(sampled)
+        // Measured once per gesture, not once per word: that is the whole point of the gate.
+        val strokeKeys = StrokeKeys.of(sampled, keyMap, tuning.traversedKeyRadius)
         if (buckets.tooShort > 0) onGroup(PruneStage.TOO_SHORT, buckets.tooShort)
         for ((firstChar, byLast) in buckets.byFirstThenLast) {
             val groupSize = buckets.sizeByFirst[firstChar] ?: 0
@@ -96,7 +132,7 @@ class SwipeDecoder(
                 onGroup(PruneStage.NOT_COVERED, groupSize)
                 continue
             }
-            val radius = FIRST_LAST_KEY_RADIUS * keyWidth
+            val radius = tuning.firstLastKeyRadius * keyWidth
             onKeyTest()
             if (distance(firstX, keyMap.centreYOf(firstChar), start.x, start.y) > radius) {
                 onGroup(PruneStage.FIRST_KEY, groupSize)
@@ -113,7 +149,9 @@ class SwipeDecoder(
                     onGroup(PruneStage.LAST_KEY, words.size)
                     continue
                 }
-                for (word in words) onWord(word, stageOf(word.word, keyMap, start, end, travelled))
+                for (word in words) {
+                    onWord(word, stageOf(word.word, keyMap, strokeKeys, start, end, travelled))
+                }
             }
         }
     }
@@ -123,17 +161,18 @@ class SwipeDecoder(
     private fun stageOf(
         word: String,
         keyMap: KeyMap,
+        strokeKeys: StrokeKeys,
         start: SwipePoint,
         end: SwipePoint,
         travelled: Float,
     ): PruneStage {
         if (word.length < 2) return PruneStage.TOO_SHORT
         // Cheapest test first, and it rejects most of the index: one map lookup against the point
-        // the finger started from. `covers` walks every letter, so it must not run before this.
+        // the finger started from. The walks over every letter must not run before this.
         val firstX = keyMap.centreXOf(word.first())
         if (firstX.isNaN()) return PruneStage.NOT_COVERED
         val keyWidth = keyMap.widthOf(word.first()) ?: return PruneStage.NOT_COVERED
-        val radius = FIRST_LAST_KEY_RADIUS * keyWidth
+        val radius = tuning.firstLastKeyRadius * keyWidth
         if (distance(firstX, keyMap.centreYOf(word.first()), start.x, start.y) > radius)
             return PruneStage.FIRST_KEY
 
@@ -142,7 +181,10 @@ class SwipeDecoder(
         if (distance(lastX, keyMap.centreYOf(word.last()), end.x, end.y) > radius)
             return PruneStage.LAST_KEY
 
-        if (!keyMap.covers(word)) return PruneStage.NOT_COVERED
+        // Did the finger go near every letter, not just the two ends? This subsumes "is the word
+        // spellable on this layout" — a letter with no key was certainly never traversed — so it
+        // replaces the old `keyMap.covers` call rather than joining it.
+        if (!strokeKeys.traversed(word, tuning.traversedMisses)) return PruneStage.NOT_TRAVERSED
 
         // How far a perfect trace of this word would travel, against how far the finger did. The
         // tolerance is **relative**: a fixed two key widths is generous for a three-letter word
@@ -156,7 +198,7 @@ class SwipeDecoder(
                 keyMap.centreXOf(word[i]), keyMap.centreYOf(word[i]),
             )
         }
-        val tolerance = keyWidth * LENGTH_SLACK + LENGTH_SLACK_FRACTION * expected
+        val tolerance = keyWidth * tuning.lengthSlack + tuning.lengthSlackFraction * expected
         return if (abs(expected - travelled) <= tolerance) PruneStage.SURVIVED else PruneStage.LENGTH
     }
 
@@ -167,7 +209,10 @@ class SwipeDecoder(
     internal fun stageFor(word: String, keyMap: KeyMap, points: List<SwipePoint>): PruneStage {
         val sampled = SwipePath.resample(points, SwipePath.SAMPLE_COUNT)
         if (sampled.isEmpty()) return PruneStage.TOO_SHORT
-        return stageOf(word, keyMap, sampled.first(), sampled.last(), SwipePath.arcLength(sampled))
+        return stageOf(
+            word, keyMap, StrokeKeys.of(sampled, keyMap, tuning.traversedKeyRadius),
+            sampled.first(), sampled.last(), SwipePath.arcLength(sampled),
+        )
     }
 
     /** What one gesture cost: where every word of the index stopped, and how many distance tests
@@ -191,7 +236,7 @@ class SwipeDecoder(
         if (sampled.isEmpty()) return PruneWork(counts, 0)
         var keyTests = 0
         walk(
-            sampled.first(), sampled.last(), SwipePath.arcLength(sampled), keyMap,
+            sampled, keyMap,
             onGroup = { stage, count -> counts[stage] = counts.getValue(stage) + count },
             onKeyTest = { keyTests++ },
         ) { _, stage -> counts[stage] = counts.getValue(stage) + 1 }
@@ -217,16 +262,4 @@ class SwipeDecoder(
         return sqrt(dx * dx + dy * dy)
     }
 
-    companion object {
-        /** How far, in key widths, a word's first and last keys may sit from the path's ends.
-         *  A starting value; the baseline measurement is what makes it answerable. */
-        const val FIRST_LAST_KEY_RADIUS = 1.5f
-
-        /** The fixed part of the length tolerance, in key widths. */
-        const val LENGTH_SLACK = 2f
-
-        /** The part of the length tolerance that grows with the word: a finger rounds every
-         *  corner, so the longer the word the more it undershoots. */
-        const val LENGTH_SLACK_FRACTION = 0.2f
-    }
 }

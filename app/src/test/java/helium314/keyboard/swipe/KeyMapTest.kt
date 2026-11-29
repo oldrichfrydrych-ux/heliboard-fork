@@ -39,6 +39,24 @@ class KeyMapTest {
         assertNull(map.centreOf('ж'))
     }
 
+    /**
+     * Deciding which keys a stroke passed near means measuring to each key once, and a key owns
+     * every character it can produce — so `č` is near whenever `c` is, for one distance test rather
+     * than three. Iterating the char-to-key map instead would measure to the same key once per
+     * popup.
+     */
+    @Test fun eachDistinctKeyIsListedOnceWithEveryLetterItProduces() {
+        assertEquals(3, map.keys.size)
+        val (rect, chars) = map.keys.first { 'c' in it.second }
+        assertEquals(KeyRect(0, 0, 10, 10), rect)
+        assertEquals(listOf('c', 'č', 'ć'), chars)
+    }
+
+    /** A key whose label is not a letter is still a key, and a stroke crosses it like any other. */
+    @Test fun aKeyWithANonLetterLabelIsListedToo() {
+        assertTrue(map.keys.any { ' ' in it.second })
+    }
+
     /** Review Focus: a word the layout cannot spell can never be a candidate. */
     @Test fun coversSaysWhetherEveryLetterIsOnTheLayout() {
         // only c/č/ć and e/é/ě are on this fixture, so a word is covered exactly when it uses them
