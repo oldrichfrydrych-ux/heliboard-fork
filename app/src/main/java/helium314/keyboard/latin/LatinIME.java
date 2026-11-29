@@ -613,6 +613,10 @@ public class LatinIME extends InputMethodService implements
         mKeyboardSwitcher.setThemeNeedsReload(); // necessary for emoji search
         EmojiPalettesView.closeDictionaryFacilitator();
         EmojiSearchActivity.Companion.closeDictionaryFacilitator();
+        // The dictionaries may have changed, so the gesture vocabulary may be stale. A no-op
+        // unless the fingerprint has really moved; without it an imported dictionary is only
+        // picked up the next time this process is killed and recreated.
+        SwipeTyping.INSTANCE.refresh();
     }
 
     // used for debug

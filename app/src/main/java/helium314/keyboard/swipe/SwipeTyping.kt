@@ -36,7 +36,7 @@ object SwipeTyping {
     /** One engine for the process. It reads the index through a function, so replacing the index
      *  does not replace the engine — and the engine keeps the decoder, which keeps the letter
      *  buckets and the cached path lengths that a gesture depends on being warm. */
-    private val builtIn: SwipeEngine = BuiltInSwipeEngine { service?.index() }
+    private val builtIn = BuiltInSwipeEngine { service?.index() }
 
     /** Starts the vocabulary building, once per process. Returns immediately; the build happens on
      *  its own thread and the index appears when it is ready. */
@@ -44,7 +44,8 @@ object SwipeTyping {
         if (service != null) return
         val application = context.applicationContext
         appContext = application
-        val started = SwipeIndexService(application)
+        // The engine prepares the new index on the index thread, not inside the first gesture.
+        val started = SwipeIndexService(application) { builtIn.warm(it) }
         service = started
         started.refresh()
     }
@@ -95,9 +96,35 @@ object SwipeTyping {
             pointers.xCoordinates, pointers.yCoordinates, pointers.times,
             pointers.pointerIds, pointers.pointerSize,
         )
-        if (points.size < 2) return null
-        val candidates = builtIn.decode(points, keyboard, SwipeSuggestions.CAPACITY)
-        if (candidates.isEmpty()) return null
-        return SwipeSuggestions.resultsFrom(candidates, ngramContext, locale)
+        return resultsWith(builtIn, points, keyboard, ngramContext, locale)
     }
+
+    /**
+     * The decode and the conversion, with nothing allowed out.
+     *
+     * Separated so it can be tested with an engine that throws. **`Throwable`, not `Exception`**:
+     * the IME's own net one level up is `catch (Exception)`, so an `OutOfMemoryError` from these
+     * allocations or a class-initialisation failure would kill the keyboard rather than cost a
+     * gesture. That net is the stated invariant of this whole module, and it was missing from its
+     * only entry point.
+     */
+    internal fun resultsWith(
+        engine: SwipeEngine,
+        points: List<SwipePoint>,
+        keyboard: Keyboard,
+        ngramContext: NgramContext,
+        locale: Locale,
+    ): SuggestionResults? = try {
+        if (points.size < 2) null
+        else {
+            val candidates = engine.decode(points, keyboard, SwipeSuggestions.CAPACITY)
+            if (candidates.isEmpty()) null
+            else SwipeSuggestions.resultsFrom(candidates, ngramContext, locale)
+        }
+    } catch (t: Throwable) {
+        SwipeLog.error(TAG, "could not turn a gesture into suggestions", t)
+        null
+    }
+
+    private const val TAG = "SwipeTyping"
 }

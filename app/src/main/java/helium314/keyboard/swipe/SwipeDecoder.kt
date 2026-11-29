@@ -45,6 +45,32 @@ data class PruneTuning(
      * moved +0.4, 0.0 and -1.1 points while the words reaching the scorer roughly halved.
      */
     val traversedMisses: Int = 1,
+    /**
+     * The lowest combined score a candidate may be offered with.
+     *
+     * Without this the decoder never declines. A gesture's score maps to `0..1_000_000` and the
+     * suggestion strip drops only what is below `-2 000 000 000`, so **nothing a swipe produces is
+     * ever suppressed downstream** — a scribble whose two ends happen to sit near some word's
+     * first and last keys gets that word inserted. A decoder that cannot say "this was not a word"
+     * leaves the keyboard no way to say it either.
+     *
+     * **Swept on 1 872 recorded Czech gestures.** Up to 0.50 the recall cost is nil or a tenth of a
+     * point; at 0.55 it starts to bite and by 0.70 it collapses:
+     *
+     * | floor | top-1 | top-3 | candidates offered |
+     * |---|---|---|---|
+     * | 0.00 | 0.408 | 0.735 | 2.96 |
+     * | **0.50** | **0.408** | **0.734** | **2.90** |
+     * | 0.55 | 0.408 | 0.732 | 2.79 |
+     * | 0.60 | 0.396 | 0.712 | 2.61 |
+     * | 0.70 | 0.311 | 0.546 | 1.84 |
+     *
+     * 0.50 is the largest floor that costs no recall worth the name. **How much it rejects for a
+     * gesture that is not a word is unmeasured**, because every recorded gesture is a real word
+     * typed on purpose — there are no scribbles in the set. It is a floor chosen to be free, not
+     * one shown to be sufficient.
+     */
+    val minimumScore: Float = 0.5f,
     /** The fixed part of the length tolerance, in key widths. */
     val lengthSlack: Float = 2f,
     /** The part of the length tolerance that grows with the word: a finger rounds every corner, so
@@ -97,7 +123,9 @@ class SwipeDecoder(
         walk(sampled, keyMap, onGroup = { _, _ -> }, onKeyTest = {}) { word, stage ->
             if (stage == PruneStage.SURVIVED) {
                 val score = SwipeScorer.scoreOrNaN(workspace, word, keyMap, weights)
-                if (!score.isNaN() && (best.size < max || outranks(score, word.word, best.last()))) {
+                if (!score.isNaN() && score >= tuning.minimumScore &&
+                    (best.size < max || outranks(score, word.word, best.last()))
+                ) {
                     var at = best.size
                     while (at > 0 && outranks(score, word.word, best[at - 1])) at--
                     best.add(at, SwipeCandidate(word.word, score))

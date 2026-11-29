@@ -113,6 +113,24 @@ object SwipeHarness {
      * batch mentions it, which is this recording's own frequency count and not a language model —
      * so neither setting is the prior the shipped engine will have.
      */
+    /**
+     * How many candidates the decoder offers per scored gesture, on average.
+     *
+     * The other half of what a minimum score costs. A floor that keeps recall but empties the strip
+     * has still taken something away — and a floor's whole purpose is to offer *nothing* for a
+     * gesture that was not a word, so this is the number that shows it working.
+     */
+    fun offeredPerGesture(records: List<RecordedGesture>, decoder: SwipeDecoder): Float {
+        val usable = records.filter { it.activeMode && !it.targetWord.isNullOrEmpty() }
+        if (usable.isEmpty()) return 0f
+        val keyMaps = KeyMaps()
+        var offered = 0
+        for (record in usable) {
+            offered += decoder.decode(record.points(), keyMaps.of(record), 3).size
+        }
+        return offered.toFloat() / usable.size
+    }
+
     fun indexFrom(records: List<RecordedGesture>, uniformPrior: Boolean): WordIndex {
         val counts = HashMap<String, Int>()
         for (record in records) {

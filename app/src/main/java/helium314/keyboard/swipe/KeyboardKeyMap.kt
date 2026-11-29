@@ -27,8 +27,16 @@ object KeyboardKeyMap {
     @Volatile private var cached: Cached? = null
 
     fun of(keyboard: Keyboard): KeyMap {
-        cached?.let { if (it.keyboard === keyboard) return it.map }
-        val map = KeyMap(keyboard.sortedKeys.map { rectOf(it) to labelsOf(it) })
+        val previous = cached
+        previous?.let { if (it.keyboard === keyboard) return it.map }
+        val fresh = KeyMap(keyboard.sortedKeys.map { rectOf(it) to labelsOf(it) })
+        // A missed identity check does not mean a new layout. The keyboard keeps one `Keyboard`
+        // per element, and the lower-case, auto-shifted and manually-shifted alphabets are
+        // different elements with the same geometry — so this misses on every capitalised sentence
+        // start. Keeping the previous key map where the geometry is unchanged keeps its identity
+        // stable, and with it everything cached per layout: the ideal path lengths behind it cost
+        // more to rebuild than the gate they replace.
+        val map = if (previous != null && previous.map.sameGeometryAs(fresh)) previous.map else fresh
         cached = Cached(keyboard, map)
         return map
     }

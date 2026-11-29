@@ -58,7 +58,7 @@ class SwipeIndexOnDeviceTest {
             val runtime = Runtime.getRuntime()
             val before = runtime.totalMemory() - runtime.freeMemory()
             val started = System.nanoTime()
-            val words = IndexBuilder.fromDictionaryFile(dict, IndexBuilder.DEFAULT_CAP)
+            val words = IndexBuilder.fromDictionaryFile(dict, CAPS.max())
             val millis = (System.nanoTime() - started) / 1_000_000
             val used = (runtime.totalMemory() - runtime.freeMemory() - before) / (1024 * 1024)
             sources.add(words)
@@ -68,7 +68,7 @@ class SwipeIndexOnDeviceTest {
             report.appendLine("  heap grew by: ~$used MB (indicative; the GC is not asked to settle)")
         }
 
-        val index = IndexBuilder.merge(sources)
+        val index = IndexBuilder.merge(sources, cap = CAPS.max())
         index.write(serialised, FINGERPRINT)
         report.appendLine()
         report.appendLine("merged index: ${index.words.size} words")

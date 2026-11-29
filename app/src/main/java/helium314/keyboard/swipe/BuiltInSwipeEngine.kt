@@ -48,6 +48,22 @@ class BuiltInSwipeEngine(private val indexSource: () -> WordIndex?) : SwipeEngin
         SwipeLog.error(TAG, "swipe decoding failed; offering no gesture suggestions", t)
     }
 
+    /**
+     * Prepares this engine for [index], off the thread that decodes.
+     *
+     * Building the decoder means building the letter buckets for every word in the index — a
+     * hundred thousand map inserts at the shipped cap. Done lazily inside [decode] that lands on
+     * the batch-input thread during the user's first swipe after an index appears, which is the
+     * thread with the 50 ms budget. The index service calls this as soon as it publishes.
+     */
+    fun warm(index: WordIndex) {
+        try {
+            decoderFor(index)
+        } catch (t: Throwable) {
+            report(t)
+        }
+    }
+
     /** The decoder for [index], built on first use and kept until the index is replaced. */
     internal fun decoderFor(index: WordIndex): SwipeDecoder {
         cached?.let { if (it.index === index) return it.decoder }

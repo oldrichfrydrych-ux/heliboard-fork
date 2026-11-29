@@ -68,6 +68,20 @@ class RecordedBatchReplayTest {
                 ))
             }
 
+            // The minimum score. Without one the decoder never declines: nothing downstream can
+            // suppress a swipe candidate, so a scribble inserts whatever word its two ends happen
+            // to sit near. The cost is recall, and this is what it costs.
+            report.appendLine("minimum score sweep (uniform prior)")
+            report.appendLine("  floor    top1    top3   offered/gesture")
+            for (floor in FLOORS) {
+                val decoder = SwipeDecoder(index, tuning = PruneTuning(minimumScore = floor))
+                val recall = SwipeHarness.run(records, decoder, index)
+                val offered = SwipeHarness.offeredPerGesture(records, decoder)
+                report.appendLine("  %5.2f  %.4f  %.4f  %.2f".format(
+                    floor, recall.top1, recall.top3, offered,
+                ))
+            }
+
             // How finely the path is sampled. Both channels and the ideal-path fill are linear in
             // it, and it is the only dial that cuts the gates and the scorer at once -- 64 was a
             // starting value. Recall is what it is traded against: too coarse and two words'
@@ -105,5 +119,9 @@ class RecordedBatchReplayTest {
         /** Powers of two around the unmeasured 64, plus a deliberately absurd floor: a handful of
          *  points cannot tell two words' strokes apart, and the sweep should show that. */
         val SAMPLE_COUNTS = listOf(8, 12, 16, 24, 32, 48, 64, 96)
+
+        /** Scores are `0f..1f`; a perfect trace of a short word scores about 0.92 and an obviously
+         *  wrong word about 0.42, so the interesting range is between. */
+        val FLOORS = listOf(0f, 0.3f, 0.4f, 0.45f, 0.5f, 0.55f, 0.6f, 0.7f)
     }
 }

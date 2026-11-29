@@ -51,13 +51,23 @@ class SwipeIndexService internal constructor(
     private val source: DictionarySource,
     private val cacheFile: File,
     private val executor: Executor,
+    /**
+     * Called on the index thread as soon as an index is published, so whatever decodes gestures can
+     * prepare for it **off** the batch-input thread.
+     *
+     * Without it the decoder — and the letter buckets for a hundred thousand words — was built
+     * lazily inside the first `decode` after an index appeared, which is the thread with the 50 ms
+     * budget, during the user's first swipe.
+     */
+    private val onIndex: (WordIndex) -> Unit = {},
 ) {
-    constructor(context: Context) : this(
+    constructor(context: Context, onIndex: (WordIndex) -> Unit = {}) : this(
         InstalledDictionaries(context),
         File(context.filesDir, CACHE_NAME),
         Executors.newSingleThreadExecutor { task ->
             Thread(task, "swipe-index").apply { isDaemon = true }
         },
+        onIndex,
     )
 
     @Volatile private var current: WordIndex? = null
@@ -90,9 +100,14 @@ class SwipeIndexService internal constructor(
      * on the executor, so no caller ever waits.
      */
     fun refresh() {
-        val wanted = fingerprint()
-        if (builtFor == wanted && current != null) return
-        executor.execute { loadOrBuild(wanted) }
+        // Everything, the fingerprint included, on the executor. Computing it means listing the
+        // dictionary directories, a `stat` per file and a SHA-256 provider lookup, and the caller
+        // is `LatinIME.onCreate` on the main thread.
+        executor.execute {
+            val wanted = fingerprint()
+            if (builtFor == wanted && current != null) return@execute
+            loadOrBuild(wanted)
+        }
     }
 
     private fun loadOrBuild(wanted: String) {
@@ -101,17 +116,27 @@ class SwipeIndexService internal constructor(
                 publish(it, wanted)
                 return
             }
+            var failed = false
             val sources = source.files().mapNotNull { file ->
                 // One bad dictionary must not cost the user every other one.
                 try {
                     source.wordsFrom(file)
                 } catch (t: Throwable) {
+                    failed = true
                     SwipeLog.error(TAG, "could not index ${file.name}; skipping it", t)
                     null
                 }
             }
             val built = IndexBuilder.merge(sources)
             publish(built, wanted)
+            if (failed) {
+                // Never persist a build that lost a dictionary. An empty or short index written
+                // under the real fingerprint is read back and trusted on every later start, so a
+                // walk that failed once would never be attempted again -- gesture typing silently
+                // dead until the user re-imports a dictionary.
+                SwipeLog.error(TAG, "a dictionary failed to index; not caching this build")
+                return
+            }
             try {
                 built.write(cacheFile, wanted)
             } catch (t: Throwable) {
@@ -128,6 +153,13 @@ class SwipeIndexService internal constructor(
     private fun publish(index: WordIndex, fingerprint: String) {
         current = index
         builtFor = fingerprint
+        // Still on the index thread: whoever decodes gets to prepare here rather than inside the
+        // first gesture.
+        try {
+            onIndex(index)
+        } catch (t: Throwable) {
+            SwipeLog.error(TAG, "preparing the index for decoding failed", t)
+        }
     }
 
     private companion object {

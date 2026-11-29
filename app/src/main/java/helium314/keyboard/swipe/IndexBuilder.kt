@@ -4,7 +4,7 @@ package helium314.keyboard.swipe
 import com.android.inputmethod.latin.BinaryDictionary
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.dictionary.DictionaryInfoUtils
-import helium314.keyboard.latin.utils.Log
+
 import helium314.keyboard.latin.utils.ScriptUtils
 import java.io.File
 import java.util.PriorityQueue
@@ -118,8 +118,21 @@ object IndexBuilder {
         }
     }
 
-    /** One index from several sources, keeping the higher prior where a word appears twice. */
-    fun merge(sources: List<List<IndexedWord>>): WordIndex {
+    /**
+     * One index from several sources, keeping the higher prior where a word appears twice, and
+     * **capped**.
+     *
+     * The cap has to be applied here and not only per dictionary. Each dictionary is walked with
+     * its own cap, so two of them — "Czech and English from one vocabulary", which is the spec's
+     * goal 2 and the designed-for case — produced an index of twice the size the 50 ms budget was
+     * measured against. The p95 is close to linear in index size, so a bilingual user got roughly
+     * 75 ms where 39.5 ms was measured, and the recall paid to lower the cap bought nothing.
+     *
+     * It also kept the merged index under `WordIndex.MAX_WORDS`; above that the persisted index is
+     * rejected on every read, and a 275-second dictionary walk repeats on every process start
+     * forever.
+     */
+    fun merge(sources: List<List<IndexedWord>>, cap: Int = DEFAULT_CAP): WordIndex {
         val best = HashMap<String, Float>()
         for (source in sources) {
             for (word in source) {
@@ -127,7 +140,11 @@ object IndexBuilder {
                 if (current == null || word.prior > current) best[word.word] = word.prior
             }
         }
-        return WordIndex(best.map { IndexedWord(it.key, it.value) }.sortedByDescending { it.prior })
+        return WordIndex(
+            best.map { IndexedWord(it.key, it.value) }
+                .sortedByDescending { it.prior }
+                .take(cap)
+        )
     }
 
     /**
@@ -174,7 +191,7 @@ object IndexBuilder {
             dict.close()
         }
     } catch (t: Throwable) {
-        Log.w(TAG, "could not walk dictionary ${file.name}", t)
+        SwipeLog.error(TAG, "could not walk dictionary ${file.name}", t)
         emptyList()
     }
 }

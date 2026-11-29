@@ -66,4 +66,15 @@ class KeyMap(keys: List<Pair<KeyRect, List<String>>>) {
     /** Whether every character of [word] is somewhere on this layout. A word that fails this can
      *  never be a candidate, so the index drops it rather than the decoder. */
     fun covers(word: String): Boolean = word.all { byChar.containsKey(it.lowercaseChar()) }
+
+    /**
+     * Whether [other] puts every character on exactly the same rectangle.
+     *
+     * For telling a *new layout* from the *same layout in a different shift state*. The keyboard
+     * keeps a separate `Keyboard` instance per element, and the lower-case, auto-shifted and
+     * manually-shifted alphabets are different elements with identical geometry — so instance
+     * identity alone says "new layout" several times a sentence, and everything cached per layout
+     * is thrown away each time. Compared only when an identity check has already missed.
+     */
+    internal fun sameGeometryAs(other: KeyMap): Boolean = byChar == other.byChar
 }
