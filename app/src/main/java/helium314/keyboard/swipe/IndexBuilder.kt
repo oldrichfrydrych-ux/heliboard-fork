@@ -5,15 +5,19 @@ import com.android.inputmethod.latin.BinaryDictionary
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.dictionary.DictionaryInfoUtils
 import helium314.keyboard.latin.utils.Log
+import helium314.keyboard.latin.utils.ScriptUtils
 import java.io.File
+import java.util.PriorityQueue
 
 /**
  * Builds the decoder's vocabulary out of the dictionaries the user already has.
  *
- * Two jobs, and both exist because the vocabulary spans two languages. The **cap** keeps a
- * million-word dictionary inside the engine's memory budget. The **rank normalisation** makes
- * Czech and English comparable: `WordProperty`'s probability is normalised only within its own
- * dictionary, so without this one language would swamp the other at every word length.
+ * Three jobs, each there for a reason the review made concrete. The **cap** keeps a million-word
+ * dictionary inside the engine's memory budget, and it is enforced *while walking* — an unbounded
+ * list of every word, sorted afterwards, peaked at tens of megabytes. The **rank normalisation**
+ * makes Czech and English comparable, because a `WordProperty`'s probability is normalised only
+ * within its own dictionary. And the **filter** keeps out what upstream's own word-list walk keeps
+ * out, including offensive words when the user has asked for those to be blocked.
  */
 object IndexBuilder {
     private const val TAG = "SwipeIndexBuilder"
@@ -21,6 +25,60 @@ object IndexBuilder {
     /** How many words are kept per dictionary. A starting value; the baseline measurement against
      *  the 30 MB budget is what makes it answerable. */
     const val DEFAULT_CAP = 150_000
+
+    /** Rarer than this and the dictionary's own tail is mostly noise — upstream's walk uses the
+     *  same floor, with the same comment about unknown and rare words. */
+    private const val MIN_PROBABILITY = 2
+
+    /**
+     * Whether an entry belongs in the index.
+     *
+     * Mirrors the filter in upstream's `addWords`: no non-words, nothing shorter than two code
+     * points, nothing rarer than [MIN_PROBABILITY], no all-uppercase forms where the script has
+     * cases, and no offensive words when [blockOffensive] is set. That last one is a user setting
+     * the rest of the keyboard honours, so a swipe candidate must honour it too.
+     */
+    fun shouldIndex(
+        word: String,
+        probability: Int,
+        isNotAWord: Boolean,
+        isOffensive: Boolean,
+        blockOffensive: Boolean,
+        scriptHasCases: Boolean,
+    ): Boolean {
+        if (isNotAWord) return false
+        if (word.codePointCount(0, word.length) < 2) return false
+        if (probability <= MIN_PROBABILITY) return false
+        if (isOffensive && blockOffensive) return false
+        if (scriptHasCases && word.uppercase() == word) return false
+        return true
+    }
+
+    /**
+     * Keeps the [cap] most probable words it is shown, and nothing else.
+     *
+     * A bounded heap rather than "collect everything and sort": only `cap` words are ever live, so
+     * walking a million-word dictionary costs what the index costs and not what the dictionary
+     * does.
+     */
+    class BoundedTop(private val cap: Int) {
+        private val heap = PriorityQueue<Pair<String, Int>>(
+            maxOf(1, minOf(cap, 1024)), compareBy { it.second }
+        )
+
+        fun add(word: String, probability: Int) {
+            if (cap <= 0) return
+            if (heap.size < cap) {
+                heap.add(word to probability)
+            } else if ((heap.peek()?.second ?: Int.MIN_VALUE) < probability) {
+                heap.poll()
+                heap.add(word to probability)
+            }
+        }
+
+        /** The kept words, most probable first, with rank-normalised priors. */
+        fun result(): List<IndexedWord> = fromProbabilities(heap.toList(), cap)
+    }
 
     /**
      * The [cap] most probable of [words], each with a prior rank-normalised into `0f..1f` within
@@ -48,36 +106,50 @@ object IndexBuilder {
     }
 
     /**
-     * Walks the `.dict` at [file] and returns its [cap] most probable words.
+     * Walks the `.dict` at [file] and returns its [cap] most probable indexable words.
      *
      * The walk is the one part of this file that cannot run in a unit test: `BinaryDictionary`
      * needs the native library, which the JVM does not have — this project's own `DictionaryTest`
-     * notes the same thing. Everything it feeds is tested, including against a real word list.
+     * notes the same thing. Everything it feeds is tested, including over a real word list.
      *
      * Slow by nature: trie order, two JNI calls and a full `WordProperty` per word. Never call it
      * on the UI thread.
      */
-    fun fromDictionaryFile(file: File, cap: Int = DEFAULT_CAP): List<IndexedWord> = try {
-        val header = DictionaryInfoUtils.getDictionaryFileHeaderOrNull(file)
-            ?: return emptyList()
+    fun fromDictionaryFile(
+        file: File,
+        cap: Int = DEFAULT_CAP,
+        blockOffensive: Boolean = true,
+    ): List<IndexedWord> = try {
+        val header = DictionaryInfoUtils.getDictionaryFileHeaderOrNull(file) ?: return emptyList()
+        val locale = header.mLocaleString.constructLocale()
         val dict = BinaryDictionary(
-            file.absolutePath, 0, file.length(), false,
-            header.mLocaleString.constructLocale(), header.mIdString, false
+            file.absolutePath, 0, file.length(), false, locale, header.mIdString, false
         )
-        val words = ArrayList<Pair<String, Int>>()
-        var token = 0
-        do {
-            val next = dict.getNextWordProperty(token)
-            val property = next.mWordProperty
-            if (property != null && property.mWord.isNotEmpty()) {
-                words.add(property.mWord to property.mProbabilityInfo.mProbability)
-            }
-            token = next.mNextToken
-        } while (token != 0)
-        dict.close()
-        fromProbabilities(words, cap)
-    } catch (e: Throwable) {
-        Log.w(TAG, "could not walk dictionary ${file.name}", e)
+        try {
+            if (!dict.isValidDictionary) return emptyList()
+            val scriptHasCases = ScriptUtils.scriptSupportsUppercase(locale)
+            val collector = BoundedTop(cap)
+            var token = 0
+            do {
+                val next = dict.getNextWordProperty(token)
+                val property = next.mWordProperty
+                if (property != null) {
+                    val probability = property.mProbabilityInfo.mProbability
+                    if (shouldIndex(property.mWord, probability, property.mIsNotAWord,
+                            property.mIsPossiblyOffensive, blockOffensive, scriptHasCases)) {
+                        collector.add(property.mWord, probability)
+                    }
+                }
+                token = next.mNextToken
+            } while (token != 0)
+            collector.result()
+        } finally {
+            // Closed on every path: a throw here used to leak the native handle and the mmap for
+            // the life of the process, and the catch below swallowed the throw.
+            dict.close()
+        }
+    } catch (t: Throwable) {
+        Log.w(TAG, "could not walk dictionary ${file.name}", t)
         emptyList()
     }
 }

@@ -18,6 +18,24 @@
     }
   },
   {
+    "targetWord": "hey",
+    "activeMode": false,
+    "gesture": [
+      { "id": 0, "x": 5, "y": 5, "millis": 0 },
+      { "id": 0, "x": 15, "y": 5, "millis": 50 },
+      { "id": 0, "x": 25, "y": 5, "millis": 100 }
+    ],
+    "keyboardInfo": {
+      "width": 30,
+      "height": 10,
+      "keys": [
+        { "left": 0, "width": 10, "top": 0, "height": 10, "value": "h", "alts": [] },
+        { "left": 10, "width": 10, "top": 0, "height": 10, "value": "e", "alts": [] },
+        { "left": 20, "width": 10, "top": 0, "height": 10, "value": "y", "alts": [] }
+      ]
+    }
+  },
+  {
     "targetWord": null,
     "activeMode": false,
     "gesture": [

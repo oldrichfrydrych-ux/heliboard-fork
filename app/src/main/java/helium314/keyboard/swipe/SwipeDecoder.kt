@@ -2,7 +2,7 @@
 package helium314.keyboard.swipe
 
 import kotlin.math.abs
-import kotlin.math.hypot
+import kotlin.math.sqrt
 
 /** A word the decoder offers for a gesture, with its combined score. */
 data class SwipeCandidate(val word: String, val score: Float)
@@ -36,13 +36,18 @@ class SwipeDecoder(
         val end = sampled.last()
         val travelled = SwipePath.arcLength(sampled)
 
-        val candidates = ArrayList<SwipeCandidate>()
+        // Three candidates kept by bounded insert rather than sorting every survivor.
+        val best = ArrayList<SwipeCandidate>(max + 1)
         for (word in index.words) {
             if (!survivesPruning(word.word, keyMap, start, end, travelled)) continue
             val score = SwipeScorer.score(sampled, word, keyMap, weights) ?: continue
-            candidates.add(SwipeCandidate(word.word, score))
+            if (best.size == max && score <= best.last().score) continue
+            var at = best.size
+            while (at > 0 && best[at - 1].score < score) at--
+            best.add(at, SwipeCandidate(word.word, score))
+            if (best.size > max) best.removeAt(best.size - 1)
         }
-        return candidates.sortedByDescending { it.score }.take(max)
+        return best
     }
 
     private fun survivesPruning(
@@ -52,24 +57,43 @@ class SwipeDecoder(
         end: SwipePoint,
         travelled: Float,
     ): Boolean {
-        if (word.length < 2 || !keyMap.covers(word)) return false
+        if (word.length < 2) return false
+        // Cheapest test first, and it rejects most of the index: one map lookup against the point
+        // the finger started from. `covers` walks every letter, so it must not run before this.
+        val firstX = keyMap.centreXOf(word.first())
+        if (firstX.isNaN()) return false
         val keyWidth = keyMap.widthOf(word.first()) ?: return false
         val radius = FIRST_LAST_KEY_RADIUS * keyWidth
+        if (distance(firstX, keyMap.centreYOf(word.first()), start.x, start.y) > radius) return false
 
-        val (firstX, firstY) = keyMap.centreOf(word.first()) ?: return false
-        if (hypot(firstX - start.x, firstY - start.y) > radius) return false
-        val (lastX, lastY) = keyMap.centreOf(word.last()) ?: return false
-        if (hypot(lastX - end.x, lastY - end.y) > radius) return false
+        val lastX = keyMap.centreXOf(word.last())
+        if (lastX.isNaN()) return false
+        if (distance(lastX, keyMap.centreYOf(word.last()), end.x, end.y) > radius) return false
 
-        // How far a perfect trace of this word would travel, against how far the finger did, both
-        // in key widths.
+        if (!keyMap.covers(word)) return false
+
+        // How far a perfect trace of this word would travel, against how far the finger did. The
+        // tolerance is **relative**: a fixed two key widths is generous for a three-letter word
+        // and far too tight for a long one, because a finger rounds every interior corner and so
+        // travels systematically less than the key-centre polyline. An absolute gate pruned
+        // genuine traces of long words away, invisibly — the word simply never appeared.
         var expected = 0f
         for (i in 1..word.lastIndex) {
-            val (fromX, fromY) = keyMap.centreOf(word[i - 1]) ?: return false
-            val (toX, toY) = keyMap.centreOf(word[i]) ?: return false
-            expected += hypot(toX - fromX, toY - fromY)
+            expected += distance(
+                keyMap.centreXOf(word[i - 1]), keyMap.centreYOf(word[i - 1]),
+                keyMap.centreXOf(word[i]), keyMap.centreYOf(word[i]),
+            )
         }
-        return abs(expected - travelled) / keyWidth <= LENGTH_SLACK
+        val tolerance = keyWidth * LENGTH_SLACK + LENGTH_SLACK_FRACTION * expected
+        return abs(expected - travelled) <= tolerance
+    }
+
+    /** `hypot` widens to double and calls a correctly-rounded libm routine that ART does not
+     *  intrinsify; this runs hundreds of thousands of times per decode. */
+    private fun distance(x1: Float, y1: Float, x2: Float, y2: Float): Float {
+        val dx = x1 - x2
+        val dy = y1 - y2
+        return sqrt(dx * dx + dy * dy)
     }
 
     companion object {
@@ -77,7 +101,11 @@ class SwipeDecoder(
          *  A starting value; the baseline measurement is what makes it answerable. */
         const val FIRST_LAST_KEY_RADIUS = 1.5f
 
-        /** How many key widths a word's expected path length may differ from the finger's. */
+        /** The fixed part of the length tolerance, in key widths. */
         const val LENGTH_SLACK = 2f
+
+        /** The part of the length tolerance that grows with the word: a finger rounds every
+         *  corner, so the longer the word the more it undershoots. */
+        const val LENGTH_SLACK_FRACTION = 0.2f
     }
 }

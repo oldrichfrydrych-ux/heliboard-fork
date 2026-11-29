@@ -4,6 +4,7 @@ package helium314.keyboard.swipe
 import helium314.keyboard.latin.makedict.DictIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -45,6 +46,66 @@ class IndexBuilderTest {
         val a = listOf(IndexedWord("no", 0.2f))
         val b = listOf(IndexedWord("no", 0.9f))
         assertEquals(0.9f, IndexBuilder.merge(listOf(a, b)).words.single { it.word == "no" }.prior)
+    }
+
+    /**
+     * Review: the walk indexed everything the dictionary held. Upstream's own word-list walk
+     * (`GestureDataScreen`'s `addWords`) filters non-words, single letters, entries rarer than 2,
+     * all-uppercase forms where the script has cases, and offensive words when the user has asked
+     * for those to be blocked. Without that the index offers non-words and offers offensive words
+     * regardless of a setting the rest of the keyboard honours.
+     */
+    @Test fun aNonWordIsNotIndexed() {
+        assertFalse(IndexBuilder.shouldIndex("the", 100, isNotAWord = true, isOffensive = false,
+            blockOffensive = false, scriptHasCases = true))
+    }
+
+    @Test fun aSingleLetterIsNotIndexed() {
+        assertFalse(IndexBuilder.shouldIndex("a", 200, isNotAWord = false, isOffensive = false,
+            blockOffensive = false, scriptHasCases = true))
+    }
+
+    @Test fun aTooRareEntryIsNotIndexed() {
+        assertFalse(IndexBuilder.shouldIndex("zzzz", 2, isNotAWord = false, isOffensive = false,
+            blockOffensive = false, scriptHasCases = true))
+        assertTrue(IndexBuilder.shouldIndex("zzzz", 3, isNotAWord = false, isOffensive = false,
+            blockOffensive = false, scriptHasCases = true))
+    }
+
+    @Test fun anOffensiveEntryIsIndexedOnlyWhenNotBlocked() {
+        assertFalse(IndexBuilder.shouldIndex("word", 100, isNotAWord = false, isOffensive = true,
+            blockOffensive = true, scriptHasCases = true))
+        assertTrue(IndexBuilder.shouldIndex("word", 100, isNotAWord = false, isOffensive = true,
+            blockOffensive = false, scriptHasCases = true))
+    }
+
+    @Test fun anAllUppercaseEntryIsNotIndexedWhereTheScriptHasCases() {
+        assertFalse(IndexBuilder.shouldIndex("ČSN", 100, isNotAWord = false, isOffensive = false,
+            blockOffensive = false, scriptHasCases = true))
+        assertTrue(IndexBuilder.shouldIndex("ČSN", 100, isNotAWord = false, isOffensive = false,
+            blockOffensive = false, scriptHasCases = false))
+    }
+
+    /**
+     * Review: the walk built an unbounded list of every word and sorted it, so a million-word
+     * dictionary peaked at tens of megabytes against a 30 MB budget — and the `Throwable` catch
+     * turned the resulting OOM into "swipe typing silently never works". Only `cap` words are
+     * ever live now.
+     */
+    @Test fun theBoundedCollectorKeepsOnlyTheCapMostProbable() {
+        val collector = IndexBuilder.BoundedTop(cap = 100)
+        for (i in 1..10_000) collector.add("w$i", i)
+        val kept = collector.result()
+        assertEquals(100, kept.size)
+        assertEquals("w10000", kept.first().word)
+        assertEquals(1f, kept.first().prior)
+        assertTrue(kept.none { it.word == "w1" })
+    }
+
+    @Test fun theBoundedCollectorHandlesFewerWordsThanTheCap() {
+        val collector = IndexBuilder.BoundedTop(cap = 100)
+        collector.add("one", 5)
+        assertEquals(listOf("one"), collector.result().map { it.word })
     }
 
     @Test fun anEmptySourceGivesNoWords() {

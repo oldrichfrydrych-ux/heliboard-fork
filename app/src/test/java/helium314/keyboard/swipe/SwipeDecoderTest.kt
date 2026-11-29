@@ -68,4 +68,46 @@ class SwipeDecoderTest {
     @Test fun aLongerWordDecodesFromItsOwnPath() {
         assertEquals("hello", SwipeDecoder(index).decode(pathThrough("hello"), map).first().word)
     }
+
+    // ------- paths that are not perfect -------
+
+    /**
+     * A human trace, modelled: the same path with its corners rounded off, which is what a finger
+     * actually does and which makes the stroke *shorter* than the key-centre polyline.
+     */
+    private fun roundedPathThrough(word: String, passes: Int = 3): List<SwipePoint> {
+        var points = SwipeScorer.idealPath(word, map, SwipePath.SAMPLE_COUNT)!!
+        repeat(passes) {
+            points = points.mapIndexed { i, point ->
+                if (i == 0 || i == points.lastIndex) point else SwipePoint(
+                    x = (points[i - 1].x + point.x + points[i + 1].x) / 3f,
+                    y = (points[i - 1].y + point.y + points[i + 1].y) / 3f,
+                    millis = point.millis,
+                )
+            }
+        }
+        return points
+    }
+
+    /**
+     * Review: every test here fed the decoder a mathematically perfect template, so the pruning
+     * gates were never exercised with any error at all — and the length gate was an absolute two
+     * key widths whatever the word's length. A long word's rounded corners cost several key
+     * widths, so genuine traces of it were pruned away and the word simply never appeared.
+     */
+    @Test fun aRoundedTraceOfALongWordStillSurvivesPruning() {
+        val words = WordIndex(listOf(IndexedWord("hoyelleyho", 0.9f)))
+        val decoded = SwipeDecoder(words).decode(roundedPathThrough("hoyelleyho"), map)
+        assertTrue(decoded.any { it.word == "hoyelleyho" }, "a rounded trace was pruned away")
+    }
+
+    @Test fun aRoundedTraceStillRanksTheRightWordFirst() {
+        assertEquals("hello", SwipeDecoder(index).decode(roundedPathThrough("hello"), map).first().word)
+    }
+
+    /** The gate has to stay a gate: a path nothing like the word is still rejected. */
+    @Test fun aPathOfTheWrongLengthIsStillPruned() {
+        val words = WordIndex(listOf(IndexedWord("hoyelleyho", 0.9f)))
+        assertTrue(SwipeDecoder(words).decode(pathThrough("he"), map).isEmpty())
+    }
 }

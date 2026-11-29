@@ -33,6 +33,14 @@ class KeyMap(keys: List<Pair<KeyRect, List<String>>>) {
     fun centreOf(char: Char): Pair<Float, Float>? =
         byChar[char.lowercaseChar()]?.let { it.centreX to it.centreY }
 
+    /** The x of the key [char] is produced by, or `Float.NaN` if this layout cannot produce it.
+     *  Primitive and unboxed, unlike [centreOf]: this is the innermost loop of every decode, and
+     *  a `Pair` of boxed floats per lookup there costs hundreds of thousands of allocations. */
+    fun centreXOf(char: Char): Float = byChar[char.lowercaseChar()]?.centreX ?: Float.NaN
+
+    /** The y of the key [char] is produced by, or `Float.NaN`. */
+    fun centreYOf(char: Char): Float = byChar[char.lowercaseChar()]?.centreY ?: Float.NaN
+
     /** The width of the key [char] is produced by, or null if this layout cannot produce it.
      *  Distances are measured in key widths so the same miss means the same thing on a phone and
      *  on a tablet. */
