@@ -35,7 +35,7 @@ data class HarnessReport(
         appendLine("samples=$samples skipped=$skipped indexWords=$indexWords")
         appendLine("top1=$top1 top3=$top3")
         appendLine("median=${medianMicros}us p95=${p95Micros}us max=${maxMicros}us")
-        appendLine("NB: desktop JVM timings; the spec's <50ms budget is a phone budget.")
+        appendLine("NB: times are from whichever machine ran this; the <50ms budget is a phone one.")
     }
 }
 

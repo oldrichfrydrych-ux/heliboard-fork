@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.swipe
+
+import android.os.Build
+import androidx.test.platform.app.InstrumentationRegistry
+import helium314.keyboard.swipe.harness.SwipeHarness
+import org.junit.Test
+import java.io.File
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/**
+ * The measurement the whole decoder plan was deferred for.
+ *
+ * Everything until now used an index built from a *recording's* vocabulary with a faked language
+ * prior, because a `.dict` cannot be opened on the JVM. This builds the real thing on the phone,
+ * from a real dictionary, at the real cap — and then replays the recorded gestures against it, so
+ * the recall figure finally uses the prior the shipped engine will have.
+ *
+ * It also measures the one cost nothing has measured yet: **how long building the index takes**,
+ * which is what a cold start pays the first time, and what the persisted cache exists to avoid.
+ *
+ * Off unless a `.dict` has been pushed to the app's own files directory. Never run this through
+ * `connectedAndroidTest` — that task uninstalls the app under test and takes its data with it.
+ */
+class SwipeIndexOnDeviceTest {
+
+    @Test fun measureARealIndexOnThisDevice() {
+        val dir = File(
+            InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "swipe"
+        )
+        val dicts = dir.listFiles { f: File -> f.isFile && f.name.endsWith(".dict") }
+            ?.sortedBy { it.name }
+            .orEmpty()
+        if (dicts.isEmpty()) return
+
+        val report = StringBuilder()
+        report.appendLine("# Real index, built on this device")
+        report.appendLine("device: ${Build.MANUFACTURER} ${Build.MODEL}")
+        report.appendLine("android: ${Build.VERSION.RELEASE} (sdk ${Build.VERSION.SDK_INT})")
+        report.appendLine("cap: ${IndexBuilder.DEFAULT_CAP}")
+        report.appendLine()
+
+        // Reuse an index this test already built. Walking a dictionary takes minutes on a phone,
+        // and a cap sweep must not pay that once per cap.
+        val serialised = File(dir, "real-index.bin")
+        val cached = WordIndex.read(serialised, FINGERPRINT)
+        if (cached != null) {
+            report.appendLine("reusing the index built earlier: ${cached.words.size} words")
+            report.appendLine("serialised: ${serialised.length() / 1024} KB")
+            replay(dir, cached, report)
+            File(dir, "index-report.txt").writeText(report.toString())
+            return
+        }
+
+        val sources = ArrayList<List<IndexedWord>>(dicts.size)
+        for (dict in dicts) {
+            val runtime = Runtime.getRuntime()
+            val before = runtime.totalMemory() - runtime.freeMemory()
+            val started = System.nanoTime()
+            val words = IndexBuilder.fromDictionaryFile(dict, IndexBuilder.DEFAULT_CAP)
+            val millis = (System.nanoTime() - started) / 1_000_000
+            val used = (runtime.totalMemory() - runtime.freeMemory() - before) / (1024 * 1024)
+            sources.add(words)
+            report.appendLine("${dict.name}: ${dict.length() / (1024 * 1024)} MB of dictionary")
+            report.appendLine("  words indexed: ${words.size}")
+            report.appendLine("  build time: ${millis} ms")
+            report.appendLine("  heap grew by: ~$used MB (indicative; the GC is not asked to settle)")
+        }
+
+        val index = IndexBuilder.merge(sources)
+        index.write(serialised, FINGERPRINT)
+        report.appendLine()
+        report.appendLine("merged index: ${index.words.size} words")
+        report.appendLine("serialised: ${serialised.length() / 1024} KB (spec allows < 30 MB)")
+
+        // Reading it back is what a warm start does, and it is the cost the cache buys.
+        val readStarted = System.nanoTime()
+        val reread = WordIndex.read(serialised, FINGERPRINT)
+        report.appendLine("read back: ${(System.nanoTime() - readStarted) / 1_000_000} ms")
+        assertNotNull(reread, "the index we just wrote did not read back")
+
+        replay(dir, reread, report)
+        File(dir, "index-report.txt").writeText(report.toString())
+        assertTrue(index.words.isNotEmpty(), "the dictionary produced no indexable words")
+    }
+
+    /**
+     * The recorded gestures against a real index with a real prior, at several caps.
+     *
+     * The cap is swept by **truncating** the index rather than rebuilding it: `IndexBuilder.merge`
+     * leaves it sorted by prior, so the first N words are exactly the N most probable — which is
+     * what a smaller cap would have kept. Rebuilding per cap would cost minutes each.
+     */
+    private fun replay(dir: File, index: WordIndex, report: StringBuilder) {
+        val gestures = File(dir, "gestures.json")
+        if (!gestures.isFile) return
+        val records = gestures.inputStream().buffered().use { SwipeHarness.parse(it) }
+
+        report.appendLine()
+        report.appendLine("## Recorded gestures, real index, real prior. Warm-up discarded: $WARMUP")
+        report.appendLine("    cap    top1    top3   scored(med/p95)  decode us(med/p95/max)")
+        for (cap in CAPS) {
+            if (cap > index.words.size) continue
+            val capped = WordIndex(index.words.take(cap))
+            val decoder = SwipeDecoder(capped)
+            SwipeHarness.run(records.take(WARMUP), decoder, capped)
+            val measured = records.drop(WARMUP)
+            val recall = SwipeHarness.run(measured, decoder, capped)
+            val pruning = SwipeHarness.prune(measured, decoder, capped)
+            report.appendLine(
+                "%7d  %.4f  %.4f  %7d/%-7d  %6d/%6d/%-7d".format(
+                    cap, recall.top1, recall.top3,
+                    pruning.survivorsMedian, pruning.survivorsP95,
+                    recall.medianMicros, recall.p95Micros, recall.maxMicros,
+                )
+            )
+        }
+    }
+
+    private companion object {
+        const val FINGERPRINT = "on-device-measurement"
+
+        /** Matches the decode measurement's warm-up, so the two are comparable. */
+        const val WARMUP = 150
+
+        /** The planned cap and the smaller ones a 50 ms p95 might demand. */
+        val CAPS = listOf(25_000, 50_000, 75_000, 100_000, 150_000)
+    }
+}

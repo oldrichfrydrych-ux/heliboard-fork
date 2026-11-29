@@ -24,7 +24,32 @@ object IndexBuilder {
 
     /** How many words are kept per dictionary. A starting value; the baseline measurement against
      *  the 30 MB budget is what makes it answerable. */
-    const val DEFAULT_CAP = 150_000
+    /**
+     * How many of a dictionary's most probable words the index keeps.
+     *
+     * **Measured on the phone**, with a real 150 000-word Czech index and a real prior, replaying
+     * 850 recorded gestures. Recall and latency both rise with the cap, so this is the whole
+     * trade-off in one number:
+     *
+     * | cap | top-1 | top-3 | decode median | p95 |
+     * |---|---|---|---|---|
+     * | 25 000 | 0.348 | 0.429 | 2.5 ms | 9.6 ms |
+     * | 50 000 | 0.454 | 0.567 | 4.7 ms | 18.6 ms |
+     * | **100 000** | **0.557** | **0.719** | **9.3 ms** | **39.5 ms** |
+     * | 150 000 | 0.600 | 0.782 | 13.8 ms | 56.3 ms |
+     *
+     * 100 000 is the largest that fits the spec's 50 ms budget at the p95, with headroom. The
+     * planned 150 000 misses it at 56 ms and stutters at 116 ms in the worst case, which is the
+     * spec's own anti-goal — a pause while a finger is still moving. It costs 4.3 points of top-1
+     * and 6.4 of top-3, and that is a real cost, paid because a budget is a requirement and because
+     * every figure here is far enough from the spec's targets that the cap is not what decides
+     * whether this feature is good — only whether it is smooth.
+     *
+     * **It does not bound build time.** Walking the dictionary visits every word whatever the cap;
+     * on this phone that is 275 seconds for one 15 MB dictionary, which is the feature's real
+     * problem and needs its own work.
+     */
+    const val DEFAULT_CAP = 100_000
 
     /** Rarer than this and the dictionary's own tail is mostly noise — upstream's walk uses the
      *  same floor, with the same comment about unknown and rare words. */
