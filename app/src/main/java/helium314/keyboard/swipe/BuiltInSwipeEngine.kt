@@ -2,7 +2,7 @@
 package helium314.keyboard.swipe
 
 import helium314.keyboard.keyboard.Keyboard
-import helium314.keyboard.latin.utils.Log
+
 
 /**
  * Gesture decoding with no proprietary library: this fork's own decoder behind [SwipeEngine].
@@ -39,21 +39,13 @@ class BuiltInSwipeEngine(private val indexSource: () -> WordIndex?) : SwipeEngin
 
     @Volatile private var reported = false
 
-    /**
-     * Said once per engine, and never allowed to throw.
-     *
-     * Once, because a decode runs repeatedly while a finger is moving and a persistent fault would
-     * otherwise write a stack trace per batch update. Guarded, because a safety net whose logging
-     * can throw is not a safety net — `android.util.Log` is unavailable off a device, which is
-     * where this class is tested.
-     */
+    /** Said once per engine: a decode runs repeatedly while a finger is moving, and a persistent
+     *  fault would otherwise write a stack trace per batch update. [SwipeLog] holds the guard that
+     *  keeps a report from becoming the failure. */
     private fun report(t: Throwable) {
         if (reported) return
         reported = true
-        try {
-            Log.e(TAG, "swipe decoding failed; offering no gesture suggestions", t)
-        } catch (_: Throwable) {
-        }
+        SwipeLog.error(TAG, "swipe decoding failed; offering no gesture suggestions", t)
     }
 
     /** The decoder for [index], built on first use and kept until the index is replaced. */

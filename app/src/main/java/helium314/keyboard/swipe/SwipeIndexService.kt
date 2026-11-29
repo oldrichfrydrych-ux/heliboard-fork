@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.swipe
+
+import android.content.Context
+import helium314.keyboard.latin.dictionary.DictionaryInfoUtils
+
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+
+/**
+ * Where the vocabulary comes from, and the one seam that keeps the native walk testable.
+ *
+ * `BinaryDictionary` needs the native library, so [wordsFrom] cannot run in a unit test — but
+ * everything around it can, and does.
+ */
+internal interface DictionarySource {
+    /** The dictionary files to index, in whatever order the filesystem gives them. */
+    fun files(): List<File>
+
+    /** The most probable indexable words in one dictionary. Slow: trie order, two JNI calls and a
+     *  full `WordProperty` per word. */
+    fun wordsFrom(file: File): List<IndexedWord>
+}
+
+/** The dictionaries the user actually has, from the per-locale cache directories the rest of the
+ *  keyboard reads. No download, no bundled asset, no licensing question — and Czech arrives the
+ *  moment its `.dict` is imported. */
+internal class InstalledDictionaries(private val context: Context) : DictionarySource {
+    override fun files(): List<File> =
+        DictionaryInfoUtils.getCacheDirectories(context)
+            .flatMap { dir -> dir.listFiles()?.filter { it.isFile && it.name.endsWith(".dict") }.orEmpty() }
+
+    override fun wordsFrom(file: File): List<IndexedWord> = IndexBuilder.fromDictionaryFile(file)
+}
+
+/**
+ * Builds, persists and hands out the decoder's vocabulary.
+ *
+ * Three facts shape this. The build **walks every dictionary word by word** and takes seconds, so
+ * it never happens on a thread anyone is waiting on. An IME process is **killed often**, so paying
+ * that cost on every start would be seconds of cold start for a vocabulary that has not changed —
+ * hence the cache. And a cached index **outlives the dictionary it came from**, so it is tagged
+ * with a fingerprint of the files it was built from and refused when they move.
+ *
+ * [index] is null until there is one, and that null is the honest answer to "what can be swiped
+ * before the vocabulary exists": nothing. It is never a wait.
+ */
+class SwipeIndexService internal constructor(
+    private val source: DictionarySource,
+    private val cacheFile: File,
+    private val executor: Executor,
+) {
+    constructor(context: Context) : this(
+        InstalledDictionaries(context),
+        File(context.filesDir, CACHE_NAME),
+        Executors.newSingleThreadExecutor { task ->
+            Thread(task, "swipe-index").apply { isDaemon = true }
+        },
+    )
+
+    @Volatile private var current: WordIndex? = null
+    @Volatile private var builtFor: String? = null
+
+    /** The vocabulary, or null while there is not one yet. Never blocks, never builds. */
+    fun index(): WordIndex? = current
+
+    /**
+     * What the current set of dictionaries hashes to: each file's name, length and modification
+     * time, sorted so the filesystem's order cannot change the answer.
+     *
+     * Cheap enough to compute on every start, and it moves whenever a dictionary is added, removed
+     * or replaced — which is the only kind of staleness that matters.
+     */
+    fun fingerprint(): String {
+        val listing = source.files()
+            .map { "${it.name}:${it.length()}:${it.lastModified()}" }
+            .sorted()
+            .joinToString("|")
+        val digest = MessageDigest.getInstance("SHA-256").digest(listing.toByteArray())
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Makes sure the index matches the dictionaries, loading or building it in the background.
+     *
+     * Does nothing when the vocabulary has not moved since the last build, so it is safe to call on
+     * every start and whenever a dictionary changes. All the I/O — the cache read included — happens
+     * on the executor, so no caller ever waits.
+     */
+    fun refresh() {
+        val wanted = fingerprint()
+        if (builtFor == wanted && current != null) return
+        executor.execute { loadOrBuild(wanted) }
+    }
+
+    private fun loadOrBuild(wanted: String) {
+        try {
+            WordIndex.read(cacheFile, wanted)?.let {
+                publish(it, wanted)
+                return
+            }
+            val sources = source.files().mapNotNull { file ->
+                // One bad dictionary must not cost the user every other one.
+                try {
+                    source.wordsFrom(file)
+                } catch (t: Throwable) {
+                    SwipeLog.error(TAG, "could not index ${file.name}; skipping it", t)
+                    null
+                }
+            }
+            val built = IndexBuilder.merge(sources)
+            publish(built, wanted)
+            try {
+                built.write(cacheFile, wanted)
+            } catch (t: Throwable) {
+                // A cache we could not write costs a slow next start, nothing more.
+                SwipeLog.error(TAG, "could not persist the swipe index", t)
+            }
+        } catch (t: Throwable) {
+            SwipeLog.error(TAG, "could not build the swipe index; gestures will offer nothing", t)
+        }
+    }
+
+    /** One assignment, so a decode in flight sees either the old index or the new one. The order
+     *  matters: `builtFor` last, or a concurrent [refresh] could skip a build that never finished. */
+    private fun publish(index: WordIndex, fingerprint: String) {
+        current = index
+        builtFor = fingerprint
+    }
+
+    private companion object {
+        const val TAG = "SwipeIndexService"
+        const val CACHE_NAME = "swipe-index.bin"
+    }
+}
