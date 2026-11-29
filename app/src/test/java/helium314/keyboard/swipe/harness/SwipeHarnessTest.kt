@@ -5,6 +5,7 @@ import com.github.luben.zstd.ZstdOutputStream
 import helium314.keyboard.swipe.IndexedWord
 import helium314.keyboard.swipe.PruneStage
 import helium314.keyboard.swipe.SwipeDecoder
+import helium314.keyboard.swipe.WordBuckets
 import helium314.keyboard.swipe.WordIndex
 import java.io.File
 import kotlin.test.Test
@@ -153,6 +154,21 @@ class SwipeHarnessTest {
         val index = SwipeHarness.indexFrom(records, uniformPrior = true)
         val report = SwipeHarness.prune(records, SwipeDecoder(index), index)
         assertTrue(report.p95Micros >= report.medianMicros)
+    }
+
+    /**
+     * The cost of the two key gates is now a count of distance tests, not a count of words, and
+     * that is the number the bucketing work was for — so a replay has to report it or the gain is
+     * invisible. One test per letter means a median far below the index size.
+     */
+    @Test fun thePruneReportSaysHowManyDistanceTestsTheKeyGatesCost() {
+        val index = SwipeHarness.indexFrom(records, uniformPrior = true)
+        val report = SwipeHarness.prune(records, SwipeDecoder(index), index)
+        // One test per first letter, at most one more per first-and-last pair, and never per word.
+        // On an index this small that ceiling is above the word count; on a real one it is far below.
+        val buckets = WordBuckets(index)
+        val ceiling = buckets.byFirstThenLast.size + buckets.byFirstThenLast.values.sumOf { it.size }
+        assertTrue(report.keyTestsMedian in 1..ceiling, "${report.keyTestsMedian} > $ceiling")
     }
 
     @Test fun aPruneReportOverNoGesturesReportsNothingRatherThanDividingByZero() {

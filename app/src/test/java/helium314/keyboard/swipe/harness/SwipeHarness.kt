@@ -58,6 +58,8 @@ data class PruneReport(
     val medianMicros: Long,
     val p95Micros: Long,
     val maxMicros: Long,
+    val keyTestsMedian: Int,
+    val keyTestsMax: Int,
 ) {
     override fun toString(): String = buildString {
         val total = stages.values.sum().coerceAtLeast(1)
@@ -67,6 +69,8 @@ data class PruneReport(
         }
         appendLine("scored per gesture: median=$survivorsMedian p95=$survivorsP95 max=$survivorsMax")
         appendLine("gates alone: median=${medianMicros}us p95=${p95Micros}us max=${maxMicros}us")
+        appendLine("key-gate distance tests: median=$keyTestsMedian max=$keyTestsMax" +
+            " (a linear scan would be up to ${2 * indexWords})")
     }
 }
 
@@ -131,23 +135,26 @@ object SwipeHarness {
         val usable = records.filter { it.activeMode && !it.targetWord.isNullOrEmpty() }
         val totals = LinkedHashMap<PruneStage, Long>()
         for (stage in PruneStage.entries) totals[stage] = 0L
-        if (usable.isEmpty()) return PruneReport(0, index.words.size, totals, 0, 0, 0, 0, 0, 0)
+        if (usable.isEmpty()) return PruneReport(0, index.words.size, totals, 0, 0, 0, 0, 0, 0, 0, 0)
 
         val survivors = ArrayList<Int>(usable.size)
         val times = ArrayList<Long>(usable.size)
+        val keyTests = ArrayList<Int>(usable.size)
         for (record in usable) {
             // The key map is built outside the timed region, as in `run`: the real decoder builds
             // one per layout, not one per decode.
             val keyMap = record.keyMap()
             val points = record.points()
             val started = System.nanoTime()
-            val histogram = decoder.pruneHistogram(points, keyMap)
+            val work = decoder.pruneWork(points, keyMap)
             times.add((System.nanoTime() - started) / 1_000)
-            for ((stage, count) in histogram) totals[stage] = totals.getValue(stage) + count
-            survivors.add(histogram[PruneStage.SURVIVED] ?: 0)
+            for ((stage, count) in work.stages) totals[stage] = totals.getValue(stage) + count
+            survivors.add(work.stages[PruneStage.SURVIVED] ?: 0)
+            keyTests.add(work.keyTests)
         }
         survivors.sort()
         times.sort()
+        keyTests.sort()
         return PruneReport(
             gestures = usable.size,
             indexWords = index.words.size,
@@ -158,6 +165,8 @@ object SwipeHarness {
             medianMicros = times[times.size / 2],
             p95Micros = times[((times.size - 1) * 95) / 100],
             maxMicros = times.last(),
+            keyTestsMedian = keyTests[keyTests.size / 2],
+            keyTestsMax = keyTests.last(),
         )
     }
 

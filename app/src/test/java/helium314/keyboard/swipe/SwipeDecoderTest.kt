@@ -110,6 +110,76 @@ class SwipeDecoderTest {
         assertEquals(index.words.size, histogram.values.sum())
     }
 
+    // ------- the gates are tested per letter, not per word -------
+
+    /** Thirty distinct words, every one of them `h...y`. */
+    private val manyHtoY = WordIndex(
+        listOf("ho", "he", "hl", "hy", "hoe").flatMap { stem ->
+            (1..6).map { IndexedWord("h" + stem.repeat(it) + "y", 0.5f) }
+        }
+    )
+
+    /**
+     * The whole point of bucketing. Both key gates read nothing but a word's first and last letter,
+     * so an index where every word shares both needs **two** distance tests, not two per word —
+     * and the count must not grow with the vocabulary, because that growth is what put the 150 000
+     * word cap out of reach.
+     */
+    @Test fun theKeyGatesCostOneTestPerLetterNotOnePerWord() {
+        val work = SwipeDecoder(manyHtoY).pruneWork(pathThrough("hey"), map)
+        assertTrue(manyHtoY.words.size > 20, "the index has to be big enough to tell the two apart")
+        assertEquals(2, work.keyTests)
+    }
+
+    /** A letter the layout cannot produce costs no distance test at all: there is nothing to
+     *  measure to, and the whole group goes out together. */
+    @Test fun aGroupStartingWithALetterOffTheLayoutCostsNoTest() {
+        val cyrillic = WordIndex(listOf(IndexedWord("жена", 0.9f), IndexedWord("жило", 0.8f)))
+        val work = SwipeDecoder(cyrillic).pruneWork(pathThrough("hey"), map)
+        assertEquals(0, work.keyTests)
+        assertEquals(2, work.stages.getValue(PruneStage.NOT_COVERED))
+    }
+
+    /**
+     * Bucketing is a seek order, nothing else: it must classify every word exactly as the
+     * word-by-word gate does. The oracle is [SwipeDecoder.stageFor], whose verdict at each stage is
+     * pinned by the six tests above — so this compares the fast path against the slow one rather
+     * than against my arithmetic.
+     */
+    @Test fun theBucketedWalkClassifiesEveryWordAsTheWordByWordGateDoes() {
+        val mixed = WordIndex(listOf(
+            IndexedWord("hey", 0.9f), IndexedWord("hoy", 0.8f), IndexedWord("hello", 0.7f),
+            IndexedWord("yell", 0.6f), IndexedWord("h", 0.5f), IndexedWord("heel", 0.5f),
+            IndexedWord("hxy", 0.4f), IndexedWord("жена", 0.4f), IndexedWord("heyeyeyey", 0.3f),
+            IndexedWord("Hey", 0.3f), IndexedWord("oy", 0.2f), IndexedWord("lo", 0.2f),
+            IndexedWord("hoyelleyho", 0.1f), IndexedWord("he", 0.1f), IndexedWord("yo", 0.1f),
+        ))
+        val decoder = SwipeDecoder(mixed)
+        for (path in listOf(pathThrough("hey"), pathThrough("hello"), roundedPathThrough("hello"))) {
+            val fast = decoder.pruneHistogram(path, map).filterValues { it > 0 }
+            val slow = mixed.words.groupingBy { decoder.stageFor(it.word, map, path) }.eachCount()
+            assertEquals(slow, fast)
+        }
+    }
+
+    /**
+     * Bucketing changed which of two exactly-tied words came first, because ranking fell back to
+     * the order the index happened to be walked in — a replay's top-1 moved by half a point on
+     * nothing but that. `hello` and `helo` are a genuine exact tie: a doubled letter adds a
+     * zero-length segment, so their ideal paths are identical, and with equal priors so are their
+     * scores. The prior is already inside the score, so spelling is what is left to break the tie.
+     */
+    @Test fun twoExactlyTiedWordsRankTheSameWhicheverOrderTheIndexHoldsThem() {
+        val path = pathThrough("hello")
+        val one = SwipeDecoder(WordIndex(listOf(
+            IndexedWord("hello", 0.5f), IndexedWord("helo", 0.5f)))).decode(path, map)
+        val other = SwipeDecoder(WordIndex(listOf(
+            IndexedWord("helo", 0.5f), IndexedWord("hello", 0.5f)))).decode(path, map)
+        assertEquals(2, one.size)
+        assertEquals(one[0].score, one[1].score, "the premise is an exact tie")
+        assertEquals(one.map { it.word }, other.map { it.word })
+    }
+
     // ------- paths that are not perfect -------
 
     /**

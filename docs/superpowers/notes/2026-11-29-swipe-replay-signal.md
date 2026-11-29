@@ -34,6 +34,8 @@ Each batch is run twice, because the prior is the one ingredient this data canno
 | Czech, 3 batches | 1 872 | 2 225–10 414 | **44 %** | **80 %** | 74 % | 91 % |
 | English, 1 batch | 10 000 | 58 618 | **39 %** | **66 %** | 58 % | 77 % |
 
+(Recall is unchanged by the bucketing work below, to within the tie-break shift it describes.)
+
 Decode time, desktop JVM, per gesture:
 
 | set | index | median | p95 | max |
@@ -114,12 +116,9 @@ moving. **The 150 000-word cap is not reachable with a linear scan.**
 
 Two things follow, in this order:
 
-1. **Bucket the index by first key, then by last key.** The first-key gate earns its 87 % by paying
-   for a pass over everything; as a lookup it would cost nothing. Scanning one first-key bucket
-   instead of the whole index is roughly a 26-fold cut in the dominant term — gates from ~7.8 ms to
-   ~0.3 ms at 150 k — and it changes no behaviour at all, because it rejects exactly the words the
-   gate already rejects. This is the next change, and it belongs in this plan rather than the
-   integration one.
+1. ~~**Bucket the index by first key, then by last key.**~~ **Done** — see the next section. Both
+   gates read nothing but a word's first and last letter, so one test per *letter* answers for
+   every word with it.
 2. **Then fix the tail, which bucketing does not touch.** Once the scan is gone, the p95 is the
    survivor count: 2 000 words scored at 59 k, extrapolating to ~5 000 at 150 k, or ~20 ms of
    scoring on a desktop. The length gate is the candidate — it removes only 1.9 %, which for the
@@ -129,6 +128,43 @@ Two things follow, in this order:
 
 The accuracy gap and the latency gap point at the same place from opposite directions: too many
 wrong words are surviving to be scored.
+
+## What bucketing bought
+
+`WordBuckets` groups the index by each word's first and last letter, built once per index and never
+per decode. The walk then tests a letter and rejects its whole group. **The stage histogram came
+back byte-identical** — the same 511 933 010 words rejected at `FIRST_KEY`, the same 5 555 335
+surviving — which is the measurement that matters: nothing about which words are candidates changed,
+only how long it took to find out.
+
+| English set, 58 618 words | linear scan | bucketed |
+|---|---|---|
+| key-gate distance tests, median | up to 117 236 | **111** |
+| gates alone, median | 3.04 ms | **0.28 ms** |
+| gates alone, p95 | 4.68 ms | **1.20 ms** |
+| whole decode, median | 4.49 ms | **1.39 ms** |
+| whole decode, p95 | 11.8 ms | **8.25 ms** |
+
+On the Czech set, at 10 414 words, the gates went from 0.47 ms to 0.075 ms median and a whole decode
+from 1.02 ms to 0.47 ms.
+
+**Re-extrapolated to 150 000 words:** gates ≈ 0.7 ms median and 3.1 ms p95; the scorer, unchanged at
+~3.7 µs per surviving word, ≈ 2.9 ms median and ~19 ms p95. So ≈ 3.6 ms median (was 11 ms) and
+≈ 22 ms p95 (was 32 ms) on this desktop JVM — which at the 3-6× phone factor is **11-22 ms at the
+median, inside the 50 ms budget**, and 66-132 ms at the p95, still outside it.
+
+That is the predicted outcome: the median was the scan, and the scan is gone. **The tail is now
+entirely the scorer**, running on the 2 000-word p95 survivor count, so item 2 above is the whole
+remaining latency problem.
+
+One behaviour change fell out of this, and it is worth recording because it was invisible until the
+numbers moved. Ranking had been breaking exact score ties by whichever order the index happened to
+be walked in; bucketing changed that order and a replay's top-1 shifted by half a point on nothing
+else. Ties are now broken by spelling, which makes a decode independent of index order — and *not*
+by prior, since the prior is already one of the three channels inside the score. The uniform-prior
+figures above therefore differ from the pre-bucketing run by a few tenths of a point in both
+directions; the frequency-prior top-1 is identical to the digit, because real priors leave almost
+no exact ties.
 
 ## What it is not
 
