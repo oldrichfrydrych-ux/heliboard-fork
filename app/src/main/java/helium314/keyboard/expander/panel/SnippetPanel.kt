@@ -55,7 +55,9 @@ object SnippetPanel {
             }
             .map { PanelRow(it, previewOf(resolve(it.expansion))) }
 
-    private fun previewOf(resolved: String): String = resolved
+    /** One line of what a snippet inserts. Shared with the suggestion chip, which shows the same
+     *  thing in a narrower place. */
+    internal fun previewOf(resolved: String): String = resolved
         .replace(CURSOR_MARKER, "")
         .replace(WHITESPACE, " ")
         .trim()
