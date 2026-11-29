@@ -26,6 +26,7 @@ import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
 import helium314.keyboard.latin.utils.AutoCorrectionUtils
+import helium314.keyboard.swipe.SwipeTyping
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.BackgroundGatheringCache
 import helium314.keyboard.latin.utils.TextAtCursor
@@ -296,13 +297,21 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         settingsValuesForSuggestion: SettingsValuesForSuggestion,
         inputStyle: InputStyle, isCorrectionEnabled: Boolean, sequenceNumber: Int
     ): SuggestedWords {
-        val suggestionResults = mDictionaryFacilitator.getSuggestionResults(
+        // For transforming words that don't come from a dictionary, because it's our best bet
+        val locale = mDictionaryFacilitator.mainLocale
+
+        val nativeResults = mDictionaryFacilitator.getSuggestionResults(
             wordComposer.composedDataSnapshot, ngramContext, keyboard,
             settingsValuesForSuggestion, SESSION_ID_GESTURE, inputStyle
         )
+        // The sideloaded library keeps priority: it is only absent, and this empty, when there is
+        // no library to decode with -- which is when the fork's own decoder is the whole point.
+        // Everything below this line is unchanged and applies to either engine's words.
+        val suggestionResults = if (nativeResults.isNotEmpty()) nativeResults
+        else SwipeTyping.resultsFor(
+            wordComposer.composedDataSnapshot, keyboard, ngramContext, locale
+        ) ?: nativeResults
 
-        // For transforming words that don't come from a dictionary, because it's our best bet
-        val locale = mDictionaryFacilitator.mainLocale
         val capsMode = getCapsModeForGesture(wordComposer, keyboard)
         val suggestionsContainer = ArrayList(suggestionResults)
         replaceSingleLetterFirstSuggestion(suggestionsContainer)

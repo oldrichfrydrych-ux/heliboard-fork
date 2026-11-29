@@ -47,6 +47,7 @@ import helium314.keyboard.event.InputTransaction;
 import helium314.keyboard.keyboard.KeyboardId;
 import helium314.keyboard.keyboard.KeyboardLayoutSet;
 import helium314.keyboard.keyboard.KeyboardSwitcher;
+import helium314.keyboard.swipe.SwipeTyping;
 import helium314.keyboard.keyboard.MainKeyboardView;
 import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.common.Constants;
@@ -493,6 +494,8 @@ public class LatinIME extends InputMethodService implements
     public void onCreate() {
         mSettings.startListener();
         KeyboardIconsSet.Companion.getInstance().loadIcons(this);
+        // Builds the gesture vocabulary from the installed dictionaries, on its own thread.
+        SwipeTyping.INSTANCE.start(this);
         mRichImm = RichInputMethodManager.getInstance();
         AudioAndHapticFeedbackManager.init(this);
         AccessibilityUtils.init(this);
