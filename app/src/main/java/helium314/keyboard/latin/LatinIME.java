@@ -42,6 +42,7 @@ import helium314.keyboard.keyboard.internal.KeyboardIconsSet;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.expander.Snippet;
+import helium314.keyboard.expander.chip.SnippetChipView;
 import helium314.keyboard.event.InputTransaction;
 import helium314.keyboard.keyboard.KeyboardId;
 import helium314.keyboard.keyboard.KeyboardLayoutSet;
@@ -909,7 +910,8 @@ public class LatinIME extends InputMethodService implements
         if (!mHandler.hasPendingResumeSuggestions()) {
             mHandler.cancelUpdateSuggestionStrip();
             setNeutralSuggestionStrip();
-            if (hasSuggestionStripView() && currentSettingsValues.mAutoShowToolbar && !tryShowClipboardSuggestion()) {
+            if (hasSuggestionStripView() && currentSettingsValues.mAutoShowToolbar
+                    && !trySnippetSuggestion() && !tryShowClipboardSuggestion()) {
                 mSuggestionStripView.setToolbarVisibility(true);
             }
         }
@@ -1391,6 +1393,18 @@ public class LatinIME extends InputMethodService implements
      *  Checks if a recent clipboard suggestion is available. If available, it is set in suggestion strip.
      *  returns whether a clipboard suggestion has been set.
      */
+    /**
+     *  Shows a chip for a snippet whose trigger is being typed, if there is one. Returns whether
+     *  it did. See {@link helium314.keyboard.expander.chip.SnippetChip}.
+     */
+    public boolean trySnippetSuggestion() {
+        if (!hasSuggestionStripView()) return false;
+        final View chip = SnippetChipView.create(this, mSuggestionStripView);
+        if (chip == null) return false;
+        mSuggestionStripView.setExternalSuggestionView(chip, false);
+        return true;
+    }
+
     public boolean tryShowClipboardSuggestion() {
         if (!hasSuggestionStripView()) return false;
         View clipboardView = mClipboardHistoryManager.getClipboardSuggestionView(getCurrentInputEditorInfo(), mSuggestionStripView);
@@ -1409,8 +1423,9 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void setNeutralSuggestionStrip() {
         final SettingsValues currentSettings = mSettings.getCurrent();
-        if (tryShowClipboardSuggestion()) {
-            // clipboard suggestion has been set
+        // A trigger being typed right now beats something copied minutes ago.
+        if (trySnippetSuggestion() || tryShowClipboardSuggestion()) {
+            // a chip has been set, snippet or clipboard
             if (hasSuggestionStripView() && currentSettings.mAutoHideToolbar)
                 mSuggestionStripView.setToolbarVisibility(false);
             return;

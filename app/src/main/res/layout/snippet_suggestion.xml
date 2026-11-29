@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-License-Identifier: GPL-3.0-only
+-->
+<!-- clipboard_suggestion.xml without the image and the close button: a snippet chip is one line
+     of text with an icon, and it disappears on its own as soon as the trigger stops matching. The
+     background drawable is shared with the clipboard chip so the two look like siblings. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:orientation="horizontal"
+    android:background="@drawable/clipboard_suggestion_background"
+    android:gravity="center"
+    android:paddingEnd="12dp"
+    android:layout_width="wrap_content"
+    android:layout_height="match_parent"
+    tools:ignore="RtlSymmetry">
+
+    <TextView
+        android:id="@+id/snippet_suggestion_text"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/snippets"
+        android:drawablePadding="3dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="6dp"
+        android:hapticFeedbackEnabled="false"
+        android:soundEffectsEnabled="false"
+        android:singleLine="true"
+        android:gravity="center"
+        android:ellipsize="end"
+        android:textStyle="bold"
+        style="?android:attr/textAppearanceSmall" />
+
+</LinearLayout>
