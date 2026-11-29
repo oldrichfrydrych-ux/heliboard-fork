@@ -46,6 +46,13 @@ class KeyMapTest {
         assertFalse(map.covers("žena"))
     }
 
+    /** The location channel measures misses in key widths, so it has to ask the layout how wide a
+     *  key is — the same number means something different on a phone and on a tablet. */
+    @Test fun theWidthOfALettersKeyIsAvailable() {
+        assertEquals(10f, map.widthOf('č'))
+        assertNull(map.widthOf('ж'))
+    }
+
     /** Review Focus: a space or a modifier is a key like any other to this map. */
     @Test fun aNonLetterKeyIsStillAKey() {
         assertEquals(25f to 5f, map.centreOf(' '))

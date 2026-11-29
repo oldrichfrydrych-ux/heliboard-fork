@@ -33,6 +33,11 @@ class KeyMap(keys: List<Pair<KeyRect, List<String>>>) {
     fun centreOf(char: Char): Pair<Float, Float>? =
         byChar[char.lowercaseChar()]?.let { it.centreX to it.centreY }
 
+    /** The width of the key [char] is produced by, or null if this layout cannot produce it.
+     *  Distances are measured in key widths so the same miss means the same thing on a phone and
+     *  on a tablet. */
+    fun widthOf(char: Char): Float? = byChar[char.lowercaseChar()]?.width?.toFloat()
+
     /** Whether every character of [word] is somewhere on this layout. A word that fails this can
      *  never be a candidate, so the index drops it rather than the decoder. */
     fun covers(word: String): Boolean = word.all { byChar.containsKey(it.lowercaseChar()) }
