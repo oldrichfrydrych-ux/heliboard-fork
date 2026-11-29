@@ -307,9 +307,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         // The sideloaded library keeps priority: it is only absent, and this empty, when there is
         // no library to decode with -- which is when the fork's own decoder is the whole point.
         // Everything below this line is unchanged and applies to either engine's words.
-        val suggestionResults = if (nativeResults.isNotEmpty()) nativeResults
-        else SwipeTyping.resultsFor(
-            wordComposer.composedDataSnapshot, keyboard, ngramContext, locale
+        val suggestionResults = SwipeTyping.resultsFor(
+            wordComposer.composedDataSnapshot, keyboard, ngramContext, locale,
+            nativeResults.isNotEmpty(),
         ) ?: nativeResults
 
         val capsMode = getCapsModeForGesture(wordComposer, keyboard)

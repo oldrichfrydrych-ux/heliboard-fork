@@ -5,7 +5,10 @@ import android.content.Context
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.common.ComposedData
+import helium314.keyboard.latin.settings.Defaults
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.SuggestionResults
+import helium314.keyboard.latin.utils.prefs
 import java.util.Locale
 
 /**
@@ -27,6 +30,9 @@ object SwipeTyping {
 
     @Volatile private var service: SwipeIndexService? = null
 
+    /** The application context, never the service's, so this cannot outlive and leak one. */
+    @Volatile private var appContext: Context? = null
+
     /** One engine for the process. It reads the index through a function, so replacing the index
      *  does not replace the engine — and the engine keeps the decoder, which keeps the letter
      *  buckets and the cached path lengths that a gesture depends on being warm. */
@@ -36,7 +42,9 @@ object SwipeTyping {
      *  its own thread and the index appears when it is ready. */
     fun start(context: Context) {
         if (service != null) return
-        val started = SwipeIndexService(context.applicationContext)
+        val application = context.applicationContext
+        appContext = application
+        val started = SwipeIndexService(application)
         service = started
         started.refresh()
     }
@@ -51,6 +59,22 @@ object SwipeTyping {
     fun engine(): SwipeEngine = builtIn
 
     /**
+     * Which engine the user picked.
+     *
+     * Read per gesture rather than cached: `SharedPreferences` is an in-memory map once loaded, so
+     * this is a lookup, and caching it would mean another thing to invalidate when the setting
+     * changes. Defaults if it cannot be read at all — before [start], or if preferences are
+     * unavailable — because the honest default is "decode when nothing else does", not "never".
+     */
+    private fun choice(): SwipeEngineChoice = try {
+        val stored = appContext?.prefs()
+            ?.getString(Settings.PREF_SWIPE_ENGINE, Defaults.PREF_SWIPE_ENGINE)
+        SwipeEngineChoice.from(stored)
+    } catch (t: Throwable) {
+        SwipeEngineChoice.AUTO
+    }
+
+    /**
      * Gesture suggestions for this gesture, or null when there are none.
      *
      * Null rather than an empty result so the caller can tell "the decoder had nothing" from "the
@@ -62,8 +86,10 @@ object SwipeTyping {
         keyboard: Keyboard,
         ngramContext: NgramContext,
         locale: Locale,
+        nativeAnswered: Boolean,
     ): SuggestionResults? {
         if (!composedData.mIsBatchMode) return null
+        if (!choice().builtInAnswers(nativeAnswered)) return null
         val pointers = composedData.mInputPointers
         val points = GesturePoints.pointsFrom(
             pointers.xCoordinates, pointers.yCoordinates, pointers.times,

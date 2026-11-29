@@ -12,6 +12,7 @@ import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.swipe.SwipeEngineChoice
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.getActivity
@@ -19,6 +20,7 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.SettingsActivity
+import helium314.keyboard.settings.preferences.ListPreference
 import helium314.keyboard.settings.preferences.SliderPreference
 import helium314.keyboard.settings.preferences.SwitchPreference
 import helium314.keyboard.latin.utils.Theme
@@ -62,6 +64,14 @@ fun GestureTypingScreen(
 fun createGestureTypingSettings(context: Context) = listOf(
     Setting(context, Settings.PREF_GESTURE_INPUT, R.string.gesture_input, R.string.gesture_input_summary) {
         SwitchPreference(it, Defaults.PREF_GESTURE_INPUT)
+    },
+    Setting(context, Settings.PREF_SWIPE_ENGINE, R.string.swipe_engine, R.string.swipe_engine_summary) {
+        val items = listOf(
+            stringResource(R.string.swipe_engine_auto) to SwipeEngineChoice.AUTO.stored,
+            stringResource(R.string.swipe_engine_native) to SwipeEngineChoice.NATIVE.stored,
+            stringResource(R.string.swipe_engine_builtin) to SwipeEngineChoice.BUILT_IN.stored,
+        )
+        ListPreference(it, items, Defaults.PREF_SWIPE_ENGINE)
     },
     Setting(context, Settings.PREF_GESTURE_PREVIEW_TRAIL, R.string.gesture_preview_trail) {
         SwitchPreference(it, Defaults.PREF_GESTURE_PREVIEW_TRAIL)
