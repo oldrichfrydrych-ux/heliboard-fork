@@ -4,6 +4,7 @@ package helium314.keyboard.swipe.harness
 import com.github.luben.zstd.ZstdInputStream
 import helium314.keyboard.swipe.IndexBuilder
 import helium314.keyboard.swipe.IndexedWord
+import helium314.keyboard.swipe.PruneStage
 import helium314.keyboard.swipe.SwipeDecoder
 import helium314.keyboard.swipe.WordIndex
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -36,6 +37,36 @@ data class HarnessReport(
         appendLine("top1=$top1 top3=$top3")
         appendLine("median=${medianMicros}us p95=${p95Micros}us max=${maxMicros}us")
         appendLine("NB: desktop JVM timings; the spec's <50ms budget is a phone budget.")
+    }
+}
+
+/**
+ * What pruning actually removed.
+ *
+ * [stages] totals every (gesture, word) pair across the whole set, so each stage's share is a share
+ * of real work avoided. The survivor distribution is reported as a tail, like the timings: the
+ * worst gesture is what the budget has to survive, and a set where the typical gesture scores 200
+ * words while one scores 40 000 is a set that will stutter exactly once per sentence.
+ */
+data class PruneReport(
+    val gestures: Int,
+    val indexWords: Int,
+    val stages: Map<PruneStage, Long>,
+    val survivorsMedian: Int,
+    val survivorsP95: Int,
+    val survivorsMax: Int,
+    val medianMicros: Long,
+    val p95Micros: Long,
+    val maxMicros: Long,
+) {
+    override fun toString(): String = buildString {
+        val total = stages.values.sum().coerceAtLeast(1)
+        appendLine("gestures=$gestures indexWords=$indexWords pairs=${stages.values.sum()}")
+        for ((stage, count) in stages) {
+            appendLine("  %-12s %10d  %5.2f%%".format(stage.name, count, 100.0 * count / total))
+        }
+        appendLine("scored per gesture: median=$survivorsMedian p95=$survivorsP95 max=$survivorsMax")
+        appendLine("gates alone: median=${medianMicros}us p95=${p95Micros}us max=${maxMicros}us")
     }
 }
 
@@ -87,6 +118,47 @@ object SwipeHarness {
         }
         if (uniformPrior) return WordIndex(counts.keys.map { IndexedWord(it, 1f) })
         return WordIndex(IndexBuilder.fromProbabilities(counts.toList(), counts.size))
+    }
+
+    /**
+     * How much of the index each gate removes, over the same records [run] scores.
+     *
+     * The latency case for this decoder is that almost nothing reaches the scorer. That is a
+     * measurement, and this is it — through the decoder's own gate, so it cannot drift from what
+     * the hot loop does.
+     */
+    fun prune(records: List<RecordedGesture>, decoder: SwipeDecoder, index: WordIndex): PruneReport {
+        val usable = records.filter { it.activeMode && !it.targetWord.isNullOrEmpty() }
+        val totals = LinkedHashMap<PruneStage, Long>()
+        for (stage in PruneStage.entries) totals[stage] = 0L
+        if (usable.isEmpty()) return PruneReport(0, index.words.size, totals, 0, 0, 0, 0, 0, 0)
+
+        val survivors = ArrayList<Int>(usable.size)
+        val times = ArrayList<Long>(usable.size)
+        for (record in usable) {
+            // The key map is built outside the timed region, as in `run`: the real decoder builds
+            // one per layout, not one per decode.
+            val keyMap = record.keyMap()
+            val points = record.points()
+            val started = System.nanoTime()
+            val histogram = decoder.pruneHistogram(points, keyMap)
+            times.add((System.nanoTime() - started) / 1_000)
+            for ((stage, count) in histogram) totals[stage] = totals.getValue(stage) + count
+            survivors.add(histogram[PruneStage.SURVIVED] ?: 0)
+        }
+        survivors.sort()
+        times.sort()
+        return PruneReport(
+            gestures = usable.size,
+            indexWords = index.words.size,
+            stages = totals,
+            survivorsMedian = survivors[survivors.size / 2],
+            survivorsP95 = survivors[((survivors.size - 1) * 95) / 100],
+            survivorsMax = survivors.last(),
+            medianMicros = times[times.size / 2],
+            p95Micros = times[((times.size - 1) * 95) / 100],
+            maxMicros = times.last(),
+        )
     }
 
     /**

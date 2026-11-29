@@ -63,14 +63,72 @@ integration were the only thing left.
 **Latency is the harder finding.** Time grows with the index, and the English run at 59 k words
 already sits at a 12 ms p95 and a 50 ms worst case *on a desktop JVM*. The spec's budget is 50 ms on
 a phone, which is several times slower, and a decode happens repeatedly while the finger is still
-moving. The earlier 60–120 ms estimate was not pessimism. Pruning is where this is won: the three
-gates in `SwipeDecoder.survivesPruning` are the thing to measure next — how many of the 59 k words
-each one actually removes — before any scoring work.
+moving. The earlier 60–120 ms estimate was not pessimism. The next section measures where that time
+goes.
 
 **The shape of the gap is informative.** Top-3 at 80 % with a uniform prior on Czech means the right
 word is usually *in* the candidate set and ranked wrong, not pruned away. That points at the scoring
 weights and the degenerate shape channel already ledgered as a deferred minor, rather than at the
 pruning radius being too tight.
+
+## What pruning removes
+
+Measured through the decoder's own gate (`SwipeDecoder.pruneHistogram`), so this is what the hot
+loop does, counting instead of scoring. Every (gesture, word) pair, 586 million of them on the
+English set:
+
+| gate | Czech (10 414 words) | English (58 618 words) |
+|---|---|---|
+| too short | 0.1 % | 0.0 % |
+| **first key** | **86.7 %** | **87.3 %** |
+| **last key** | **11.0 %** | **9.8 %** |
+| not covered | 0.0 % | 0.0 % |
+| length | 1.4 % | 1.9 % |
+| **reaches the scorer** | **0.87 %** | **0.95 %** |
+
+Two map lookups remove 97 % of the index, and the figure is stable across two languages and a 5.6×
+difference in index size. The pruning design works.
+
+**But the cheap gates are only cheap per word, and they run on every word.** The gate walk alone
+costs 45–52 ns per word per decode, measured consistently on both sets — which means it is linear in
+the index and nothing about it gets cheaper as the vocabulary grows:
+
+| | Czech | English |
+|---|---|---|
+| gates alone, median | 0.47 ms | 3.04 ms |
+| gates alone, p95 | 0.75 ms | 4.68 ms |
+| whole decode, median | 1.02 ms | 4.49 ms |
+| whole decode, p95 | 3.81 ms | 11.8 ms |
+| words scored, median | 71 | 303 |
+| words scored, p95 | 252 | 2 000 |
+| words scored, worst | 424 | 5 833 |
+
+Scoring costs about 4 µs per surviving word, also stable across both sets. So a decode is two linear
+terms: the gate walk over the whole index, and the scorer over ~0.95 % of it.
+
+**Extrapolated to the planned 150 000-word cap**, holding both per-unit costs: gates ≈ 7.8 ms
+median, scorer ≈ 3.1 ms median, so ≈ 11 ms median and ≈ 32 ms p95 *on this desktop JVM*. A phone
+doing scalar float work in ART is commonly 3–6× slower, which puts the median at 35–65 ms against a
+50 ms budget, and the p95 far past it — and a decode runs repeatedly while the finger is still
+moving. **The 150 000-word cap is not reachable with a linear scan.**
+
+Two things follow, in this order:
+
+1. **Bucket the index by first key, then by last key.** The first-key gate earns its 87 % by paying
+   for a pass over everything; as a lookup it would cost nothing. Scanning one first-key bucket
+   instead of the whole index is roughly a 26-fold cut in the dominant term — gates from ~7.8 ms to
+   ~0.3 ms at 150 k — and it changes no behaviour at all, because it rejects exactly the words the
+   gate already rejects. This is the next change, and it belongs in this plan rather than the
+   integration one.
+2. **Then fix the tail, which bucketing does not touch.** Once the scan is gone, the p95 is the
+   survivor count: 2 000 words scored at 59 k, extrapolating to ~5 000 at 150 k, or ~20 ms of
+   scoring on a desktop. The length gate is the candidate — it removes only 1.9 %, which for the
+   one gate that looks at the stroke's *shape* rather than its ends is close to doing nothing.
+   Either it is tuned far too loose, or an interior-key gate (did the stroke pass anywhere near the
+   word's middle letters?) is the missing third cheap test.
+
+The accuracy gap and the latency gap point at the same place from opposite directions: too many
+wrong words are surviving to be scored.
 
 ## What it is not
 

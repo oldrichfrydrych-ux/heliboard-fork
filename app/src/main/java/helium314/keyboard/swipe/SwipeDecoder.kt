@@ -8,6 +8,15 @@ import kotlin.math.sqrt
 data class SwipeCandidate(val word: String, val score: Float)
 
 /**
+ * Where a word left the pipeline, in the order the gates run.
+ *
+ * The order is the design: two map lookups reject most of the index before [NOT_COVERED] walks
+ * every letter of what is left, and only [SURVIVED] words are scored. Naming the stages makes that
+ * claim measurable — see `pruneHistogram`.
+ */
+enum class PruneStage { TOO_SHORT, FIRST_KEY, LAST_KEY, NOT_COVERED, LENGTH, SURVIVED }
+
+/**
  * Turns a gesture into ranked words.
  *
  * **Pruning is where the time budget is won or lost.** The spec allows under 50 ms per decode, and
@@ -39,7 +48,7 @@ class SwipeDecoder(
         // Three candidates kept by bounded insert rather than sorting every survivor.
         val best = ArrayList<SwipeCandidate>(max + 1)
         for (word in index.words) {
-            if (!survivesPruning(word.word, keyMap, start, end, travelled)) continue
+            if (stageOf(word.word, keyMap, start, end, travelled) != PruneStage.SURVIVED) continue
             val score = SwipeScorer.score(sampled, word, keyMap, weights) ?: continue
             if (best.size == max && score <= best.last().score) continue
             var at = best.size
@@ -50,27 +59,31 @@ class SwipeDecoder(
         return best
     }
 
-    private fun survivesPruning(
+    /** Which gate rejected [word], or [PruneStage.SURVIVED]. The single gate the hot loop and every
+     *  measurement both go through, so neither can drift from the other. */
+    private fun stageOf(
         word: String,
         keyMap: KeyMap,
         start: SwipePoint,
         end: SwipePoint,
         travelled: Float,
-    ): Boolean {
-        if (word.length < 2) return false
+    ): PruneStage {
+        if (word.length < 2) return PruneStage.TOO_SHORT
         // Cheapest test first, and it rejects most of the index: one map lookup against the point
         // the finger started from. `covers` walks every letter, so it must not run before this.
         val firstX = keyMap.centreXOf(word.first())
-        if (firstX.isNaN()) return false
-        val keyWidth = keyMap.widthOf(word.first()) ?: return false
+        if (firstX.isNaN()) return PruneStage.NOT_COVERED
+        val keyWidth = keyMap.widthOf(word.first()) ?: return PruneStage.NOT_COVERED
         val radius = FIRST_LAST_KEY_RADIUS * keyWidth
-        if (distance(firstX, keyMap.centreYOf(word.first()), start.x, start.y) > radius) return false
+        if (distance(firstX, keyMap.centreYOf(word.first()), start.x, start.y) > radius)
+            return PruneStage.FIRST_KEY
 
         val lastX = keyMap.centreXOf(word.last())
-        if (lastX.isNaN()) return false
-        if (distance(lastX, keyMap.centreYOf(word.last()), end.x, end.y) > radius) return false
+        if (lastX.isNaN()) return PruneStage.NOT_COVERED
+        if (distance(lastX, keyMap.centreYOf(word.last()), end.x, end.y) > radius)
+            return PruneStage.LAST_KEY
 
-        if (!keyMap.covers(word)) return false
+        if (!keyMap.covers(word)) return PruneStage.NOT_COVERED
 
         // How far a perfect trace of this word would travel, against how far the finger did. The
         // tolerance is **relative**: a fixed two key widths is generous for a three-letter word
@@ -85,7 +98,37 @@ class SwipeDecoder(
             )
         }
         val tolerance = keyWidth * LENGTH_SLACK + LENGTH_SLACK_FRACTION * expected
-        return abs(expected - travelled) <= tolerance
+        return if (abs(expected - travelled) <= tolerance) PruneStage.SURVIVED else PruneStage.LENGTH
+    }
+
+    /** Which gate [word] stops at for this gesture. Resamples the path, so it is for measuring one
+     *  word, not for a loop over an index — [pruneHistogram] is that. */
+    internal fun stageFor(word: String, keyMap: KeyMap, points: List<SwipePoint>): PruneStage {
+        val sampled = SwipePath.resample(points, SwipePath.SAMPLE_COUNT)
+        if (sampled.isEmpty()) return PruneStage.TOO_SHORT
+        return stageOf(word, keyMap, sampled.first(), sampled.last(), SwipePath.arcLength(sampled))
+    }
+
+    /**
+     * How many of the index's words each gate removes for this gesture.
+     *
+     * The latency argument rests entirely on most of the index never reaching the scorer, and that
+     * is a number, not an assertion. Same path preparation and same gate as [decode], so what this
+     * reports is what the hot loop does; it just counts instead of scoring.
+     */
+    internal fun pruneHistogram(points: List<SwipePoint>, keyMap: KeyMap): Map<PruneStage, Int> {
+        val counts = LinkedHashMap<PruneStage, Int>()
+        for (stage in PruneStage.entries) counts[stage] = 0
+        val sampled = SwipePath.resample(points, SwipePath.SAMPLE_COUNT)
+        if (sampled.isEmpty()) return counts
+        val start = sampled.first()
+        val end = sampled.last()
+        val travelled = SwipePath.arcLength(sampled)
+        for (word in index.words) {
+            val stage = stageOf(word.word, keyMap, start, end, travelled)
+            counts[stage] = counts.getValue(stage) + 1
+        }
+        return counts
     }
 
     /** `hypot` widens to double and calls a correctly-rounded libm routine that ART does not

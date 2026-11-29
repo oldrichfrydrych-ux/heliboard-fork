@@ -69,6 +69,47 @@ class SwipeDecoderTest {
         assertEquals("hello", SwipeDecoder(index).decode(pathThrough("hello"), map).first().word)
     }
 
+    // ------- which gate did the work -------
+
+    /**
+     * Pruning is the whole latency argument, and "it prunes" is not a measurement. Each gate names
+     * itself so a replay can say how much of the index each one actually removes — and so the
+     * order, which is deliberate (one map lookup before the walk over every letter), is testable
+     * rather than a comment.
+     */
+    @Test fun aWordShorterThanTwoLettersNeverReachesAGate() {
+        assertEquals(PruneStage.TOO_SHORT, SwipeDecoder(index).stageFor("h", map, pathThrough("hey")))
+    }
+
+    @Test fun aWordStartingElsewhereStopsAtTheFirstKeyGate() {
+        assertEquals(PruneStage.FIRST_KEY, SwipeDecoder(index).stageFor("yell", map, pathThrough("hey")))
+    }
+
+    /** `heel` ends on `l` at 45, two key widths past where the `hey` stroke stops. (`hello` would
+     *  not do: it ends on `o`, which is inside the radius — it is the length gate that rejects it.) */
+    @Test fun aWordEndingElsewhereStopsAtTheLastKeyGate() {
+        assertEquals(PruneStage.LAST_KEY, SwipeDecoder(index).stageFor("heel", map, pathThrough("hey")))
+    }
+
+    /** Coverage runs third on purpose: it walks every letter, so the two cheap lookups go first. */
+    @Test fun aWordWithALetterOffTheLayoutStopsAtTheCoverageGate() {
+        assertEquals(PruneStage.NOT_COVERED, SwipeDecoder(index).stageFor("hxy", map, pathThrough("hey")))
+    }
+
+    @Test fun aWordFarTooLongForTheStrokeStopsAtTheLengthGate() {
+        assertEquals(PruneStage.LENGTH, SwipeDecoder(index).stageFor("heyeyeyey", map, pathThrough("hey")))
+    }
+
+    @Test fun theSwipedWordSurvivesEveryGate() {
+        assertEquals(PruneStage.SURVIVED, SwipeDecoder(index).stageFor("hey", map, pathThrough("hey")))
+    }
+
+    /** Every word is accounted for exactly once, or the shares a replay reports do not add up. */
+    @Test fun thePruneHistogramAccountsForEveryWordInTheIndex() {
+        val histogram = SwipeDecoder(index).pruneHistogram(pathThrough("hey"), map)
+        assertEquals(index.words.size, histogram.values.sum())
+    }
+
     // ------- paths that are not perfect -------
 
     /**

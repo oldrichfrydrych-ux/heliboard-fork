@@ -3,6 +3,7 @@ package helium314.keyboard.swipe.harness
 
 import com.github.luben.zstd.ZstdOutputStream
 import helium314.keyboard.swipe.IndexedWord
+import helium314.keyboard.swipe.PruneStage
 import helium314.keyboard.swipe.SwipeDecoder
 import helium314.keyboard.swipe.WordIndex
 import java.io.File
@@ -118,6 +119,47 @@ class SwipeHarnessTest {
         val index = SwipeHarness.indexFrom(records, uniformPrior = false)
         val byWord = index.words.associate { it.word to it.prior }
         assertTrue(byWord.getValue("hey") > byWord.getValue("eh"))
+    }
+
+    // ------- what pruning removes -------
+
+    /** Every word, for every gesture, lands in exactly one stage — otherwise the shares the
+     *  measurement reports are not shares of anything. */
+    @Test fun thePruneReportAccountsForEveryWordOfEveryGesture() {
+        val index = SwipeHarness.indexFrom(records, uniformPrior = true)
+        val report = SwipeHarness.prune(records, SwipeDecoder(index), index)
+        assertEquals(1, report.gestures)
+        assertEquals(report.gestures.toLong() * index.words.size, report.stages.values.sum())
+    }
+
+    /**
+     * Review of the earlier harness caught two counters that could be swapped without a test
+     * noticing. The survivor distribution and the SURVIVED stage are two routes to the same
+     * number, so on a single gesture they must agree exactly.
+     */
+    @Test fun theSurvivorCountAgreesWithTheSurvivedStage() {
+        val index = SwipeHarness.indexFrom(records, uniformPrior = true)
+        val one = records.filter { it.activeMode && !it.targetWord.isNullOrEmpty() }
+        val report = SwipeHarness.prune(one, SwipeDecoder(index), index)
+        assertEquals(report.stages.getValue(PruneStage.SURVIVED), report.survivorsMedian.toLong())
+    }
+
+    /**
+     * The gate walk is timed separately from the whole decode, because that split is the decision:
+     * if the gates alone eat the budget then no amount of scoring work helps and the index cap is
+     * the lever, and if they are cheap the weights are free to get more expensive.
+     */
+    @Test fun thePruneReportTimesTheGateWalkAsATail() {
+        val index = SwipeHarness.indexFrom(records, uniformPrior = true)
+        val report = SwipeHarness.prune(records, SwipeDecoder(index), index)
+        assertTrue(report.p95Micros >= report.medianMicros)
+    }
+
+    @Test fun aPruneReportOverNoGesturesReportsNothingRatherThanDividingByZero() {
+        val index = SwipeHarness.indexFrom(records, uniformPrior = true)
+        val report = SwipeHarness.prune(emptyList(), SwipeDecoder(index), index)
+        assertEquals(0, report.gestures)
+        assertEquals(0, report.survivorsMax)
     }
 
     @Test fun theRecordedFormatParses() {

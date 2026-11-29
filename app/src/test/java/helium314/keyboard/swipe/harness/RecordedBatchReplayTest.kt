@@ -45,6 +45,11 @@ class RecordedBatchReplayTest {
                 report.appendLine(if (uniform) "prior: uniform" else "prior: batch frequency")
                 report.append(result.toString().prependIndent("  "))
             }
+            // Pruning is prior-independent -- the gates never look at one -- so once per batch.
+            val index = SwipeHarness.indexFrom(records, uniformPrior = true)
+            report.appendLine("pruning")
+            report.append(SwipeHarness.prune(records, SwipeDecoder(index), index)
+                .toString().prependIndent("  "))
         }
 
         val out = System.getenv("SWIPE_REPORT")?.let(::File)
