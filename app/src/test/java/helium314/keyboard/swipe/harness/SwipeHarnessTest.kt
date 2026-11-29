@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.swipe.harness
 
+import com.github.luben.zstd.ZstdOutputStream
 import helium314.keyboard.swipe.IndexedWord
 import helium314.keyboard.swipe.SwipeDecoder
 import helium314.keyboard.swipe.WordIndex
@@ -55,6 +56,68 @@ class SwipeHarnessTest {
         val report = SwipeHarness.run(records, SwipeDecoder(index), index)
         assertTrue(report.p95Micros >= report.medianMicros)
         assertTrue(report.maxMicros >= report.p95Micros)
+    }
+
+    /**
+     * The gesture-data project's README warns that "some gestures use 2+ pointers acting as input
+     * simultaneously". Mapping every point regardless of pointer turns two fingers into a zigzag
+     * across the keyboard, which is neither gesture and would be scored as if it were one.
+     */
+    @Test fun aTwoPointerGestureKeepsOnlyTheFirstPointersPath() {
+        val record = RecordedGesture(
+            targetWord = "hey",
+            gesture = listOf(
+                RecordedPoint(0, 5, 5, 0), RecordedPoint(1, 300, 90, 5),
+                RecordedPoint(0, 15, 5, 50), RecordedPoint(1, 310, 95, 55),
+                RecordedPoint(0, 25, 5, 100),
+            ),
+            keyboardInfo = records.first().keyboardInfo,
+            activeMode = true,
+        )
+        assertEquals(listOf(5f, 15f, 25f), record.points().map { it.x })
+    }
+
+    /**
+     * The gesture-data project ships every batch zstd-compressed, and the batches are large enough
+     * that expanding them on disk to read them once is the wrong trade. Reading the compressed file
+     * directly is also what keeps the data out of the repo: nothing is ever written next to it.
+     */
+    @Test fun aZstdCompressedBatchIsReadWithoutExpandingItOnDisk() {
+        val raw = File("src/test/resources/swipe/fixture.json").readText()
+        val compressed = File.createTempFile("swipe-batch", ".json.zst")
+        compressed.deleteOnExit()
+        ZstdOutputStream(compressed.outputStream()).use { it.write(raw.toByteArray()) }
+        assertTrue(compressed.length() > 0)
+
+        val parsed = SwipeHarness.parseZst(compressed)
+        assertEquals(records.size, parsed.size)
+        assertEquals("hey", parsed.first().targetWord)
+    }
+
+    /**
+     * A recorded batch has to supply its own vocabulary: a `.dict` cannot be opened on the JVM, so
+     * the index for a replay comes from the recording. Every target word must be in it — a target
+     * the index does not contain is a guaranteed miss that says nothing about the decoder — and the
+     * engine's own suggestions come in as distractors, which is the hard case: those are exactly
+     * the words another decoder thought these gestures might be.
+     */
+    @Test fun anIndexBuiltFromABatchHoldsItsTargetsAndItsSuggestions() {
+        val index = SwipeHarness.indexFrom(records, uniformPrior = true)
+        assertEquals(setOf("hey", "hy", "eh"), index.words.map { it.word }.toSet())
+    }
+
+    /** With the prior switched off every word carries the same one, so a replay measures shape and
+     *  location alone rather than a frequency count of this particular recording. */
+    @Test fun aUniformPriorGivesEveryWordTheSamePrior() {
+        val index = SwipeHarness.indexFrom(records, uniformPrior = true)
+        assertEquals(1, index.words.map { it.prior }.distinct().size)
+    }
+
+    /** And with it on, the word the batch mentions most often outranks the one it mentions once. */
+    @Test fun aFrequencyPriorRanksTheCommonerWordAbove() {
+        val index = SwipeHarness.indexFrom(records, uniformPrior = false)
+        val byWord = index.words.associate { it.word to it.prior }
+        assertTrue(byWord.getValue("hey") > byWord.getValue("eh"))
     }
 
     @Test fun theRecordedFormatParses() {

@@ -142,6 +142,10 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit")
     testImplementation("org.mockito:mockito-core:5.23.0")
+    // Test scope only, so it never reaches the APK: the swipe harness reads the gesture-data
+    // project's .zst files directly rather than expanding them on disk. Approved by Olda on
+    // 2026-11-29 as an exception to the swipe plan's "no new dependencies" constraint.
+    testImplementation("com.github.luben:zstd-jni:1.5.7-29")
     testImplementation("org.robolectric:robolectric:4.16.1")
     testImplementation("androidx.test:runner:1.7.0")
     testImplementation("androidx.test:core:1.7.0")

@@ -21,10 +21,22 @@ data class RecordedGesture(
     val gesture: List<RecordedPoint>,
     val keyboardInfo: RecordedKeyboard,
     val activeMode: Boolean = false,
+    val suggestions: List<RecordedSuggestion> = emptyList(),
 )
 
 @Serializable
 data class RecordedPoint(val id: Int, val x: Int, val y: Int, val millis: Int)
+
+/**
+ * What the engine that recorded this gesture offered for it.
+ *
+ * Read only as **vocabulary**, never as a label: these are the other decoder's answers, and
+ * measuring against them would measure agreement with it. As distractors in a replay index they
+ * are the hardest set available — real words another decoder found plausible for these very paths.
+ * The score comes along because the format has it; nothing here uses it.
+ */
+@Serializable
+data class RecordedSuggestion(val word: String, val score: Long = 0)
 
 @Serializable
 data class RecordedKeyboard(val width: Int, val height: Int, val keys: List<RecordedKey>)
@@ -47,6 +59,18 @@ fun RecordedGesture.keyMap(): KeyMap = KeyMap(
     }
 )
 
-/** The finger's path. Only one pointer matters for a gesture. */
-fun RecordedGesture.points(): List<SwipePoint> =
-    gesture.map { SwipePoint(it.x.toFloat(), it.y.toFloat(), it.millis) }
+/**
+ * The finger's path.
+ *
+ * Only the pointer that started the gesture. The gesture-data project's README warns that "some
+ * gestures use 2+ pointers acting as input simultaneously", and the recording interleaves their
+ * points in one list: mapping all of them turns two fingers into a zigzag across the keyboard,
+ * which is neither gesture and would be scored as if it were one. The live keyboard has the same
+ * rule — one `PointerTracker` owns the gesture — so this is the replay matching the device rather
+ * than the harness being lenient.
+ */
+fun RecordedGesture.points(): List<SwipePoint> {
+    val pointer = gesture.firstOrNull()?.id ?: return emptyList()
+    return gesture.filter { it.id == pointer }
+        .map { SwipePoint(it.x.toFloat(), it.y.toFloat(), it.millis) }
+}

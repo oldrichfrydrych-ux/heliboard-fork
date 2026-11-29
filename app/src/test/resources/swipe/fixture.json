@@ -2,6 +2,10 @@
   {
     "targetWord": "hey",
     "activeMode": true,
+    "suggestions": [
+      { "word": "hy", "score": 900 },
+      { "word": "hey", "score": 800 }
+    ],
     "gesture": [
       { "id": 0, "x": 5, "y": 5, "millis": 0 },
       { "id": 0, "x": 15, "y": 5, "millis": 50 },
@@ -20,6 +24,9 @@
   {
     "targetWord": "hey",
     "activeMode": false,
+    "suggestions": [
+      { "word": "hey", "score": 700 }
+    ],
     "gesture": [
       { "id": 0, "x": 5, "y": 5, "millis": 0 },
       { "id": 0, "x": 15, "y": 5, "millis": 50 },
@@ -38,6 +45,9 @@
   {
     "targetWord": null,
     "activeMode": false,
+    "suggestions": [
+      { "word": "eh", "score": 600 }
+    ],
     "gesture": [
       { "id": 0, "x": 5, "y": 5, "millis": 0 },
       { "id": 0, "x": 25, "y": 5, "millis": 90 }

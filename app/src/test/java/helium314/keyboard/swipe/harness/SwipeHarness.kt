@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.swipe.harness
 
+import com.github.luben.zstd.ZstdInputStream
+import helium314.keyboard.swipe.IndexBuilder
+import helium314.keyboard.swipe.IndexedWord
 import helium314.keyboard.swipe.SwipeDecoder
 import helium314.keyboard.swipe.WordIndex
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
+import java.io.File
 
 /**
  * What a run of the harness says.
@@ -45,6 +51,43 @@ object SwipeHarness {
     private val json = Json { ignoreUnknownKeys = true }
 
     fun parse(text: String): List<RecordedGesture> = json.decodeFromString(text)
+
+    /**
+     * Reads a zstd-compressed batch straight from the compressed file.
+     *
+     * Streamed rather than read into a string first: a batch expands to tens of megabytes, and
+     * holding the whole JSON text *and* the parsed objects at once is the difference between a run
+     * that fits in a default heap and one that does not. Nothing is written beside the input, which
+     * is also how the licensed data stays out of this repository.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    fun parseZst(file: File): List<RecordedGesture> =
+        ZstdInputStream(file.inputStream().buffered()).use { json.decodeFromStream(it) }
+
+    /**
+     * The vocabulary a batch carries with it, as an index.
+     *
+     * A `.dict` cannot be opened on the JVM, so a replay cannot use [IndexBuilder.fromDictionaryFile]
+     * — the index has to come out of the recording. Target words go in because a target the index
+     * does not hold is a guaranteed miss that measures nothing, and the recorded suggestions go in
+     * as distractors.
+     *
+     * [uniformPrior] decides what is being measured. On, every word carries the same prior and the
+     * replay measures shape and location alone. Off, the prior is each word's rank by how often the
+     * batch mentions it, which is this recording's own frequency count and not a language model —
+     * so neither setting is the prior the shipped engine will have.
+     */
+    fun indexFrom(records: List<RecordedGesture>, uniformPrior: Boolean): WordIndex {
+        val counts = HashMap<String, Int>()
+        for (record in records) {
+            record.targetWord?.takeIf { it.isNotEmpty() }?.let { counts.merge(it, 1, Int::plus) }
+            for (suggestion in record.suggestions) {
+                if (suggestion.word.isNotEmpty()) counts.merge(suggestion.word, 1, Int::plus)
+            }
+        }
+        if (uniformPrior) return WordIndex(counts.keys.map { IndexedWord(it, 1f) })
+        return WordIndex(IndexBuilder.fromProbabilities(counts.toList(), counts.size))
+    }
 
     /**
      * Decodes every usable record and counts how often the decoder put the recorded word first,
