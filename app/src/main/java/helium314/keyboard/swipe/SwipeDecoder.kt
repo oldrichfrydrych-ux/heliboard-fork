@@ -149,7 +149,8 @@ class SwipeDecoder(
                 onGroup(PruneStage.FIRST_KEY, groupSize)
                 continue
             }
-            for ((lastChar, words) in byLast) {
+            for ((lastChar, bucket) in byLast) {
+                val words = bucket.words
                 val lastX = keyMap.centreXOf(lastChar)
                 if (lastX.isNaN()) {
                     onGroup(PruneStage.NOT_COVERED, words.size)
@@ -160,8 +161,13 @@ class SwipeDecoder(
                     onGroup(PruneStage.LAST_KEY, words.size)
                     continue
                 }
-                for (word in words) {
-                    onWord(word, stageOf(word.word, keyMap, strokeKeys, start, end, travelled))
+                // Computed on this group's first gesture with this layout, then reused.
+                val lengths = bucket.idealLengths(keyMap)
+                for (i in words.indices) {
+                    val word = words[i]
+                    onWord(word, stageOf(
+                        word.word, keyMap, strokeKeys, start, end, travelled, lengths[i],
+                    ))
                 }
             }
         }
@@ -176,6 +182,10 @@ class SwipeDecoder(
         start: SwipePoint,
         end: SwipePoint,
         travelled: Float,
+        /** How long a perfect trace of [word] is on this layout. The caller passes it because it is
+         *  a constant of the word and the layout, cached per letter group rather than recomputed
+         *  for every gesture; [SwipeScorer.idealPathLength] is the one place it is worked out. */
+        expected: Float,
     ): PruneStage {
         if (word.length < 2) return PruneStage.TOO_SHORT
         // Cheapest test first, and it rejects most of the index: one map lookup against the point
@@ -202,13 +212,6 @@ class SwipeDecoder(
         // and far too tight for a long one, because a finger rounds every interior corner and so
         // travels systematically less than the key-centre polyline. An absolute gate pruned
         // genuine traces of long words away, invisibly — the word simply never appeared.
-        var expected = 0f
-        for (i in 1..word.lastIndex) {
-            expected += distance(
-                keyMap.centreXOf(word[i - 1]), keyMap.centreYOf(word[i - 1]),
-                keyMap.centreXOf(word[i]), keyMap.centreYOf(word[i]),
-            )
-        }
         val tolerance = keyWidth * tuning.lengthSlack + tuning.lengthSlackFraction * expected
         return if (abs(expected - travelled) <= tolerance) PruneStage.SURVIVED else PruneStage.LENGTH
     }
@@ -223,6 +226,7 @@ class SwipeDecoder(
         return stageOf(
             word, keyMap, StrokeKeys.of(sampled, keyMap, tuning.traversedKeyRadius),
             sampled.first(), sampled.last(), SwipePath.arcLength(sampled),
+            SwipeScorer.idealPathLength(word, keyMap),
         )
     }
 

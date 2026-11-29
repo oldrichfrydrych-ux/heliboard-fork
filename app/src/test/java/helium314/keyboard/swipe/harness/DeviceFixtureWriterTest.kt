@@ -33,9 +33,13 @@ class DeviceFixtureWriterTest {
 
         // The slice the device replays. Suggestions are dropped: on the device the index comes from
         // the file, so they are only weight -- about half the bytes.
+        // Grouped by layout, because a device has exactly one for a whole session and a recorded
+        // set has one per contributor. Interleaving them is the one thing a phone never does, and
+        // it is what anything the decoder caches per layout gets judged against.
         val slice = records
             .filter { it.activeMode && !it.targetWord.isNullOrEmpty() }
             .take(SLICE)
+            .sortedBy { it.keyboardInfo.hashCode() }
             .map { it.copy(suggestions = emptyList()) }
         File(out, "gestures.json").writeText(SwipeHarness.encode(slice))
 

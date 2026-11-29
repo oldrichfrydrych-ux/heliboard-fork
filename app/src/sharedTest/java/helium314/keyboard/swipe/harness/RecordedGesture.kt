@@ -51,6 +51,24 @@ data class RecordedKey(
     val alts: List<String> = emptyList(),
 )
 
+/**
+ * One [KeyMap] per distinct recorded layout.
+ *
+ * A live keyboard builds its key map when the layout changes — a rotation, a split, a height change
+ * — and keeps it for every stroke after. Building one per recorded gesture misrepresents that, and
+ * it defeats anything the decoder caches per layout: the ideal-path lengths were being recomputed
+ * for every gesture, and the cache measured as a slowdown rather than the speed-up it is on a
+ * device. Recorded geometry is a data class all the way down, so equal layouts really are equal.
+ */
+class KeyMaps {
+    private val byLayout = HashMap<RecordedKeyboard, KeyMap>()
+
+    val size: Int get() = byLayout.size
+
+    fun of(record: RecordedGesture): KeyMap =
+        byLayout.getOrPut(record.keyboardInfo) { record.keyMap() }
+}
+
 /** The layout this gesture was made on, as the decoder sees a layout. A recorded key's label and
  *  its popups are the same thing a live key's are. */
 fun RecordedGesture.keyMap(): KeyMap = KeyMap(

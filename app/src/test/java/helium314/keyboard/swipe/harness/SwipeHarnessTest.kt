@@ -11,6 +11,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -120,6 +121,22 @@ class SwipeHarnessTest {
         val index = SwipeHarness.indexFrom(records, uniformPrior = false)
         val byWord = index.words.associate { it.word to it.prior }
         assertTrue(byWord.getValue("hey") > byWord.getValue("eh"))
+    }
+
+    /**
+     * One key map per distinct recorded layout, not one per gesture.
+     *
+     * A live keyboard builds its key map when the layout changes — a rotation, a split, a height
+     * change — and keeps it for every stroke after. Rebuilding it per record misrepresented that,
+     * and it defeated anything cached per layout: the ideal-path lengths were recomputed for every
+     * gesture and the cache measured as a *slowdown*. The fixture's three records share one
+     * geometry in two cases and differ in the third.
+     */
+    @Test fun oneKeyMapIsBuiltPerDistinctRecordedLayout() {
+        val maps = KeyMaps()
+        val built = records.map { maps.of(it) }
+        assertSame(built[1], built[2], "two records with the same geometry share a key map")
+        assertEquals(2, maps.size, "and a different geometry gets its own")
     }
 
     // ------- what pruning removes -------

@@ -59,6 +59,10 @@ data class PruneReport(
     val maxMicros: Long,
     val keyTestsMedian: Int,
     val keyTestsMax: Int,
+    /** How many distinct keyboard geometries the replayed records carry. A device has one at a
+     *  time; a recorded set can have as many as it has contributors, and anything the decoder
+     *  caches per layout is worthless here in proportion to this number. */
+    val layouts: Int,
 ) {
     override fun toString(): String = buildString {
         val total = stages.values.sum().coerceAtLeast(1)
@@ -68,6 +72,7 @@ data class PruneReport(
         }
         appendLine("scored per gesture: median=$survivorsMedian p95=$survivorsP95 max=$survivorsMax")
         appendLine("gates alone: median=${medianMicros}us p95=${p95Micros}us max=${maxMicros}us")
+        appendLine("distinct recorded layouts: $layouts (a device has one)")
         appendLine("key-gate distance tests: median=$keyTestsMedian max=$keyTestsMax" +
             " (a linear scan would be up to ${2 * indexWords})")
     }
@@ -131,15 +136,16 @@ object SwipeHarness {
         val usable = records.filter { it.activeMode && !it.targetWord.isNullOrEmpty() }
         val totals = LinkedHashMap<PruneStage, Long>()
         for (stage in PruneStage.entries) totals[stage] = 0L
-        if (usable.isEmpty()) return PruneReport(0, index.words.size, totals, 0, 0, 0, 0, 0, 0, 0, 0)
+        if (usable.isEmpty()) return PruneReport(0, index.words.size, totals, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
+        val keyMaps = KeyMaps()
         val survivors = ArrayList<Int>(usable.size)
         val times = ArrayList<Long>(usable.size)
         val keyTests = ArrayList<Int>(usable.size)
         for (record in usable) {
             // The key map is built outside the timed region, as in `run`: the real decoder builds
             // one per layout, not one per decode.
-            val keyMap = record.keyMap()
+            val keyMap = keyMaps.of(record)
             val points = record.points()
             val started = System.nanoTime()
             val work = decoder.pruneWork(points, keyMap)
@@ -163,6 +169,7 @@ object SwipeHarness {
             maxMicros = times.last(),
             keyTestsMedian = keyTests[keyTests.size / 2],
             keyTestsMax = keyTests.last(),
+            layouts = keyMaps.size,
         )
     }
 
@@ -180,13 +187,14 @@ object SwipeHarness {
         val skipped = records.size - usable.size
         if (usable.isEmpty()) return HarnessReport(0, skipped, 0f, 0f, 0, 0, 0, index.words.size)
 
+        val keyMaps = KeyMaps()
         var firstHits = 0
         var topThreeHits = 0
         val times = ArrayList<Long>(usable.size)
         for (record in usable) {
             // Built outside the timed region: the real decoder builds a KeyMap once per layout,
             // not once per decode.
-            val keyMap = record.keyMap()
+            val keyMap = keyMaps.of(record)
             val points = record.points()
             val started = System.nanoTime()
             val candidates = decoder.decode(points, keyMap, max = 3)

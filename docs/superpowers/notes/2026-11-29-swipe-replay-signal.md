@@ -274,11 +274,14 @@ charges for every one. In order of expected gain:
    plateau, and below it the saving is 13–20 % for 0.3–0.5 points of top-3. Kept at 64. See
    "Sweeping the sample count" below, whose useful finding is that the *gates* do not respond to it
    at all.
-3. **Cache each word's ideal path length per layout.** The length gate recomputes a
-   per-(word, layout) constant on every gesture, and the gate walk is now the larger half of the
-   p95. Worth roughly a third of it.
-4. **Then re-measure here and set the cap from the measurement.** After step 1 the p95 fits 50 ms at
-   roughly 99 000 words and leaves headroom at about 70 000; step 3 should move both.
+3. ~~**Cache each word's ideal path length per layout.**~~ **Done** — a third off the gate walk and
+   20 % off a whole decode, once the harness stopped misrepresenting how often a device rebuilds its
+   key map. See "Caching the ideal path lengths" below, which is also the cautionary tale.
+4. **Then re-measure here and set the cap from the measurement.** With steps 1 and 3 the p95 is
+   8.4 ms at 21 034 words, so it fits 50 ms at roughly **125 000 words** — within reach of the
+   planned 150 000 for the first time. That is a projection from a measured phone figure, and the
+   honest way to close it is to build a real 150 000-word index on the phone and replay against it,
+   which also measures the one thing still unmeasured: how long building the index takes there.
 
 ### Making scoring allocation-free
 
@@ -362,6 +365,48 @@ per-(word, layout) constant being recomputed a few hundred thousand times a deco
 layout changes, that gate becomes a subtraction, and on these numbers it is worth roughly a third of
 the gate walk: at 150 000 words the p95 projection would fall from about 80 ms toward 57 ms. That is
 the same shape of insight as bucketing — stop paying per word for something that is not per word.
+
+### Caching the ideal path lengths, and nearly rejecting it on bad evidence
+
+The length gate's input — how far a perfect trace of a word would travel — is a constant of the word
+and the layout. It was recomputed with a `sqrt` per letter for every word in every surviving letter
+group, on every gesture. `LetterBucket` now computes it once per layout.
+
+**The first measurement said it was 20 % slower on the phone, and that was nearly the end of it.**
+Three runs, consistent, reproducible against a re-measured control. What saved the change was that
+the desktop reported 303 µs and then 415 µs for *identical code* — ±35 % — which said the desktop
+signal had never been real, and so prompted asking why the phone disagreed with the projection
+instead of accepting it.
+
+The cause was the harness. It built a fresh `KeyMap` for **every recorded gesture**, so an
+identity-keyed cache never hit; and the recorded set holds five contributors' keyboard geometries
+interleaved, so even sharing key maps left the one-slot cache thrashing. A miss costs more than the
+gate it replaces, because it computes lengths for every word in the bucket rather than only the
+few that reach the length gate. A device has exactly one layout for a whole session and never does
+this. Both were fixed: the harness keeps one key map per distinct layout, and the fixture groups
+records by layout.
+
+Controlled A/B then — same fixture, same device, three runs each, cache on and off:
+
+| phone, 21 034 words, one layout | no cache | cached | gain |
+|---|---|---|---|
+| **gate walk, median** | **1 305 µs** | **867 µs** | **1.50×** |
+| gate walk, p95 | 4 871 µs | 2 641 µs | 1.84× |
+| whole decode, median | 2 607 µs | 2 187 µs | 1.19× |
+| whole decode, p95 | 10 144 µs | 8 443 µs | 1.20× |
+
+A third off the gate walk, which is what was projected. Recall identical to the digit.
+
+Two lessons, both paid for:
+
+- **A benchmark that misrepresents the deployment can invert a result.** Rebuilding the key map per
+  stroke was a harness detail nobody had reason to examine until something cached depended on it.
+- **An integration requirement falls out of this:** the engine must build one `KeyMap` per layout
+  and reuse it across gestures. Build one per decode and this cache becomes a 20 % *regression* in
+  production — the harness demonstrated precisely that, by accident.
+
+Numbers in this section are not comparable with the ones above it: grouping the fixture by layout
+changes which 850 gestures are measured. Within the A/B everything is held fixed but the cache.
 
 ### Running it again
 

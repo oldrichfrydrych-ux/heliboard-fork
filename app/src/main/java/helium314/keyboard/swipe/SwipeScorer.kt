@@ -40,6 +40,25 @@ object SwipeScorer {
     }
 
     /**
+     * How far a perfect trace of [word] would travel on this layout: the key-centre polyline's
+     * length, with no resampling and nothing allocated.
+     *
+     * `Float.NaN` when the layout cannot spell the word, and `0f` for a single letter — a tap
+     * travels nowhere. The length gate's whole input, and a constant of the word and the layout,
+     * which is why [LetterBucket] caches it rather than the gate recomputing it per gesture.
+     */
+    fun idealPathLength(word: String, keyMap: KeyMap): Float {
+        var total = 0f
+        for (i in 1 until word.length) {
+            val fromX = keyMap.centreXOf(word[i - 1])
+            val toX = keyMap.centreXOf(word[i])
+            if (fromX.isNaN() || toX.isNaN()) return Float.NaN
+            total += SwipePath.distance(toX - fromX, keyMap.centreYOf(word[i]) - keyMap.centreYOf(word[i - 1]))
+        }
+        return total
+    }
+
+    /**
      * How near [sampled] stays to [ideal], in key widths. Falls as the path misses the keys.
      *
      * Allocates a workspace per call, so it is for comparing two paths someone already has, not
