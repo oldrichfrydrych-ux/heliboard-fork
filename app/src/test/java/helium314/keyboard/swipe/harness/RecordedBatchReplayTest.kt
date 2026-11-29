@@ -25,17 +25,15 @@ import kotlin.test.assertTrue
 class RecordedBatchReplayTest {
 
     @Test fun replayEveryBatchInTheGivenDirectory() {
-        val dir = dataDir() ?: return
-        val batches = dir.listFiles { f: File -> f.name.endsWith(".json.zst") }
-            ?.sortedBy { it.name }
-            .orEmpty()
+        val dir = recordedDataDir() ?: return
+        val batches = batchesIn(dir)
         assertTrue(batches.isNotEmpty(), "no *.json.zst in $dir")
 
         val report = StringBuilder()
         report.appendLine("# Recorded-batch replay — development signal, NOT the baseline")
         report.appendLine("# index = the batch's own targets + recorded suggestions, per file")
         for (batch in batches) {
-            val records = SwipeHarness.parseZst(batch)
+            val records = parseZstBatch(batch)
             report.appendLine()
             report.appendLine("## ${batch.name}  (${records.size} records)")
             report.appendLine("active+labelled: " +
@@ -77,24 +75,7 @@ class RecordedBatchReplayTest {
         assertTrue(out.length() > 0)
     }
 
-    /**
-     * Where the batches are, or null to skip.
-     *
-     * `SWIPE_DATA_DIR` is the documented way, but a Gradle test JVM inherits its environment from
-     * whichever daemon happens to be alive, so a variable exported for one invocation may never
-     * reach it. [POINTER] is the reliable way: a git-ignored one-line file holding the path. Tests
-     * run with `app/` as their working directory, hence the `../`.
-     */
-    private fun dataDir(): File? {
-        System.getenv("SWIPE_DATA_DIR")?.takeIf { it.isNotBlank() }?.let { return File(it) }
-        val pointer = File(POINTER)
-        if (!pointer.isFile) return null
-        return pointer.readLines().firstOrNull { it.isNotBlank() }?.trim()?.let(::File)
-    }
-
     private companion object {
-        const val POINTER = "../.superpowers/swipe-data-dir.txt"
-
         /** Key centres on a row sit one key width apart, so the interesting range is below 1.0:
          *  at and above it the gate reaches the next key along and stops discriminating. The last
          *  value is effectively the gate switched off, for comparison. */

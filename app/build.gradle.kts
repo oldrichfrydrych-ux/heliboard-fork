@@ -6,6 +6,17 @@ plugins {
     kotlin("plugin.compose") version "2.4.0"
 }
 
+/**
+ * The swipe harness, used by both the JVM replay and the on-device measurement — the point of the
+ * on-device run being that it is the same harness, not a second implementation of it. Only the
+ * zstd batch reader stays JVM-only, since zstd-jni ships desktop native libraries.
+ *
+ * Registered with the Android source sets *and* the Kotlin ones: since Kotlin 2.x the Kotlin
+ * compilation no longer inherits extra `java` source dirs added to an Android source set, so the
+ * Android registration alone compiles none of this.
+ */
+val SHARED_TEST_SRC = "src/sharedTest/java"
+
 android {
     compileSdk = 37
 
@@ -20,6 +31,22 @@ android {
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
         }
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // Instrumented tests need an unminified, debuggable, signed APK. The "debug" type here is
+    // minified to fit GitHub's 25 MB limit, which strips the test hooks; "runTests" is unsigned.
+    testBuildType = "debugNoMinify"
+
+    sourceSets {
+        getByName("test") {
+            java.srcDir(SHARED_TEST_SRC)
+            kotlin.srcDir(SHARED_TEST_SRC)
+        }
+        getByName("androidTest") {
+            java.srcDir(SHARED_TEST_SRC)
+            kotlin.srcDir(SHARED_TEST_SRC)
+        }
     }
 
     buildTypes {
@@ -149,6 +176,13 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.16.1")
     testImplementation("androidx.test:runner:1.7.0")
     testImplementation("androidx.test:core:1.7.0")
+
+    // Instrumented tests: the swipe decoder's latency budget is a phone budget, so the one number
+    // that settles it has to be measured on the phone.
+    androidTestImplementation("junit:junit:4.13.2")
+    androidTestImplementation(kotlin("test"))
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test:core:1.7.0")
 }
 
 // Robolectric refuses to emulate Android SDK 36 on Java 17 ("requires Java 21"), which made every

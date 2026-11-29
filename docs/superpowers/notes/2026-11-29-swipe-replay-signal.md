@@ -210,10 +210,90 @@ Where that leaves the English set end to end:
 | words scored, p95 | 2 000 | 2 000 | **1 156** |
 
 **Re-projected to 150 000 words:** ≈ 2.1 ms median and ≈ 13.5 ms p95 on this desktop JVM, so at the
-3–6× phone factor **6–13 ms median and 40–81 ms p95** against a 50 ms budget. The median is now
-comfortable. The p95 straddles the budget — it fits at the optimistic end of the phone factor and
-misses at the pessimistic one — which is a real answer in place of the 66–132 ms it was, and the
-remaining question is one a measurement on the phone settles rather than another projection.
+3–6× phone factor then assumed, 6–13 ms median and 40–81 ms p95 against a 50 ms budget.
+
+> **That factor has since been measured, and it is 9.5×.** See "On the phone" below: the real
+> projection is ≈ 41 ms median and ≈ 186 ms p95, and the cap does not fit. Every phone figure above
+> this line is a projection from a guess; the ones below it are not.
+
+## On the phone: the factor was 9.5×, not 3–6×
+
+Every latency figure above came from a desktop JVM and was carried to the phone by a guessed 3–6×
+factor. That guess was the widest remaining uncertainty in the decoder, and it was wrong.
+
+`SwipeDecodeOnDeviceTest` replays the **same harness** over the **same strokes** against the **same**
+full-size index, so the only thing that changed is the machine. The index travels serialised because
+building it needs a whole batch parsed at once, which does not fit an app heap;
+`DeviceFixtureWriterTest` writes the fixture and measures the desktop half of the comparison in the
+same run, with the same 150-gesture warm-up discarded on both sides. Recall and the stage histogram
+came back **identical to the digit** on both machines, which is the check that this is the same
+computation and not a differently-behaving one.
+
+OnePlus CPH2493, Android 16, arm64-v8a. 21 034-word Czech index, 850 measured gestures, three runs:
+
+| | desktop JVM | this phone | factor |
+|---|---|---|---|
+| whole decode, median | 599 µs | **5 674–5 754 µs** | **9.5×** |
+| whole decode, p95 | 2 491 µs | **24 931–26 214 µs** | **10.2×** |
+| whole decode, worst | 5 422 µs | **51 472–52 776 µs** | 9.6× |
+| gates alone, median | 162 µs | 1 264–1 354 µs | 8.1× |
+| per word scored | 6.5 µs | **66 µs** | 10.2× |
+
+Three runs varied by under 5 %, so this is not a thermal artefact.
+
+**At a seventh of the planned vocabulary, one gesture in 850 already took 52 ms** — the whole budget,
+spent on 21 034 words.
+
+**Re-projected to the 150 000-word cap**, scaling both linear terms by 7.13:
+
+| | projected on this phone |
+|---|---|
+| median | ≈ 41 ms |
+| p95 | ≈ 186 ms |
+
+Against a 50 ms budget that is a median with no headroom at all and a p95 nearly four times over.
+**The 150 000-word cap is not viable on this hardware**, and the earlier "6–13 ms median, 40–81 ms
+p95" was optimistic by an order of magnitude at the tail.
+
+One caveat, in the decoder's favour: this is a `debuggable` build, and ART optimises those less
+aggressively than a release build. Unquantified — but it cannot close a 3.7× gap at the p95.
+
+### Where the time actually goes
+
+Scoring is **77 % of the median and 80 % of the p95**, at 66 µs per scored word. That is not an
+algorithmic cost, it is an allocation cost: `SwipeScorer.score` builds a fresh 64-point ideal path
+per candidate, so a decode over 478 survivors allocates roughly 30 000 `SwipePoint` objects, and ART
+charges for every one. In order of expected gain:
+
+1. **Make scoring allocation-free** — reused flat `FloatArray`s instead of a `List<SwipePoint>` per
+   word. No behaviour change, and it is where four fifths of the time is.
+2. **Sweep `SAMPLE_COUNT` down from 64.** Both channels are linear in it, and the harness can say
+   what 32 costs in recall rather than anyone guessing.
+3. **Then re-measure here and set the cap from the measurement.** On today's code the p95 fits 50 ms
+   at roughly 41 000 words, and with headroom at nearer 20 000 — which for an inflected language is
+   thin enough that step 1 is worth doing before anyone accepts it.
+
+### Running it again
+
+Never with `./gradlew connectedDebugNoMinifyAndroidTest`: that task uninstalls the app under test
+when it finishes, which here is the keyboard someone is using, and it takes the data directory —
+settings, snippets, in-app dictionaries, this fixture and its report — with it. It did that once.
+
+```
+./gradlew assembleDebugNoMinify assembleDebugNoMinifyAndroidTest
+adb install -r app/build/outputs/apk/debugNoMinify/OldaKeyboard_<version>-debugNoMinify.apk
+adb install -r app/build/outputs/apk/androidTest/debugNoMinify/app-debugNoMinify-androidTest.apk
+adb push <fixture>/index.bin /data/local/tmp/swipe/index.bin
+adb shell "cat /data/local/tmp/swipe/index.bin | run-as cz.olda.keyboard.debug \
+    sh -c 'cat > /data/data/cz.olda.keyboard.debug/files/swipe/index.bin'"   # and gestures.json
+adb shell am instrument -w -e class helium314.keyboard.swipe.SwipeDecodeOnDeviceTest \
+    cz.olda.keyboard.debug.test/androidx.test.runner.AndroidJUnitRunner
+adb shell "run-as cz.olda.keyboard.debug cat /data/data/cz.olda.keyboard.debug/files/swipe/report.txt"
+```
+
+`run-as` is the route because the app's own external files directory is not readable by the app when
+`adb shell` wrote into it, and it works only because the build is debuggable. Afterwards, reinstall
+the variant that belongs on the phone and delete the fixture.
 
 ## What it is not
 

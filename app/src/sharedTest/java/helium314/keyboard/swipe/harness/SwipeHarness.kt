@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.swipe.harness
 
-import com.github.luben.zstd.ZstdInputStream
 import helium314.keyboard.swipe.IndexBuilder
 import helium314.keyboard.swipe.IndexedWord
 import helium314.keyboard.swipe.PruneStage
@@ -10,7 +9,7 @@ import helium314.keyboard.swipe.WordIndex
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
-import java.io.File
+import java.io.InputStream
 
 /**
  * What a run of the harness says.
@@ -87,17 +86,14 @@ object SwipeHarness {
 
     fun parse(text: String): List<RecordedGesture> = json.decodeFromString(text)
 
-    /**
-     * Reads a zstd-compressed batch straight from the compressed file.
-     *
-     * Streamed rather than read into a string first: a batch expands to tens of megabytes, and
-     * holding the whole JSON text *and* the parsed objects at once is the difference between a run
-     * that fits in a default heap and one that does not. Nothing is written beside the input, which
-     * is also how the licensed data stays out of this repository.
-     */
+    /** Streamed rather than read into a string first: a batch expands to tens of megabytes, and
+     *  holding the whole JSON text *and* the parsed objects at once is the difference between a run
+     *  that fits in a default heap and one that does not. */
     @OptIn(ExperimentalSerializationApi::class)
-    fun parseZst(file: File): List<RecordedGesture> =
-        ZstdInputStream(file.inputStream().buffered()).use { json.decodeFromStream(it) }
+    fun parse(stream: InputStream): List<RecordedGesture> = json.decodeFromStream(stream)
+
+    /** The other direction, for handing a slice of gestures to the on-device measurement. */
+    fun encode(records: List<RecordedGesture>): String = json.encodeToString(records)
 
     /**
      * The vocabulary a batch carries with it, as an index.

@@ -91,7 +91,7 @@ class SwipeHarnessTest {
         ZstdOutputStream(compressed.outputStream()).use { it.write(raw.toByteArray()) }
         assertTrue(compressed.length() > 0)
 
-        val parsed = SwipeHarness.parseZst(compressed)
+        val parsed = parseZstBatch(compressed)
         assertEquals(records.size, parsed.size)
         assertEquals("hey", parsed.first().targetWord)
     }
