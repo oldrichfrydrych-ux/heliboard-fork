@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.swipe
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * Which key a letter lives on.
+ *
+ * The interesting case is Czech: accented letters are popup keys over their base key, which is why
+ * swiping c-e-s-k-y can give `česky` at all. The map therefore treats a key's popups as the same
+ * key, and that one rule covers both the live keyboard and a recorded one.
+ */
+class KeyMapTest {
+    private val map = KeyMap(listOf(
+        KeyRect(0, 0, 10, 10) to listOf("c", "č", "ć"),
+        KeyRect(10, 0, 10, 10) to listOf("e", "é", "ě"),
+        KeyRect(20, 0, 10, 10) to listOf(" "),
+    ))
+
+    @Test fun aLetterIsFoundOnItsOwnKey() {
+        assertEquals(5f to 5f, map.centreOf('c'))
+    }
+
+    /** Czech accents are popups over their base key, which is why swiping c-e-s-k-y gives česky. */
+    @Test fun anAccentedLetterIsFoundOnItsBaseKey() {
+        assertEquals(5f to 5f, map.centreOf('č'))
+        assertEquals(15f to 5f, map.centreOf('ě'))
+    }
+
+    @Test fun matchingIgnoresCase() {
+        assertEquals(5f to 5f, map.centreOf('C'))
+    }
+
+    @Test fun aLetterNotOnTheLayoutIsNotFound() {
+        assertNull(map.centreOf('ж'))
+    }
+
+    /** Review Focus: a word the layout cannot spell can never be a candidate. */
+    @Test fun coversSaysWhetherEveryLetterIsOnTheLayout() {
+        // only c/č/ć and e/é/ě are on this fixture, so a word is covered exactly when it uses them
+        assertTrue(map.covers("čec"))
+        assertFalse(map.covers("žena"))
+    }
+
+    /** Review Focus: a space or a modifier is a key like any other to this map. */
+    @Test fun aNonLetterKeyIsStillAKey() {
+        assertEquals(25f to 5f, map.centreOf(' '))
+    }
+}
