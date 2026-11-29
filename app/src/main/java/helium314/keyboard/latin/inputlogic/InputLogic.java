@@ -29,6 +29,7 @@ import helium314.keyboard.compat.AppWorkarounds;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.event.InputTransaction;
 import helium314.keyboard.expander.ImmediateExpansion;
+import helium314.keyboard.expander.Snippet;
 import helium314.keyboard.expander.TextExpanderController;
 import helium314.keyboard.keyboard.Keyboard;
 import helium314.keyboard.keyboard.KeyboardElement;
@@ -886,8 +887,11 @@ public final class InputLogic {
                 // {@link KeyboardSwitcher#onEvent(Event)}, or {@link #onPressKey(int,int,boolean)} and {@link #onReleaseKey(int,boolean)}.
                 // We need to switch to the shortcut IME. This is handled by LatinIME since the
                 // input logic has no business with IME switching.
-            case KeyCode.EMOJI, KeyCode.TOGGLE_ONE_HANDED_MODE, KeyCode.SWITCH_ONE_HANDED_MODE, KeyCode.TOGGLE_FLOATING_WINDOW,
+            case KeyCode.EMOJI, KeyCode.SNIPPETS, KeyCode.TOGGLE_ONE_HANDED_MODE, KeyCode.SWITCH_ONE_HANDED_MODE, KeyCode.TOGGLE_FLOATING_WINDOW,
                  KeyCode.KEY_REPEAT: // can be configured on main layout using !code/-11000, and we shouldn't crash on this in debug mode
+                 // SNIPPETS, like EMOJI, is a panel the KeyboardState opens; there is nothing for
+                 // the input logic to do with it, and falling through to default() throws in a
+                 // debug build.
                 break;
             default:
                 if (KeyCode.INSTANCE.isModifier(keyCode))
@@ -1175,7 +1179,18 @@ public final class InputLogic {
         if (expansion == null) {
             return false;
         }
-        // Discard the composing text rather than committing it, then forget the word.
+        performExpansion(expansion);
+        return true;
+    }
+
+    /**
+     * Puts an expansion into the field: the one sequence by which a snippet reaches the text,
+     * whether its trigger was typed or its row was tapped in the snippets panel.
+     *
+     * The composing text is discarded rather than committed, and the composer forgotten, so the
+     * next separator cannot re-commit the trigger and nothing is learned from it.
+     */
+    private void performExpansion(final ImmediateExpansion expansion) {
         mConnection.setComposingText("", 1);
         mConnection.finishComposingText();
         resetComposingState(false /* alsoResetLastComposedWord */);
@@ -1192,7 +1207,44 @@ public final class InputLogic {
         // The edit is made, so the expander can now record where the cursor ended up; without
         // this the expansion cannot be reverted.
         TextExpanderController.expansionApplied(mConnection);
-        return true;
+    }
+
+    /** What the snippets panel narrows its list to: see
+     *  {@link TextExpanderController#panelQuery}. */
+    public String snippetQuery() {
+        return TextExpanderController.panelQuery(mConnection);
+    }
+
+    /**
+     * Inserts the snippet the user tapped in the snippets panel, replacing whatever part of it
+     * they had already typed.
+     *
+     * Called from outside {@link #onCodeInput}, so everything that method would have done around
+     * an insertion has to happen here: its own batch edit, a pending auto-space, the space state,
+     * the shift state and the suggestion strip. {@link #onTextInput} is the model — it is the
+     * other path that puts text in the field without a keystroke.
+     */
+    public void insertSnippet(final Snippet snippet) {
+        final ImmediateExpansion insertion = TextExpanderController.panelInsertion(
+                mConnection, mWordComposer.getTypedWord(), snippet, mLatinIME);
+        if (insertion == null) {
+            return;
+        }
+        final SettingsValues settingsValues = Settings.getValues();
+        mConnection.beginBatchEdit();
+        // A space the keyboard owes the field — after a picked suggestion, or punctuation with
+        // autospace — is owed before the snippet, not after whatever is typed next.
+        if (SpaceState.PHANTOM == mSpaceState) {
+            insertAutomaticSpaceIfOptionsAndTextAllow(settingsValues);
+        }
+        performExpansion(insertion);
+        mConnection.endBatchEdit();
+        // Space state must be updated before calling updateShiftState.
+        mSpaceState = SpaceState.NONE;
+        KeyboardSwitcher.getInstance().updateShiftState(
+                getCurrentAutoCapsState(settingsValues), getCurrentRecapitalizeState());
+        // The strip still holds suggestions for a trigger that is no longer in the field.
+        mLatinIME.mHandler.postUpdateSuggestionStrip(InputStyle.TYPING);
     }
 
     private boolean isCursorAtStartOrAfterSeparator(SettingsValues settingsValues) {
