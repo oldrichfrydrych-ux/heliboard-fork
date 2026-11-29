@@ -202,7 +202,11 @@ object TextExpanderController {
      */
     @JvmStatic
     fun panelQuery(connection: RichInputConnection): String = try {
-        SnippetPanel.query(connection.getTextBeforeCursor(MAX_LOOKBACK, 0) ?: "")
+        // With text selected there is nothing being typed, so there is no query: a tap then
+        // replaces the selection, as inserting text over a selection should, and takes no extra
+        // characters with it.
+        if (connection.hasSelection()) "" else
+            SnippetPanel.query(connection.getTextBeforeCursor(MAX_LOOKBACK, 0) ?: "")
     } catch (e: Throwable) {
         Log.e(TAG, "reading the panel's query failed, showing everything", e)
         ""
