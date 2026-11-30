@@ -72,9 +72,19 @@ class SwipeIndexService internal constructor(
 
     @Volatile private var current: WordIndex? = null
     @Volatile private var builtFor: String? = null
+    @Volatile private var buildState = SwipeBuildState.PREPARING
 
     /** The vocabulary, or null while there is not one yet. Never blocks, never builds. */
     fun index(): WordIndex? = current
+
+    /**
+     * Why there is no vocabulary, when there isn't one.
+     *
+     * The index alone cannot answer that: a gesture offers nothing whether the build has not
+     * started, is running, found no dictionary, or failed — but only one of those is worth telling
+     * the user about, and only one is a fault.
+     */
+    fun state(): SwipeBuildState = buildState
 
     /**
      * What the current set of dictionaries hashes to: each file's name, length and modification
@@ -112,12 +122,21 @@ class SwipeIndexService internal constructor(
 
     private fun loadOrBuild(wanted: String) {
         try {
+            val files = source.files()
+            if (files.isEmpty()) {
+                // Nothing is coming, and saying "preparing" would be a promise nothing can keep.
+                // Not cached and not published: importing a dictionary moves the fingerprint and
+                // the next refresh builds for real.
+                buildState = SwipeBuildState.NOTHING_TO_INDEX
+                return
+            }
             WordIndex.read(cacheFile, wanted)?.let {
                 publish(it, wanted)
+                buildState = SwipeBuildState.READY
                 return
             }
             var failed = false
-            val sources = source.files().mapNotNull { file ->
+            val sources = files.mapNotNull { file ->
                 // One bad dictionary must not cost the user every other one.
                 try {
                     source.wordsFrom(file)
@@ -134,9 +153,11 @@ class SwipeIndexService internal constructor(
                 // under the real fingerprint is read back and trusted on every later start, so a
                 // walk that failed once would never be attempted again -- gesture typing silently
                 // dead until the user re-imports a dictionary.
+                buildState = SwipeBuildState.FAILED
                 SwipeLog.error(TAG, "a dictionary failed to index; not caching this build")
                 return
             }
+            buildState = SwipeBuildState.READY
             try {
                 built.write(cacheFile, wanted)
             } catch (t: Throwable) {
@@ -144,6 +165,7 @@ class SwipeIndexService internal constructor(
                 SwipeLog.error(TAG, "could not persist the swipe index", t)
             }
         } catch (t: Throwable) {
+            buildState = SwipeBuildState.FAILED
             SwipeLog.error(TAG, "could not build the swipe index; gestures will offer nothing", t)
         }
     }

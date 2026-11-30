@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.swipe
+
+import org.junit.Test
+import java.io.File
+import java.util.concurrent.Executor
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * What the keyboard knows about its own vocabulary, and what it is therefore allowed to promise.
+ *
+ * Before this, the index was present or `null`, and `null` was made to carry four different
+ * meanings: not started yet, building, built from nothing, and every dictionary failed. The last
+ * two are the ones that strand the feature — a build that failed was still written to the cache
+ * under the real dictionary fingerprint, so it was read back and trusted on every later start and
+ * the walk was never attempted again.
+ */
+class SwipeBuildStateTest {
+
+    private class FakeDictionaries(private val files: List<File>) : DictionarySource {
+        override fun files(): List<File> = files
+        override fun wordsFrom(file: File): List<IndexedWord> =
+            listOf(IndexedWord(file.nameWithoutExtension, 1f))
+    }
+
+    /** One dictionary the walk cannot read, among others it can. */
+    private class FailingOn(
+        private val unreadable: String,
+        private val files: List<File>,
+    ) : DictionarySource {
+        override fun files(): List<File> = files
+        override fun wordsFrom(file: File): List<IndexedWord> {
+            if (file.name.startsWith(unreadable)) throw IllegalStateException("cannot read it")
+            return listOf(IndexedWord(file.nameWithoutExtension, 1f))
+        }
+    }
+
+    private val now = Executor { it.run() }
+
+    /** Stands in for a build still running: the work is accepted and never finishes. */
+    private val blocked = Executor { }
+
+    private fun dict(name: String): File =
+        File.createTempFile(name, ".dict").apply { deleteOnExit(); writeText(name) }
+
+    private fun cache(): File =
+        File.createTempFile("swipe-index", ".bin").apply { delete(); deleteOnExit() }
+
+    /**
+     * The defect this task exists for. `fromDictionaryFile` caught `Throwable` and returned an
+     * empty list, so a walk that could not run was indistinguishable from a dictionary with nothing
+     * worth indexing in it — and `SwipeIndexService`'s "do not cache a failed build" branch became
+     * unreachable from production code, tested only against a fake that throws where the real
+     * source could not.
+     *
+     * There is no native library on the JVM, so the walk genuinely cannot run here. It must say so.
+     */
+    @Test fun aWalkThatCannotRunDoesNotLookLikeAnEmptyDictionary() {
+        assertFailsWith<Throwable> { IndexBuilder.fromDictionaryFile(dict("main_cs")) }
+    }
+
+    @Test fun aBuildWithNoDictionariesAtAllSaysSoRatherThanFailing() {
+        val service = SwipeIndexService(FakeDictionaries(emptyList()), cache(), now)
+        service.refresh()
+        assertEquals(SwipeBuildState.NOTHING_TO_INDEX, service.state())
+    }
+
+    @Test fun oneUnreadableDictionaryStillIndexesTheOthersAndReportsFailed() {
+        val source = FailingOn("broken_xx", listOf(dict("main_cs"), dict("broken_xx")))
+        val service = SwipeIndexService(source, cache(), now)
+        service.refresh()
+        assertEquals(SwipeBuildState.FAILED, service.state())
+        assertTrue(
+            service.index()!!.words.any { it.word.startsWith("main_cs") },
+            "one bad dictionary cost the user a good one",
+        )
+    }
+
+    @Test fun aCleanBuildIsReady() {
+        val service = SwipeIndexService(FakeDictionaries(listOf(dict("main_cs"))), cache(), now)
+        service.refresh()
+        assertEquals(SwipeBuildState.READY, service.state())
+    }
+
+    @Test fun theStateIsPreparingBeforeAnythingIsPublished() {
+        val service = SwipeIndexService(FakeDictionaries(listOf(dict("main_cs"))), cache(), blocked)
+        service.refresh()
+        assertEquals(SwipeBuildState.PREPARING, service.state())
+    }
+
+    /**
+     * A regression guard, not a new behaviour: `WordIndex.read` reads the words sequentially, so a
+     * short file throws `EOFException` and is already rejected. Pinned because the states above are
+     * only honest if a half-written cache cannot be read back as a finished index.
+     */
+    @Test fun aTruncatedCacheFileIsNotTrustedAsAnIndex() {
+        val file = cache()
+        WordIndex(listOf(IndexedWord("ahoj", 1f))).write(file, "fp")
+        file.writeBytes(file.readBytes().dropLast(4).toByteArray())
+        assertNull(WordIndex.read(file, "fp"))
+    }
+}

@@ -156,18 +156,24 @@ object IndexBuilder {
      *
      * Slow by nature: trie order, two JNI calls and a full `WordProperty` per word. Never call it
      * on the UI thread.
+     *
+     * **Throws if the walk cannot run**, deliberately. It used to catch `Throwable` and return an
+     * empty list, which made an unreadable dictionary indistinguishable from one with nothing worth
+     * indexing — and emptiness is cached, so a dictionary that failed once stayed unswipeable for
+     * the life of the install. The one caller catches per file, so one bad dictionary still costs
+     * only itself; what it can no longer do is mistake the failure for an answer.
      */
     fun fromDictionaryFile(
         file: File,
         cap: Int = DEFAULT_CAP,
         blockOffensive: Boolean = true,
-    ): List<IndexedWord> = try {
+    ): List<IndexedWord> {
         val header = DictionaryInfoUtils.getDictionaryFileHeaderOrNull(file) ?: return emptyList()
         val locale = header.mLocaleString.constructLocale()
         val dict = BinaryDictionary(
             file.absolutePath, 0, file.length(), false, locale, header.mIdString, false
         )
-        try {
+        return try {
             if (!dict.isValidDictionary) return emptyList()
             val scriptHasCases = ScriptUtils.scriptSupportsUppercase(locale)
             val collector = BoundedTop(cap)
@@ -187,11 +193,8 @@ object IndexBuilder {
             collector.result()
         } finally {
             // Closed on every path: a throw here used to leak the native handle and the mmap for
-            // the life of the process, and the catch below swallowed the throw.
+            // the life of the process, and the catch that used to be below swallowed the throw.
             dict.close()
         }
-    } catch (t: Throwable) {
-        SwipeLog.error(TAG, "could not walk dictionary ${file.name}", t)
-        emptyList()
     }
 }

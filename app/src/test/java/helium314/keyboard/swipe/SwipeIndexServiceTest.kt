@@ -90,10 +90,31 @@ class SwipeIndexServiceTest {
 
     /** Review Focus 5: no dictionaries at all is "ready, and empty" rather than "never ready",
      *  so a caller can tell the two apart. */
-    @Test fun noDictionariesGiveAnEmptyIndexRatherThanNull() {
+    /**
+     * No dictionaries is a **state**, not an empty vocabulary.
+     *
+     * This used to assert an empty index rather than null, so callers would not have to null-check.
+     * Publishing an empty index also sets `builtFor`, though, which makes every later `refresh()`
+     * in the process return early — emptiness cached in memory, which is the failure the design's
+     * goal 3 exists to remove. The index stays null, the state says why, and the engine already
+     * answers a null index with no candidates.
+     */
+    @Test fun noDictionariesLeaveNoIndexAndSayWhy() {
         val service = SwipeIndexService(FakeDictionaries(emptyList()), cache(), now)
         service.refresh()
-        assertEquals(0, assertNotNull(service.index()).words.size)
+        assertNull(service.index())
+        assertEquals(SwipeBuildState.NOTHING_TO_INDEX, service.state())
+    }
+
+    /** And it is not remembered as an answer: importing a dictionary later still gets a build. */
+    @Test fun aDictionaryArrivingAfterAnEmptyStartIsStillIndexed() {
+        val source = FakeDictionaries(emptyList())
+        val service = SwipeIndexService(source, cache(), now)
+        service.refresh()
+        source.files = listOf(dict("main_cs", "one"))
+        service.refresh()
+        assertEquals(SwipeBuildState.READY, service.state())
+        assertNotNull(service.index())
     }
 
     @Test fun aDictionaryThatCannotBeWalkedIsSkippedRatherThanFailingTheBuild() {

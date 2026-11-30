@@ -75,6 +75,14 @@ object SwipeTyping {
     fun engine(): SwipeEngine = builtIn
 
     /**
+     * Why gestures are offering nothing, for the settings screen to say.
+     *
+     * `PREPARING` before [start] — in a process where the keyboard has never run, nothing has been
+     * built yet, and "preparing" is the honest answer rather than a fault.
+     */
+    fun state(): SwipeBuildState = service?.state() ?: SwipeBuildState.PREPARING
+
+    /**
      * Which engine the user picked.
      *
      * Read per gesture rather than cached: `SharedPreferences` is an in-memory map once loaded, so
