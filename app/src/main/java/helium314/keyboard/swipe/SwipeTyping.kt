@@ -50,6 +50,21 @@ object SwipeTyping {
         started.refresh()
     }
 
+    /** Asked once per process, from every keyboard appearance. */
+    private val buildRequested = Once()
+
+    /**
+     * The keyboard has become visible.
+     *
+     * This is the moment the index build is asked for, and not `onCreate`: from API 31 an app may
+     * only start a foreground service while it is in a state the platform considers foreground, and
+     * a showing keyboard is the closest an IME comes to one. Fires on every appearance — dozens of
+     * times an hour — so the ask is latched.
+     */
+    fun onKeyboardShown(context: Context) {
+        buildRequested.run { SwipeIndexBuildService.requestBuild(context.applicationContext) }
+    }
+
     /** Called when the installed dictionaries may have changed. Does nothing unless they really
      *  have — the fingerprint decides. */
     fun refresh() {

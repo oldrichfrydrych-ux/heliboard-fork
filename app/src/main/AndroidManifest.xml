@@ -13,6 +13,11 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WRITE_USER_DICTIONARY" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- The one-off gesture typing vocabulary build. It walks every word of every installed
+         dictionary, 275 seconds per dictionary on the phone this was measured on, and the native
+         walk cannot be resumed — so it must not be killed partway. No INTERNET here or anywhere. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application android:label="@string/english_ime_name"
             android:name="helium314.keyboard.latin.App"
@@ -48,6 +53,17 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
             </intent-filter>
             <meta-data android:name="android.view.textservice.scs"
                     android:resource="@xml/spellchecker" />
+        </service>
+
+        <!-- specialUse rather than dataSync, which is runtime-capped from API 35, or shortService,
+             which caps below the measured 275-second walk. Play's justification review does not
+             apply: this app is never published. -->
+        <service android:name="helium314.keyboard.swipe.SwipeIndexBuildService"
+                 android:exported="false"
+                 android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="swipe_index_build" />
         </service>
 
         <!-- Activities -->

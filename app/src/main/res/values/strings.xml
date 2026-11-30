@@ -186,6 +186,11 @@
     <string name="swipe_engine_auto">Automatic</string>
     <string name="swipe_engine_native">Sideloaded library only</string>
     <string name="swipe_engine_builtin">Built in only</string>
+    <!-- Notification channel for the one-off background build of the gesture typing vocabulary. -->
+    <string name="swipe_index_channel">Gesture typing setup</string>
+    <!-- Shown while the gesture typing vocabulary is being built. No progress or estimate: the
+         per-word cost varies about threefold across the dictionary, so any estimate would be wrong. -->
+    <string name="swipe_index_preparing">Preparing gesture typing</string>
     <string name="gesture_input">Enable gesture typing</string>
     <!-- Description for "gesture_input" option. The user can input a word by tracing the letters of a word without releasing the finger from the screen.-->
     <string name="gesture_input_summary">Input a word by sliding through the letters</string>

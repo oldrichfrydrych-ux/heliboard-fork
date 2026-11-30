@@ -16,6 +16,15 @@ import helium314.keyboard.latin.utils.Log
  * the keyboard's logger directly.
  */
 internal object SwipeLog {
+    /** For the one thing in this package worth saying when nothing went wrong: that the build
+     *  service got its foreground start. The device log is the only proof that exists. */
+    fun info(tag: String, message: String) {
+        try {
+            Log.i(tag, message)
+        } catch (_: Throwable) {
+        }
+    }
+
     fun error(tag: String, message: String, t: Throwable? = null) {
         try {
             if (t == null) Log.e(tag, message) else Log.e(tag, message, t)

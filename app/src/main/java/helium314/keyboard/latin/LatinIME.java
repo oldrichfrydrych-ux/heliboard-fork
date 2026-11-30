@@ -941,6 +941,7 @@ public class LatinIME extends InputMethodService implements
             mKeyboardSwitcher.onWindowShown();
             setNavigationBarColor();
             workaroundForHuaweiStatusBarIssue();
+            SwipeTyping.INSTANCE.onKeyboardShown(this);
         }
     }
 
