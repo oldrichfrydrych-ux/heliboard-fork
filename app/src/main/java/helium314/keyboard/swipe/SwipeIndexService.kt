@@ -8,6 +8,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Where the vocabulary comes from, and the one seam that keeps the native walk testable.
@@ -103,24 +104,75 @@ class SwipeIndexService internal constructor(
     }
 
     /**
-     * Makes sure the index matches the dictionaries, loading or building it in the background.
+     * One walk at a time.
      *
-     * Does nothing when the vocabulary has not moved since the last build, so it is safe to call on
-     * every start and whenever a dictionary changes. All the I/O — the cache read included — happens
-     * on the executor, so no caller ever waits.
+     * [buildBlocking] has two callers that know nothing about each other — the build service and
+     * the executor behind [refresh] — and the job is 275 seconds over a hundred thousand words.
+     * Running it twice at once would double the time and the memory for nothing.
      */
-    fun refresh() {
-        // Everything, the fingerprint included, on the executor. Computing it means listing the
-        // dictionary directories, a `stat` per file and a SHA-256 provider lookup, and the caller
-        // is `LatinIME.onCreate` on the main thread.
+    private val building = AtomicBoolean(false)
+
+    /**
+     * Publishes the cached index if there is one for the dictionaries now installed, and **never
+     * walks a dictionary**.
+     *
+     * This is what starting the keyboard does. It used to build, which meant the 275-second walk
+     * began on a daemon thread during `onCreate` — before the keyboard was visible, and so before
+     * anything could ask for a foreground service to protect it. Loading a cache is milliseconds;
+     * building is minutes, and minutes belong to the service.
+     *
+     * All the I/O, the fingerprint included, happens on the executor: computing it lists the
+     * dictionary directories and stats every file, and the caller is on the main thread.
+     */
+    fun loadCached() {
         executor.execute {
-            val wanted = fingerprint()
-            if (builtFor == wanted && current != null) return@execute
-            loadOrBuild(wanted)
+            try {
+                val wanted = fingerprint()
+                if (builtFor == wanted && current != null) return@execute
+                WordIndex.read(cacheFile, wanted)?.let {
+                    publish(it, wanted)
+                    buildState = SwipeBuildState.READY
+                }
+            } catch (t: Throwable) {
+                SwipeLog.error(TAG, "could not load the cached swipe index", t)
+            }
         }
     }
 
-    private fun loadOrBuild(wanted: String) {
+    /**
+     * Builds the index **on the calling thread**, returning whether there was anything to do.
+     *
+     * For the build service, whose whole purpose is to be the thread that holds this work while
+     * Android leaves it alone. False means the service can stop: the vocabulary is already
+     * current, there are no dictionaries, or another walk is in flight.
+     */
+    internal fun buildBlocking(): Boolean {
+        if (!building.compareAndSet(false, true)) return false
+        return try {
+            val wanted = fingerprint()
+            if (builtFor == wanted && current != null) false else loadOrBuild(wanted)
+        } catch (t: Throwable) {
+            buildState = SwipeBuildState.FAILED
+            SwipeLog.error(TAG, "could not build the swipe index", t)
+            false
+        } finally {
+            building.set(false)
+        }
+    }
+
+    /**
+     * Builds in the background, for when the installed dictionaries may have changed.
+     *
+     * The unprotected path: a walk here is on a daemon thread in a process Android kills freely.
+     * It is the fallback for when the build service cannot be asked for, and what the keyboard did
+     * everywhere before the service existed.
+     */
+    fun refresh() {
+        executor.execute { buildBlocking() }
+    }
+
+    /** True when a build happened, false when there was nothing to do. */
+    private fun loadOrBuild(wanted: String): Boolean {
         try {
             val files = source.files()
             if (files.isEmpty()) {
@@ -128,12 +180,12 @@ class SwipeIndexService internal constructor(
                 // Not cached and not published: importing a dictionary moves the fingerprint and
                 // the next refresh builds for real.
                 buildState = SwipeBuildState.NOTHING_TO_INDEX
-                return
+                return false
             }
             WordIndex.read(cacheFile, wanted)?.let {
                 publish(it, wanted)
                 buildState = SwipeBuildState.READY
-                return
+                return true
             }
             var failed = false
             val sources = files.mapNotNull { file ->
@@ -155,7 +207,7 @@ class SwipeIndexService internal constructor(
                 // dead until the user re-imports a dictionary.
                 buildState = SwipeBuildState.FAILED
                 SwipeLog.error(TAG, "a dictionary failed to index; not caching this build")
-                return
+                return true
             }
             buildState = SwipeBuildState.READY
             try {
@@ -164,9 +216,11 @@ class SwipeIndexService internal constructor(
                 // A cache we could not write costs a slow next start, nothing more.
                 SwipeLog.error(TAG, "could not persist the swipe index", t)
             }
+            return true
         } catch (t: Throwable) {
             buildState = SwipeBuildState.FAILED
             SwipeLog.error(TAG, "could not build the swipe index; gestures will offer nothing", t)
+            return true
         }
     }
 

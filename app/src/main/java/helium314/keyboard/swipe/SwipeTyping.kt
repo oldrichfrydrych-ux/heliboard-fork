@@ -38,8 +38,14 @@ object SwipeTyping {
      *  buckets and the cached path lengths that a gesture depends on being warm. */
     private val builtIn = BuiltInSwipeEngine { service?.index() }
 
-    /** Starts the vocabulary building, once per process. Returns immediately; the build happens on
-     *  its own thread and the index appears when it is ready. */
+    /**
+     * Loads the vocabulary, once per process. Returns immediately.
+     *
+     * **Loads, not builds.** A cached index is milliseconds; building one is 275 seconds per
+     * dictionary, and this runs in `onCreate`, before the keyboard is visible — too early for
+     * anything to ask Android for a foreground service to protect that walk. The walk belongs to
+     * [onKeyboardShown] and the build service.
+     */
     fun start(context: Context) {
         if (service != null) return
         val application = context.applicationContext
@@ -47,7 +53,7 @@ object SwipeTyping {
         // The engine prepares the new index on the index thread, not inside the first gesture.
         val started = SwipeIndexService(application) { builtIn.warm(it) }
         service = started
-        started.refresh()
+        started.loadCached()
     }
 
     /** Asked once per process, from every keyboard appearance. */
@@ -62,14 +68,29 @@ object SwipeTyping {
      * times an hour — so the ask is latched.
      */
     fun onKeyboardShown(context: Context) {
-        buildRequested.run { SwipeIndexBuildService.requestBuild(context.applicationContext) }
+        buildRequested.run { askForABuild(context.applicationContext) }
     }
 
     /** Called when the installed dictionaries may have changed. Does nothing unless they really
-     *  have — the fingerprint decides. */
+     *  have — the fingerprint decides, inside the build. Not latched: a dictionary that changes
+     *  mid-process is new work, however many times the keyboard has been shown. */
     fun refresh() {
-        service?.refresh()
+        appContext?.let { askForABuild(it) }
     }
+
+    /**
+     * The service if it will take the work, this process's own thread if it will not.
+     *
+     * The fallback is what the keyboard did before the service existed — a daemon thread Android
+     * may kill at any moment — so a device that refuses foreground services is no worse off than
+     * it was, rather than left without a vocabulary entirely.
+     */
+    private fun askForABuild(application: Context) {
+        if (!SwipeIndexBuildService.requestBuild(application)) service?.refresh()
+    }
+
+    /** Runs one build on the caller's thread, for the build service. True when there was work. */
+    internal fun buildNow(): Boolean = service?.buildBlocking() ?: false
 
     /** The engine, which offers nothing until there is a vocabulary. */
     fun engine(): SwipeEngine = builtIn

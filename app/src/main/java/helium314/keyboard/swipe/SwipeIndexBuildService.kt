@@ -44,15 +44,32 @@ class SwipeIndexBuildService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Foreground first, and within a few seconds of the start, or the platform kills us for
+        // not doing it. That means a start with no work to do still shows the notification for as
+        // long as the fingerprint check takes; deciding first and going foreground afterwards
+        // would race that deadline.
         if (goForeground()) {
             SwipeLog.info(TAG, "running in the foreground")
         } else {
-            // A background build would be killed; pretending otherwise is the failure this
-            // service exists to remove, wearing a new hat.
-            SwipeLog.error(TAG, "Android refused the foreground start; not building")
+            // Build anyway, unprotected. The alternative — not building — means no vocabulary ever
+            // on a device that refuses the foreground start, which is worse than today's daemon
+            // thread rather than better.
+            SwipeLog.error(TAG, "no foreground start; building unprotected")
         }
-        stopSelf()
+        Thread({ build() }, "swipe-index-service").apply { isDaemon = false }.start()
         return START_NOT_STICKY
+    }
+
+    private fun build() {
+        try {
+            val worked = SwipeTyping.buildNow()
+            SwipeLog.info(TAG, if (worked) "the index build finished" else "nothing to build")
+        } catch (t: Throwable) {
+            SwipeLog.error(TAG, "the index build failed", t)
+        } finally {
+            // Never outlive the work (the design's battery anti-goal).
+            stopSelf()
+        }
     }
 
     /**
@@ -103,21 +120,29 @@ class SwipeIndexBuildService : Service() {
         private const val CHANNEL_ID = "swipe_index_build"
         private const val NOTIFICATION_ID = 0x5717
 
-        /** Asks for a build. Never throws: the caller is `onWindowShown`, on the main thread, and
-         *  an exception there takes the keyboard down with it. */
-        fun requestBuild(context: Context) = requestBuild {
+        /**
+         * Asks for a build, returning whether the ask landed.
+         *
+         * Never throws: the caller is `onWindowShown`, on the main thread, and an exception there
+         * takes the keyboard down with it. False means the caller should fall back to building on
+         * its own thread — unprotected, but better than no vocabulary at all.
+         *
+         * A true is not a promise that the service ran in the foreground, only that the platform
+         * accepted the start. Nothing synchronous can tell us more.
+         */
+        fun requestBuild(context: Context): Boolean = requestBuild {
             val intent = Intent(context, SwipeIndexBuildService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
             else context.startService(intent)
         }
 
         /** The catch, separated from the Android call so it can be tested without a framework. */
-        internal fun requestBuild(start: () -> Unit) {
-            try {
-                start()
-            } catch (t: Throwable) {
-                SwipeLog.error(TAG, "could not ask for an index build", t)
-            }
+        internal fun requestBuild(start: () -> Unit): Boolean = try {
+            start()
+            true
+        } catch (t: Throwable) {
+            SwipeLog.error(TAG, "could not ask for an index build", t)
+            false
         }
     }
 }

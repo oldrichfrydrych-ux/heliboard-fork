@@ -2,7 +2,15 @@
 package helium314.keyboard.swipe
 
 import org.junit.Test
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -35,6 +43,16 @@ class SwipeIndexBuildServiceTest {
         assertTrue(attempted, "the start was never attempted, so nothing was proven")
     }
 
+    /**
+     * And it says so, because the caller falls back to building on its own thread when the ask did
+     * not land. Without that, a device which refuses foreground services gets no vocabulary at all
+     * — worse than the daemon thread this replaced, not better.
+     */
+    @Test fun aRefusedAskIsReportedSoTheCallerCanFallBack() {
+        assertFalse(SwipeIndexBuildService.requestBuild { throw IllegalStateException("no") })
+        assertTrue(SwipeIndexBuildService.requestBuild { })
+    }
+
     /** `onWindowShown` fires on every keyboard appearance — dozens of times an hour. One build. */
     @Test fun theBuildIsAskedForOnceHoweverOftenTheKeyboardAppears() {
         val once = Once()
@@ -59,5 +77,96 @@ class SwipeIndexBuildServiceTest {
         runCatching { once.run { asked++; throw IllegalStateException("refused") } }
         once.run { asked++ }
         assertEquals(1, asked, "the latch reopened after a failure")
+    }
+
+    // ------- what the service runs, and what starting the keyboard runs -------
+
+    private class CountingDictionaries(
+        var files: List<File>,
+        private val beforeEachWalk: () -> Unit = {},
+    ) : DictionarySource {
+        val walks = AtomicInteger(0)
+        override fun files(): List<File> = files
+        override fun wordsFrom(file: File): List<IndexedWord> {
+            beforeEachWalk()
+            walks.incrementAndGet()
+            return listOf(IndexedWord(file.nameWithoutExtension, 1f))
+        }
+    }
+
+    private val now = Executor { it.run() }
+
+    private fun dict(name: String): File =
+        File.createTempFile(name, ".dict").apply { deleteOnExit(); writeText(name) }
+
+    private fun cache(): File =
+        File.createTempFile("swipe-index", ".bin").apply { delete(); deleteOnExit() }
+
+    /**
+     * The reason this task exists. `SwipeTyping.start()` used to call `refresh()`, which began the
+     * 275-second walk on a daemon thread at `onCreate` — before `onWindowShown`, so by the time the
+     * service could ask for the work, the unprotected walk already owned it and the service would
+     * find nothing to do. Starting must load a cached index and nothing more.
+     */
+    @Test fun startingTheKeyboardLoadsTheCacheAndNeverWalks() {
+        val source = CountingDictionaries(listOf(dict("main_cs")))
+        val service = SwipeIndexService(source, cache(), now)
+        service.loadCached()
+        assertEquals(0, source.walks.get(), "starting the keyboard walked a dictionary")
+        assertNull(service.index())
+    }
+
+    @Test fun aCachedIndexIsLoadedWithoutWalking() {
+        val source = CountingDictionaries(listOf(dict("main_cs")))
+        val cacheFile = cache()
+        SwipeIndexService(source, cacheFile, now).buildBlocking()
+        val walksAfterBuild = source.walks.get()
+
+        val restarted = SwipeIndexService(source, cacheFile, now)
+        restarted.loadCached()
+        assertNotNull(restarted.index(), "the cache was not loaded")
+        assertEquals(walksAfterBuild, source.walks.get(), "a cached index was walked again")
+    }
+
+    @Test fun aBuildWithNothingToDoReportsSoSoTheServiceCanStop() {
+        val service = SwipeIndexService(CountingDictionaries(emptyList()), cache(), now)
+        assertFalse(service.buildBlocking())
+    }
+
+    @Test fun aBuildWithWorkReportsThatItDidIt() {
+        val service = SwipeIndexService(CountingDictionaries(listOf(dict("main_cs"))), cache(), now)
+        assertTrue(service.buildBlocking())
+    }
+
+    @Test fun anIndexAlreadyBuiltIsNotWalkedAgain() {
+        val source = CountingDictionaries(listOf(dict("main_cs")))
+        val service = SwipeIndexService(source, cache(), now)
+        service.buildBlocking()
+        assertFalse(service.buildBlocking(), "a second build claimed to have work")
+        assertEquals(1, source.walks.get())
+    }
+
+    /**
+     * The design's anti-goal: two walks at once. The service and the existing executor are two
+     * entry points to one 275-second job over a hundred thousand words, and running both would
+     * double the memory and the time for no gain.
+     */
+    @Test fun aSecondBuildWhileOneIsRunningDoesNotWalkAgain() {
+        val walkStarted = CountDownLatch(1)
+        val releaseWalk = CountDownLatch(1)
+        val source = CountingDictionaries(listOf(dict("main_cs"))) {
+            walkStarted.countDown()
+            releaseWalk.await(5, TimeUnit.SECONDS)
+        }
+        val service = SwipeIndexService(source, cache(), now)
+
+        val first = Thread { service.buildBlocking() }.apply { start() }
+        assertTrue(walkStarted.await(5, TimeUnit.SECONDS), "the first walk never started")
+        val second = service.buildBlocking()
+        releaseWalk.countDown()
+        first.join(5_000)
+
+        assertFalse(second, "a second walk ran while the first was still going")
+        assertEquals(1, source.walks.get())
     }
 }
