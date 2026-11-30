@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.swipe
 
+import helium314.keyboard.latin.R
 import org.junit.Test
 import java.io.File
 import java.util.concurrent.Executor
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -89,6 +91,26 @@ class SwipeBuildStateTest {
         val service = SwipeIndexService(FakeDictionaries(listOf(dict("main_cs"))), cache(), blocked)
         service.refresh()
         assertEquals(SwipeBuildState.PREPARING, service.state())
+    }
+
+    @Test fun everyStateHasSomethingToSay() {
+        SwipeBuildState.entries.forEach {
+            assertNotEquals(0, it.messageRes(), "$it has nothing to tell the user")
+        }
+    }
+
+    /**
+     * The design's anti-goal: a message that promises a feature which is not coming. "Preparing"
+     * is a promise, so only the state that can keep it may make it.
+     */
+    @Test fun onlyPreparingPromisesThatGestureTypingIsComing() {
+        assertEquals(R.string.swipe_index_preparing, SwipeBuildState.PREPARING.messageRes())
+        SwipeBuildState.entries.filter { it != SwipeBuildState.PREPARING }.forEach {
+            assertNotEquals(
+                R.string.swipe_index_preparing, it.messageRes(),
+                "$it promises gesture typing is coming when it is not",
+            )
+        }
     }
 
     /**
