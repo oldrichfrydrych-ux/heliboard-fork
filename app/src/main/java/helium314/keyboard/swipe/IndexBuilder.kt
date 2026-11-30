@@ -46,14 +46,37 @@ object IndexBuilder {
      * whether this feature is good — only whether it is smooth.
      *
      * **It does not bound build time.** Walking the dictionary visits every word whatever the cap;
-     * on this phone that is 275 seconds for one 15 MB dictionary, which is the feature's real
-     * problem and needs its own work.
+     * on this phone that is 275 seconds for one 15 MB dictionary, which is why the walk now runs in
+     * a foreground service.
+     *
+     * **The table predates [BEST_FIRST].** It was measured when ties were broken by heap layout,
+     * and the cut at 100 000 is almost all ties — so the explicit tie-break changes *which*
+     * equally-probable words survive, and these recall figures are no longer reproducible from this
+     * code. The latency figures are unaffected, since they depend on how many words are scored and
+     * not on which. Re-measuring needs the recorded gesture set, whose location was lost with the
+     * git-ignored pointer; `SwipeIndexOnDeviceTest` runs it in one command once that is restored.
      */
     const val DEFAULT_CAP = 100_000
 
     /** Rarer than this and the dictionary's own tail is mostly noise — upstream's walk uses the
      *  same floor, with the same comment about unknown and rare words. */
     private const val MIN_PROBABILITY = 2
+
+    /**
+     * The order the cap is applied in: most probable first, and **among equals the
+     * alphabetically first word**.
+     *
+     * The tie-break is not cosmetic. The Czech dictionary carries about 253 distinct probability
+     * values across 3.15 million words, so the cut at [DEFAULT_CAP] is almost entirely ties — and
+     * comparing on probability alone left which of them survived to `PriorityQueue`'s internal
+     * layout. Two builds of one dictionary could keep different vocabularies, which makes a
+     * measured recall figure unreproducible and "the index" an ambiguous thing to talk about.
+     */
+    private val BEST_FIRST: Comparator<Pair<String, Int>> =
+        compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first }
+
+    /** [BEST_FIRST] reversed, so a bounded heap's head is the entry a better candidate evicts. */
+    private val WORST_FIRST: Comparator<Pair<String, Int>> = BEST_FIRST.reversed()
 
     /**
      * Whether an entry belongs in the index.
@@ -87,17 +110,19 @@ object IndexBuilder {
      * does.
      */
     class BoundedTop(private val cap: Int) {
-        private val heap = PriorityQueue<Pair<String, Int>>(
-            maxOf(1, minOf(cap, 1024)), compareBy { it.second }
-        )
+        private val heap = PriorityQueue(maxOf(1, minOf(cap, 1024)), WORST_FIRST)
 
         fun add(word: String, probability: Int) {
             if (cap <= 0) return
+            val candidate = word to probability
             if (heap.size < cap) {
-                heap.add(word to probability)
-            } else if ((heap.peek()?.second ?: Int.MIN_VALUE) < probability) {
+                heap.add(candidate)
+                return
+            }
+            val worst = heap.peek() ?: return
+            if (WORST_FIRST.compare(worst, candidate) < 0) {
                 heap.poll()
-                heap.add(word to probability)
+                heap.add(candidate)
             }
         }
 
@@ -111,7 +136,7 @@ object IndexBuilder {
      */
     fun fromProbabilities(words: List<Pair<String, Int>>, cap: Int): List<IndexedWord> {
         if (words.isEmpty() || cap <= 0) return emptyList()
-        val kept = words.sortedByDescending { it.second }.take(cap)
+        val kept = words.sortedWith(BEST_FIRST).take(cap)
         val size = kept.size
         return kept.mapIndexed { rank, (word, _) ->
             IndexedWord(word, if (size == 1) 1f else 1f - rank.toFloat() / (size - 1))
@@ -140,9 +165,11 @@ object IndexBuilder {
                 if (current == null || word.prior > current) best[word.word] = word.prior
             }
         }
+        // Same tie-break as BEST_FIRST, for the same reason: this is where the final cut happens,
+        // and sorting by prior alone left ties to HashMap iteration order.
         return WordIndex(
             best.map { IndexedWord(it.key, it.value) }
-                .sortedByDescending { it.prior }
+                .sortedWith(compareByDescending<IndexedWord> { it.prior }.thenBy { it.word })
                 .take(cap)
         )
     }

@@ -128,4 +128,37 @@ class IndexBuilderTest {
         assertEquals(words.maxByOrNull { it.second }!!.first, index.words.first().word)
         assertEquals(1f, index.words.first().prior)
     }
+
+    /**
+     * Which words survive the cap must not depend on heap layout.
+     *
+     * The Czech dictionary has about **253 distinct probability values across 3.15 million words**,
+     * so at the 100 000-word cap the cut is almost entirely ties — and `BoundedTop` compared on
+     * probability alone, leaving the eviction order to `PriorityQueue`'s internals. Two builds of
+     * the same dictionary could keep different vocabularies, which makes the measured recall
+     * figures unreproducible and "the same index" meaningless.
+     */
+    @Test fun theSameWordsAtTheSameProbabilityAlwaysSurviveTheCap() {
+        val words = (1..200).map { "w%03d".format(it) to 7 } // every probability identical
+        val forward = IndexBuilder.BoundedTop(10).apply { words.forEach { add(it.first, it.second) } }
+        val backward = IndexBuilder.BoundedTop(10)
+            .apply { words.reversed().forEach { add(it.first, it.second) } }
+        assertEquals(forward.result().map { it.word }, backward.result().map { it.word })
+    }
+
+    /** And the tie is broken by the word, so the kept set is nameable and not just consistent. */
+    @Test fun aTieIsBrokenByTheWordItself() {
+        val top = IndexBuilder.BoundedTop(3)
+        listOf("delta", "alpha", "charlie", "bravo").forEach { top.add(it, 7) }
+        assertEquals(listOf("alpha", "bravo", "charlie"), top.result().map { it.word })
+    }
+
+    /** A higher probability still wins over any tie-break. */
+    @Test fun probabilityStillOutranksTheWord() {
+        val top = IndexBuilder.BoundedTop(2)
+        top.add("zulu", 200)
+        top.add("alpha", 3)
+        top.add("bravo", 100)
+        assertEquals(listOf("zulu", "bravo"), top.result().map { it.word })
+    }
 }
