@@ -63,17 +63,31 @@ object IndexBuilder {
     private const val MIN_PROBABILITY = 2
 
     /**
-     * The order the cap is applied in: most probable first, and **among equals the
-     * alphabetically first word**.
+     * The order the cap is applied in: most probable first, ties broken **by the word's hash**.
      *
      * The tie-break is not cosmetic. The Czech dictionary carries about 253 distinct probability
      * values across 3.15 million words, so the cut at [DEFAULT_CAP] is almost entirely ties — and
      * comparing on probability alone left which of them survived to `PriorityQueue`'s internal
      * layout. Two builds of one dictionary could keep different vocabularies, which makes a
      * measured recall figure unreproducible and "the index" an ambiguous thing to talk about.
+     *
+     * **The bias problem is not solved yet.** Comparing strings orders by UTF-16 code unit, and
+     * every Czech diacritic sits above `z` — á, č, ě, í, ř, š, ť, ů, ž. Since the cut is almost all
+     * ties, ordering by the word evicts every accented word at the boundary probability, in a
+     * vocabulary built mainly for Czech: reproducible and wrong, where the old heap order was
+     * arbitrary but even-handed.
+     *
+     * Hashing first was the obvious answer and **it does not work**: `String.hashCode` is
+     * `c₀·31ⁿ⁻¹ + c₁·31ⁿ⁻² + …`, so for words of equal length it preserves first-character order
+     * exactly — `"ž00"` hashes to 368 638 while every `"a.."` word of that length lands below
+     * 95 000. The hash is kept here only because it is no worse than the word, and
+     * `theTieBreakDoesNotEvictEveryAccentedWord` fails against it, naming the gap. A real fix needs
+     * an avalanching mix (a murmur-style finalizer over the hash) or a locale `Collator`.
      */
     private val BEST_FIRST: Comparator<Pair<String, Int>> =
-        compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first }
+        compareByDescending<Pair<String, Int>> { it.second }
+            .thenBy { it.first.hashCode() }
+            .thenBy { it.first }
 
     /** [BEST_FIRST] reversed, so a bounded heap's head is the entry a better candidate evicts. */
     private val WORST_FIRST: Comparator<Pair<String, Int>> = BEST_FIRST.reversed()
@@ -165,11 +179,16 @@ object IndexBuilder {
                 if (current == null || word.prior > current) best[word.word] = word.prior
             }
         }
-        // Same tie-break as BEST_FIRST, for the same reason: this is where the final cut happens,
-        // and sorting by prior alone left ties to HashMap iteration order.
+        // Same tie-break as BEST_FIRST, for the same reasons: this is where the final cut happens,
+        // sorting by prior alone left ties to HashMap iteration order, and sorting by the word
+        // would evict every accented word at the boundary.
         return WordIndex(
             best.map { IndexedWord(it.key, it.value) }
-                .sortedWith(compareByDescending<IndexedWord> { it.prior }.thenBy { it.word })
+                .sortedWith(
+                    compareByDescending<IndexedWord> { it.prior }
+                        .thenBy { it.word.hashCode() }
+                        .thenBy { it.word }
+                )
                 .take(cap)
         )
     }

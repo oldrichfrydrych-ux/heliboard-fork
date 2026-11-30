@@ -79,6 +79,48 @@ class SwipeIndexBuildServiceTest {
         assertEquals(1, asked, "the latch reopened after a failure")
     }
 
+    // ------- what a start does -------
+
+    /**
+     * `startForegroundService` creates an obligation: the service must enter the foreground within
+     * a few seconds or the platform throws into the app's main thread and kills the process.
+     * **Catching the refusal from `startForeground` does not discharge that obligation** — only
+     * stopping the service does. Building unprotected while the obligation stands means the
+     * keyboard vanishes from under the user's finger a few seconds later, and because the latch is
+     * per process, it repeats on every appearance: a crash loop.
+     */
+    @Test fun aRefusedForegroundStartStopsTheServiceBeforeBuilding() {
+        assertEquals(
+            SwipeIndexBuildService.Start.BUILD_AFTER_STOPPING,
+            SwipeIndexBuildService.startFor(foreground = false, alreadyBuilding = false),
+        )
+    }
+
+    /**
+     * And a start that arrives while a walk is in flight must leave the service alone. `stopSelf()`
+     * stops it unconditionally, which would destroy the notification and the foreground status
+     * while the walk carried on for minutes in a process Android may now kill — the exact thing
+     * this service exists to prevent. Routine trigger: `refresh()` is unlatched, so importing a
+     * second dictionary 40 seconds into the first build sends one.
+     */
+    @Test fun aStartWhileABuildIsRunningLeavesTheServiceAlone() {
+        assertEquals(
+            SwipeIndexBuildService.Start.LET_THE_RUNNING_BUILD_FINISH,
+            SwipeIndexBuildService.startFor(foreground = true, alreadyBuilding = true),
+        )
+        assertEquals(
+            SwipeIndexBuildService.Start.LET_THE_RUNNING_BUILD_FINISH,
+            SwipeIndexBuildService.startFor(foreground = false, alreadyBuilding = true),
+        )
+    }
+
+    @Test fun aForegroundStartJustBuilds() {
+        assertEquals(
+            SwipeIndexBuildService.Start.BUILD,
+            SwipeIndexBuildService.startFor(foreground = true, alreadyBuilding = false),
+        )
+    }
+
     // ------- what the service runs, and what starting the keyboard runs -------
 
     private class CountingDictionaries(

@@ -43,33 +43,62 @@ class SwipeIndexBuildService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    /** Set while this service's own thread is walking, so a second start does not disturb it. */
+    private val walking = AtomicBoolean(false)
+
+    /** A start that arrived mid-walk: the walk loops once more rather than losing the request. */
+    private val walkAgain = AtomicBoolean(false)
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Foreground first, and within a few seconds of the start, or the platform kills us for
         // not doing it. That means a start with no work to do still shows the notification for as
         // long as the fingerprint check takes; deciding first and going foreground afterwards
         // would race that deadline.
-        if (goForeground()) {
-            SwipeLog.info(TAG, "running in the foreground")
-        } else {
-            // Build anyway, unprotected. The alternative — not building — means no vocabulary ever
-            // on a device that refuses the foreground start, which is worse than today's daemon
-            // thread rather than better.
-            SwipeLog.error(TAG, "no foreground start; building unprotected")
+        val foreground = goForeground()
+        when (startFor(foreground, alreadyBuilding = walking.get())) {
+            Start.LET_THE_RUNNING_BUILD_FINISH -> {
+                // Emphatically not stopSelf(): that stops the service outright, taking the
+                // foreground status off a walk that has minutes to go, which is the one thing this
+                // service exists to prevent. The running walk stops the service when it is done.
+                walkAgain.set(true)
+                SwipeLog.info(TAG, "a walk is already running; folded this request into it")
+            }
+            Start.BUILD_AFTER_STOPPING -> {
+                // startForegroundService obliges us to enter the foreground within a few seconds
+                // or stop. Catching the refusal does NOT discharge that -- the platform would
+                // throw into the main thread and kill the IME process, taking the keyboard with
+                // it. Stopping discharges it; then the walk runs unprotected, which is what the
+                // keyboard did before this service existed.
+                SwipeLog.error(TAG, "no foreground start; stopping the service, walking unprotected")
+                stopSelf()
+                walk(stopWhenDone = false)
+            }
+            Start.BUILD -> {
+                SwipeLog.info(TAG, "running in the foreground")
+                walk(stopWhenDone = true)
+            }
         }
-        Thread({ build() }, "swipe-index-service").apply { isDaemon = false }.start()
         return START_NOT_STICKY
     }
 
-    private fun build() {
-        try {
-            val worked = SwipeTyping.buildNow()
-            SwipeLog.info(TAG, if (worked) "the index build finished" else "nothing to build")
-        } catch (t: Throwable) {
-            SwipeLog.error(TAG, "the index build failed", t)
-        } finally {
-            // Never outlive the work (the design's battery anti-goal).
-            stopSelf()
-        }
+    private fun walk(stopWhenDone: Boolean) {
+        walking.set(true)
+        Thread({
+            try {
+                do {
+                    walkAgain.set(false)
+                    val worked = SwipeTyping.buildNow()
+                    SwipeLog.info(TAG, if (worked) "the index build finished" else "nothing to build")
+                } while (walkAgain.compareAndSet(true, false))
+            } catch (t: Throwable) {
+                SwipeLog.error(TAG, "the index build failed", t)
+            } finally {
+                walking.set(false)
+                // Never outlive the work (the design's battery anti-goal). Already stopped on the
+                // unprotected path, where stopping is what made the walk safe to start at all.
+                if (stopWhenDone) stopSelf()
+            }
+        }, "swipe-index-service").start()
     }
 
     /**
@@ -115,8 +144,33 @@ class SwipeIndexBuildService : Service() {
             .setOngoing(true)
             .build()
 
+    /** What a start should do. Named so the reason each one exists survives in the call site. */
+    internal enum class Start {
+        /** Walk, protected by the foreground status. */
+        BUILD,
+
+        /**
+         * Stop the service first, then walk unprotected.
+         *
+         * The stop is not optional: `startForegroundService` obliges the service to enter the
+         * foreground or stop within a few seconds, and a caught refusal leaves that obligation
+         * standing. Undischarged, the platform kills the IME process.
+         */
+        BUILD_AFTER_STOPPING,
+
+        /** Do nothing at all — in particular do not stop the service out from under a live walk. */
+        LET_THE_RUNNING_BUILD_FINISH,
+    }
+
     companion object {
         private const val TAG = "SwipeIndexBuild"
+
+        /** The start decision, separated from the `Service` so it can be tested without one. */
+        internal fun startFor(foreground: Boolean, alreadyBuilding: Boolean): Start = when {
+            alreadyBuilding -> Start.LET_THE_RUNNING_BUILD_FINISH
+            foreground -> Start.BUILD
+            else -> Start.BUILD_AFTER_STOPPING
+        }
         private const val CHANNEL_ID = "swipe_index_build"
         private const val NOTIFICATION_ID = 0x5717
 

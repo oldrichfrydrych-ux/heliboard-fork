@@ -7,6 +7,7 @@ import java.io.File
 import java.util.concurrent.Executor
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -79,6 +80,74 @@ class SwipeBuildStateTest {
             service.index()!!.words.any { it.word.startsWith("main_cs") },
             "one bad dictionary cost the user a good one",
         )
+    }
+
+    /**
+     * The real unreadable dictionary, which the first attempt at this fix missed.
+     *
+     * Removing `fromDictionaryFile`'s outer `catch` was not enough: it still returns an empty list
+     * when `getDictionaryFileHeaderOrNull` answers null (a corrupt or truncated `.dict`, whose
+     * `IOException` that helper swallows) and when `isValidDictionary` is false (`openNative`
+     * returns 0 without throwing). Both are the *likely* shapes of an unreadable dictionary on a
+     * device, and both left `failed` false — so an empty index was published READY and written to
+     * the cache under the live fingerprint, which is the failure goal 3 exists to remove.
+     *
+     * Neither early return can be reached on the JVM, where the native library is missing and the
+     * header read dies first. So the property is pinned where it is reachable and where it matters:
+     * dictionaries present, no words out, nothing cached.
+     */
+    @Test fun dictionariesThatYieldNoWordsAtAllAreAFailureAndNotCached() {
+        val cacheFile = cache()
+        val source = object : DictionarySource {
+            override fun files(): List<File> = listOf(dict("main_cs"))
+            override fun wordsFrom(file: File): List<IndexedWord> = emptyList()
+        }
+        val service = SwipeIndexService(source, cacheFile, now)
+        service.refresh()
+        assertEquals(SwipeBuildState.FAILED, service.state())
+        assertFalse(cacheFile.exists(), "an empty build was cached under the live fingerprint")
+    }
+
+    /** The headline of the commit that introduced the states, pinned at last. */
+    @Test fun aFailedBuildWritesNoCacheFile() {
+        val cacheFile = cache()
+        val source = FailingOn("broken_xx", listOf(dict("main_cs"), dict("broken_xx")))
+        SwipeIndexService(source, cacheFile, now).refresh()
+        assertFalse(cacheFile.exists(), "a build that lost a dictionary was cached")
+    }
+
+    /**
+     * A build where *everything* failed must not remember its own emptiness.
+     *
+     * `publish` sets `builtFor`, so every later build in the process returns early — emptiness
+     * cached in memory, which is the same hazard that stopped `NOTHING_TO_INDEX` from publishing.
+     * A transient failure (the file replaced under the walker, a momentary OOM) would otherwise
+     * leave gesture typing dead for the life of an IME process, which can be hours.
+     */
+    @Test fun aBuildWhereEverythingFailedIsTriedAgainInTheSameProcess() {
+        val files = listOf(dict("main_cs"))
+        var broken = true
+        val source = object : DictionarySource {
+            override fun files(): List<File> = files
+            override fun wordsFrom(file: File): List<IndexedWord> {
+                if (broken) throw IllegalStateException("transient")
+                return listOf(IndexedWord("ahoj", 1f))
+            }
+        }
+        val service = SwipeIndexService(source, cache(), now)
+        service.refresh()
+        assertEquals(SwipeBuildState.FAILED, service.state())
+
+        broken = false
+        service.refresh()
+        assertEquals(SwipeBuildState.READY, service.state(), "the failure was remembered as an answer")
+    }
+
+    /** Loading the cache must also be able to say there is nothing to load from. */
+    @Test fun loadingTheCacheWithNoDictionariesSaysSo() {
+        val service = SwipeIndexService(FakeDictionaries(emptyList()), cache(), now)
+        service.loadCached()
+        assertEquals(SwipeBuildState.NOTHING_TO_INDEX, service.state())
     }
 
     @Test fun aCleanBuildIsReady() {

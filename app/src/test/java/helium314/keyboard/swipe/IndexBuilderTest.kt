@@ -146,11 +146,31 @@ class IndexBuilderTest {
         assertEquals(forward.result().map { it.word }, backward.result().map { it.word })
     }
 
-    /** And the tie is broken by the word, so the kept set is nameable and not just consistent. */
-    @Test fun aTieIsBrokenByTheWordItself() {
-        val top = IndexBuilder.BoundedTop(3)
-        listOf("delta", "alpha", "charlie", "bravo").forEach { top.add(it, 7) }
-        assertEquals(listOf("alpha", "bravo", "charlie"), top.result().map { it.word })
+    /**
+     * Reproducible is not enough — it must not be reproducibly biased against Czech.
+     *
+     * Breaking ties on the word itself orders by UTF-16 code unit, and every Czech diacritic sits
+     * above `z`: á U+00E1, č U+010D, ě U+011B, ř, š, ť, ů, ž. Since the cut at the cap is almost
+     * all ties, that would evict every word whose first differing character is a diacritic, in a
+     * vocabulary built mainly for Czech. The old heap order was arbitrary but even-handed; a fix
+     * that made it deterministic *and* skewed would be worse than what it replaced.
+     */
+    @Test fun theTieBreakDoesNotEvictEveryAccentedWord() {
+        val top = IndexBuilder.BoundedTop(50)
+        (0..49).forEach { top.add("a%02d".format(it), 7) }
+        (0..49).forEach { top.add("ž%02d".format(it), 7) }
+        val kept = top.result().map { it.word }
+        assertTrue(kept.any { it.startsWith("a") }, "no plain word survived")
+        assertTrue(kept.any { it.startsWith("ž") }, "every accented word was evicted")
+    }
+
+    /** `merge` is where the final cut happens, so its order must not depend on hash iteration. */
+    @Test fun mergingTheSameWordsInAnyOrderGivesTheSameCappedIndex() {
+        val words = (1..100).map { IndexedWord("w%03d".format(it), 0.5f) }
+        val forward = IndexBuilder.merge(listOf(words), cap = 10).words.map { it.word }
+        val backward = IndexBuilder.merge(listOf(words.reversed()), cap = 10).words.map { it.word }
+        assertEquals(forward, backward)
+        assertEquals(10, forward.size)
     }
 
     /** A higher probability still wins over any tie-break. */
