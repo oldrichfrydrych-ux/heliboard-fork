@@ -151,7 +151,11 @@ class SnippetsPanelView @JvmOverloads constructor(
         // What the user has already typed narrows the list, and is what a tap replaces.
         val query = latinIME.snippetQuery()
         val snippets = SnippetStore.getAll(context)
-        val rows = SnippetPanel.rows(snippets, query) { resolvePlaceholders(it, context) }
+        // The snippet list so a nested `{snippet:…}` previews resolved rather than as itself. No
+        // selection: a preview is drawn before the tap that would consume one.
+        val rows = SnippetPanel.rows(snippets, query) {
+            resolvePlaceholders(it, context, snippets = snippets)
+        }
         adapter?.rows = rows
         headerView?.apply {
             text = context.getString(R.string.snippets_panel_filter, query)

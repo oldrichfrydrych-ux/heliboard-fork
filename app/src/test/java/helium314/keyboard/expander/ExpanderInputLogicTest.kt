@@ -301,6 +301,29 @@ class ExpanderInputLogicTest {
         assertEquals("ahoj. Děkujix", text)
     }
 
+    /**
+     * The flow the design names for `{selection}`: select, open the panel, tap.
+     *
+     * It is the only path where a selection can exist — typing a trigger means nothing is
+     * selected, and the suggestion chip needs a non-empty query, which a selection rules out. So
+     * "select, then open the panel" is not a limitation to work around, it is how wrapping works.
+     */
+    @Test fun insertingFromThePanelWrapsTheSelection() {
+        val s = Snippet(";q", "„{selection}“", TriggerMode.ON_DELIMITER)
+        snippet(s.trigger, s.expansion, s.mode)
+        setText("ahoj")
+        setCursorPosition(0, 4)
+        insertSnippet(s)
+        assertEquals("„ahoj“", text)
+    }
+
+    @Test fun aTypedExpansionResolvesANestedSnippet() {
+        snippet(";sig", "Jan Novák", TriggerMode.ON_DELIMITER)
+        snippet(";bye", "Bye, {snippet:;sig}", TriggerMode.IMMEDIATE)
+        chainInput(";bye")
+        assertEquals("Bye, Jan Novák", text)
+    }
+
     // ------- helper functions -------
 
     @BeforeTest fun reset() {

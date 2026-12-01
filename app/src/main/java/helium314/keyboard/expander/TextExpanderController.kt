@@ -232,8 +232,12 @@ object TextExpanderController {
         context: Context,
     ): ImmediateExpansion? = try {
         val query = SnippetPanel.query(connection.getTextBeforeCursor(MAX_LOOKBACK, 0) ?: "")
+        // The one path where a selection can exist, which is why `{selection}` is reachable from
+        // the panel only: typing a trigger means nothing is selected, and the chip needs a
+        // non-empty query, which a selection rules out.
+        val selected = connection.getSelectedText(0)
         val insertion = SnippetPanel.insertionFor(snippet, query, composingWord.length) {
-            resolvePlaceholders(it, context)
+            resolvePlaceholders(it, context, selected, SnippetStore.getAll(context))
         }
         // The query is what comes back on a revert: it is what the user had typed, and it is
         // what this insertion takes away. With nothing typed, reverting simply removes it.
@@ -264,9 +268,10 @@ object TextExpanderController {
         val text = connection.getTextBeforeCursor(MAX_LOOKBACK, 0)
         if (text.isNullOrEmpty()) return null
         if (text.last() !in gate) return null
+        val snippets = SnippetStore.getAll(context)
         return ExpanderEngine.immediateMatch(
-            text, composingWord.length, SnippetStore.getAll(context), shiftWasPressed
-        ) { resolvePlaceholders(it, context) }
+            text, composingWord.length, snippets, shiftWasPressed
+        ) { resolvePlaceholders(it, context, snippets = snippets) }
     }
 
     /** A password box is not a place to paste a stored snippet. The spec only forbids *learning*
@@ -291,7 +296,7 @@ object TextExpanderController {
         val textBeforeSeparator = textWithSeparator.subSequence(0, textWithSeparator.length - 1)
 
         val match = ExpanderEngine.match(textBeforeSeparator, snippets, shiftWasPressed) {
-            resolvePlaceholders(it, context)
+            resolvePlaceholders(it, context, snippets = snippets)
         }
         if (match == null) {
             lastExpansion = null
