@@ -317,6 +317,42 @@ class ExpanderInputLogicTest {
         assertEquals("„ahoj“", text)
     }
 
+    /**
+     * Review, critical: the panel filtered its list by one rule and the tap replaced by another.
+     *
+     * `panelQuery` returns "" when there is a selection — a tap replaces the selection and takes
+     * nothing extra — but `panelInsertion` computed its own query from `getTextBeforeCursor`,
+     * which with a selection returns the text before the *selection start*. So selecting part of a
+     * word and tapping a snippet deleted the rest of that word, silently, in the one flow the
+     * design names as the way to reach `{selection}`.
+     */
+    @Test fun insertingOverAMidWordSelectionKeepsWhatCameBeforeIt() {
+        val s = Snippet(";q", "„{selection}“", TriggerMode.ON_DELIMITER)
+        snippet(s.trigger, s.expansion, s.mode)
+        setText("ahoj")
+        setCursorPosition(1, 4)
+        insertSnippet(s)
+        assertEquals("a„hoj“", text)
+    }
+
+    /**
+     * Review, critical: one backspace destroyed the wrapped text.
+     *
+     * The revert record stores what the insertion took away so backspace can put it back, and for
+     * a panel insertion that was the query — empty when a selection was consumed. So reverting
+     * deleted all six characters of `„ahoj“` and committed nothing in their place.
+     */
+    @Test fun backspaceAfterWrappingASelectionBringsTheSelectionBack() {
+        val s = Snippet(";q", "„{selection}“", TriggerMode.ON_DELIMITER)
+        snippet(s.trigger, s.expansion, s.mode)
+        setText("ahoj")
+        setCursorPosition(0, 4)
+        insertSnippet(s)
+        assertEquals("„ahoj“", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("ahoj", text)
+    }
+
     @Test fun aTypedExpansionResolvesANestedSnippet() {
         snippet(";sig", "Jan Novák", TriggerMode.ON_DELIMITER)
         snippet(";bye", "Bye, {snippet:;sig}", TriggerMode.IMMEDIATE)

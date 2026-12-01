@@ -231,17 +231,30 @@ object TextExpanderController {
         snippet: Snippet,
         context: Context,
     ): ImmediateExpansion? = try {
-        val query = SnippetPanel.query(connection.getTextBeforeCursor(MAX_LOOKBACK, 0) ?: "")
+        // [panelQuery], not a second rule read from the same place. It answers "" when there is a
+        // selection, so the tap replaces the selection and takes no extra characters with it.
+        // Reading the text before the cursor directly looks equivalent and is not: with a
+        // selection that is the text before the selection *start*, so a tap over a mid-word
+        // selection deleted the rest of the word, silently.
+        val query = panelQuery(connection)
         // The one path where a selection can exist, which is why `{selection}` is reachable from
         // the panel only: typing a trigger means nothing is selected, and the chip needs a
         // non-empty query, which a selection rules out.
         val selected = connection.getSelectedText(0)
+        val snippets = SnippetStore.getAll(context)
         val insertion = SnippetPanel.insertionFor(snippet, query, composingWord.length) {
-            resolvePlaceholders(it, context, selected, SnippetStore.getAll(context))
+            resolvePlaceholders(it, context, selected, snippets)
         }
-        // The query is what comes back on a revert: it is what the user had typed, and it is
-        // what this insertion takes away. With nothing typed, reverting simply removes it.
-        remember(query, insertion.text, insertion.cursorOffsetFromEnd)
+        // What a revert puts back is what this insertion took away — the query the user had typed,
+        // or the selection when it consumed one. Recording the query in the selection case would
+        // record the empty string, and one backspace would then delete the whole insertion and
+        // commit nothing in its place: the wrapped text destroyed by the feature meant to undo the
+        // wrap. With neither, reverting simply removes the insertion, which is right.
+        remember(
+            selected?.toString()?.ifEmpty { query } ?: query,
+            insertion.text,
+            insertion.cursorOffsetFromEnd,
+        )
         insertion
     } catch (e: Throwable) {
         Log.e(TAG, "inserting a snippet from the panel failed, skipping", e)
