@@ -6,10 +6,12 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -66,5 +68,89 @@ class PlaceholdersTest {
 
     @Test fun textWithNoPlaceholderIsUnchanged() {
         assertEquals("Děkuji", resolvePlaceholders("Děkuji", context))
+    }
+
+    // ------- date offsets -------
+
+    @Test fun aDatePlaceholderTakesAPositiveDayOffset() {
+        val expected = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            .format(Date(System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000))
+        assertEquals(expected, resolvePlaceholders("{date+7d:yyyy-MM-dd}", context))
+    }
+
+    @Test fun aDatePlaceholderTakesANegativeOffsetAndOtherUnits() {
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.WEEK_OF_YEAR, -1)
+        val expected = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(cal.time)
+        assertEquals(expected, resolvePlaceholders("{date-1w:yyyy-MM-dd}", context))
+    }
+
+    @Test fun anOffsetWithNoFormatUsesTheDefault() {
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.YEAR, 1)
+        val expected = SimpleDateFormat("d. M. yyyy", Locale.getDefault()).format(cal.time)
+        assertEquals(expected, resolvePlaceholders("{date+1y}", context))
+    }
+
+    /** Review Focus: a malformed offset is a visible literal, not a crash and not a silent gap. */
+    @Test fun aMalformedOffsetIsLeftAlone() {
+        assertEquals("{date+}", resolvePlaceholders("{date+}", context))
+        assertEquals("{date+xd}", resolvePlaceholders("{date+xd}", context))
+        assertEquals(
+            "{date+99999999999999d}",
+            resolvePlaceholders("{date+99999999999999d}", context),
+        )
+    }
+
+    // ------- the selection -------
+
+    @Test fun theSelectionPlaceholderInsertsTheSelectedText() {
+        assertEquals("„ahoj“", resolvePlaceholders("„{selection}“", context, selection = "ahoj"))
+    }
+
+    /** Review Focus: written for wrapping, typed with nothing selected. */
+    @Test fun theSelectionPlaceholderIsEmptyWithNoSelection() {
+        assertEquals("„“", resolvePlaceholders("„{selection}“", context))
+    }
+
+    // ------- nested snippets -------
+
+    @Test fun aNestedSnippetIsResolvedInPlace() {
+        val sig = Snippet(";sig", "Jan Novák", TriggerMode.ON_DELIMITER)
+        assertEquals(
+            "Bye, Jan Novák",
+            resolvePlaceholders("Bye, {snippet:;sig}", context, snippets = listOf(sig)),
+        )
+    }
+
+    @Test fun aNestedSnippetMatchesItsTriggerIgnoringCase() {
+        val sig = Snippet(";sig", "Jan Novák", TriggerMode.ON_DELIMITER)
+        assertEquals(
+            "Jan Novák",
+            resolvePlaceholders("{snippet:;SIG}", context, snippets = listOf(sig)),
+        )
+    }
+
+    @Test fun aNestedSnippetResolvesItsOwnPlaceholders() {
+        val inner = Snippet(";y", "{date:yyyy}", TriggerMode.ON_DELIMITER)
+        val year = SimpleDateFormat("yyyy", Locale.getDefault()).format(Date())
+        assertEquals(year, resolvePlaceholders("{snippet:;y}", context, snippets = listOf(inner)))
+    }
+
+    /** Review Focus: an unknown abbreviation is a typo the user should be able to see. */
+    @Test fun anUnknownNestedSnippetIsLeftAlone() {
+        assertEquals(
+            "{snippet:;nope}",
+            resolvePlaceholders("{snippet:;nope}", context, snippets = emptyList()),
+        )
+    }
+
+    /** Review Focus: this runs on the typing path, so a cycle has to terminate. */
+    @Test fun aCycleOfNestedSnippetsTerminates() {
+        val a = Snippet(";a", "x{snippet:;b}", TriggerMode.ON_DELIMITER)
+        val b = Snippet(";b", "y{snippet:;a}", TriggerMode.ON_DELIMITER)
+        val resolved = resolvePlaceholders("{snippet:;a}", context, snippets = listOf(a, b))
+        assertTrue(resolved.length < 50, "a cycle should stop, got ${resolved.length} characters")
+        assertFalse(resolved.contains("{snippet:"))
     }
 }
