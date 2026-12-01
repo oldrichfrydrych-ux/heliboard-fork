@@ -26,8 +26,12 @@ enum class SwipeBuildState {
      * At least one dictionary could not be walked.
      *
      * The build is **not cached** in this state, so the next process start tries again — which is
-     * the whole reason the state exists. A gesture here is met with silence rather than a promise:
-     * silence is honest, and "preparing" would not be.
+     * the whole reason the state exists.
+     *
+     * Gestures are not necessarily dead here. When some dictionaries walked and others did not,
+     * the partial index is published and decoded from, because one bad dictionary must not cost
+     * the user a good one; the state says the vocabulary is incomplete, not that it is missing.
+     * Only when nothing at all came out is there no index to offer from.
      */
     FAILED,
 }

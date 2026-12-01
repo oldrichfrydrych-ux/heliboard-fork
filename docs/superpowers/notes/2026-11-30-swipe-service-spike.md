@@ -69,11 +69,16 @@ adb logcat -c
 adb logcat -d -s SwipeIndexBuild:V ActivityManager:W ActivityManager:E
 ```
 
-- `SwipeIndexBuild: running in the foreground` → answered yes, questions 1 and 2 both.
-- `SwipeIndexBuild: could not start in the foreground` with the throwable → question 2 is no.
-- Nothing at all from `SwipeIndexBuild` → `requestBuild` was refused before the service started;
-  question 1 is no, and `ActivityManager` will say why.
+Every line below carries the tag `SwipeIndexBuild`, `requestBuild`'s own failure included — so
+"nothing under that tag" does **not** mean the ask was refused. Read the message, not the tag:
 
-A no on question 1 or 2 means the build falls back to the existing daemon thread in
-`SwipeIndexService`, and the design's other two goals — honest build states and the settings row —
-stand on their own without it.
+| Log line | What it means |
+|---|---|
+| `running in the foreground` | Yes to questions 1 and 2. The walk is protected. |
+| `could not ask for an index build` + throwable | Question 1 is no: the platform refused the start itself. `SwipeTyping` falls back to the daemon thread in `SwipeIndexService`, unprotected, exactly as before this branch. |
+| `no foreground start; stopping the service, walking unprotected` | The start was accepted but `startForeground` was refused, so question 2 is no. The service stops itself first — it must, or the platform kills the IME process for not entering the foreground in time — and the walk continues unprotected on the service's own thread. |
+| nothing at all | Neither was reached: `onWindowShown` did not fire, or the service was never created. Check `ActivityManager` and that the keyboard really came up. |
+
+A no on either question leaves the walk unprotected, which is what the keyboard did before this
+branch — not a regression, just goal 1 unmet. The design's other two goals, honest build states and
+the settings row, stand on their own without it.

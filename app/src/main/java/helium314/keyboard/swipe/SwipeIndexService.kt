@@ -127,6 +127,13 @@ class SwipeIndexService internal constructor(
     fun loadCached() {
         executor.execute {
             try {
+                if (source.files().isEmpty()) {
+                    // Said here too, not only in a build: this is the only thing that runs when
+                    // the user opens settings in a process where the keyboard has not come up, and
+                    // "preparing" there would promise something nothing is doing.
+                    buildState = SwipeBuildState.NOTHING_TO_INDEX
+                    return@execute
+                }
                 val wanted = fingerprint()
                 if (builtFor == wanted && current != null) return@execute
                 WordIndex.read(cacheFile, wanted)?.let {
@@ -199,6 +206,20 @@ class SwipeIndexService internal constructor(
                 }
             }
             val built = IndexBuilder.merge(sources)
+            if (built.words.isEmpty()) {
+                // Dictionaries were installed and nothing came out of them. Either every walk
+                // failed or they hold nothing indexable, and both are faults rather than answers.
+                //
+                // Neither published nor cached, and the two are equally important. Caching it
+                // would make every later *process* trust the emptiness; publishing it sets
+                // `builtFor`, which makes every later build in *this* process return early -- the
+                // same hazard, in memory, which is why NOTHING_TO_INDEX does not publish either.
+                // A transient failure would otherwise leave gestures dead for the life of an IME
+                // process, which can be hours.
+                buildState = SwipeBuildState.FAILED
+                SwipeLog.error(TAG, "${files.size} dictionaries produced no words; not caching")
+                return true
+            }
             publish(built, wanted)
             if (failed) {
                 // Never persist a build that lost a dictionary. An empty or short index written

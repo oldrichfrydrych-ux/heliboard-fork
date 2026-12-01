@@ -7,6 +7,7 @@ import helium314.keyboard.latin.dictionary.DictionaryInfoUtils
 
 import helium314.keyboard.latin.utils.ScriptUtils
 import java.io.File
+import java.io.IOException
 import java.util.PriorityQueue
 
 /**
@@ -71,23 +72,41 @@ object IndexBuilder {
      * layout. Two builds of one dictionary could keep different vocabularies, which makes a
      * measured recall figure unreproducible and "the index" an ambiguous thing to talk about.
      *
-     * **The bias problem is not solved yet.** Comparing strings orders by UTF-16 code unit, and
-     * every Czech diacritic sits above `z` — á, č, ě, í, ř, š, ť, ů, ž. Since the cut is almost all
-     * ties, ordering by the word evicts every accented word at the boundary probability, in a
-     * vocabulary built mainly for Czech: reproducible and wrong, where the old heap order was
-     * arbitrary but even-handed.
+     * **Not by the word, and not by its raw hash.** Comparing strings orders by UTF-16 code unit,
+     * and every Czech diacritic sits above `z` — á, č, ě, í, ř, š, ť, ů, ž. Since the cut is almost
+     * all ties, ordering by the word evicts every accented word at the boundary probability, in a
+     * vocabulary built mainly for Czech: reproducible and wrong, where the old heap order was at
+     * least even-handed. `String.hashCode` does not help, which is worth writing down because it
+     * looks like it should: it is `c₀·31ⁿ⁻¹ + c₁·31ⁿ⁻² + …`, so for words of equal length it
+     * preserves first-character order exactly — `"ž00"` hashes to 368 638 while every `"a.."` word
+     * of that length lands below 95 000.
      *
-     * Hashing first was the obvious answer and **it does not work**: `String.hashCode` is
-     * `c₀·31ⁿ⁻¹ + c₁·31ⁿ⁻² + …`, so for words of equal length it preserves first-character order
-     * exactly — `"ž00"` hashes to 368 638 while every `"a.."` word of that length lands below
-     * 95 000. The hash is kept here only because it is no worse than the word, and
-     * `theTieBreakDoesNotEvictEveryAccentedWord` fails against it, naming the gap. A real fix needs
-     * an avalanching mix (a murmur-style finalizer over the hash) or a locale `Collator`.
+     * So the hash goes through [scramble] first. The word itself is the last resort, for scramble
+     * collisions only, where the bias it reintroduces is confined to a handful of words.
      */
     private val BEST_FIRST: Comparator<Pair<String, Int>> =
         compareByDescending<Pair<String, Int>> { it.second }
-            .thenBy { it.first.hashCode() }
+            .thenBy { scramble(it.first) }
             .thenBy { it.first }
+
+    /**
+     * A word's hash with its bits mixed, so that ordering by it is reproducible without being
+     * correlated with the alphabet.
+     *
+     * MurmurHash3's finalizer: two xor-shifts and two odd multiplications, which is enough
+     * avalanche that changing the first letter moves the whole value rather than shifting it in one
+     * direction. Every operation is specified — `String.hashCode` by the language specification,
+     * `Int` arithmetic as two's-complement wraparound — so the same word scrambles to the same
+     * number on every device and every version, which is what the cap needs.
+     */
+    private fun scramble(word: String): Int {
+        var h = word.hashCode()
+        h = h xor (h ushr 16)
+        h *= 0x85ebca6b.toInt()
+        h = h xor (h ushr 13)
+        h *= 0xc2b2ae35.toInt()
+        return h xor (h ushr 16)
+    }
 
     /** [BEST_FIRST] reversed, so a bounded heap's head is the entry a better candidate evicts. */
     private val WORST_FIRST: Comparator<Pair<String, Int>> = BEST_FIRST.reversed()
@@ -186,7 +205,7 @@ object IndexBuilder {
             best.map { IndexedWord(it.key, it.value) }
                 .sortedWith(
                     compareByDescending<IndexedWord> { it.prior }
-                        .thenBy { it.word.hashCode() }
+                        .thenBy { scramble(it.word) }
                         .thenBy { it.word }
                 )
                 .take(cap)
@@ -214,13 +233,19 @@ object IndexBuilder {
         cap: Int = DEFAULT_CAP,
         blockOffensive: Boolean = true,
     ): List<IndexedWord> {
-        val header = DictionaryInfoUtils.getDictionaryFileHeaderOrNull(file) ?: return emptyList()
+        // Throwing, not returning empty. `getDictionaryFileHeaderOrNull` swallows the IOException
+        // that a corrupt or truncated header raises and answers null, which is the likeliest shape
+        // of an unreadable dictionary on a device -- and an empty answer gets cached.
+        val header = DictionaryInfoUtils.getDictionaryFileHeaderOrNull(file)
+            ?: throw IOException("no readable dictionary header in ${file.name}")
         val locale = header.mLocaleString.constructLocale()
         val dict = BinaryDictionary(
             file.absolutePath, 0, file.length(), false, locale, header.mIdString, false
         )
         return try {
-            if (!dict.isValidDictionary) return emptyList()
+            // Also a throw: `openNative` returns 0 rather than raising, so this is the other way a
+            // dictionary the native side cannot open used to look like one with nothing in it.
+            if (!dict.isValidDictionary) throw IOException("could not open ${file.name}")
             val scriptHasCases = ScriptUtils.scriptSupportsUppercase(locale)
             val collector = BoundedTop(cap)
             var token = 0

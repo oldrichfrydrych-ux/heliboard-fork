@@ -81,6 +81,11 @@ fun createGestureTypingSettings(context: Context) = listOf(
         )
         Column {
             ListPreference(def, items, Defaults.PREF_SWIPE_ENGINE)
+            // Settings shares the keyboard's process but can be opened from the launcher without
+            // the keyboard ever coming up, in which case nothing has loaded the vocabulary and the
+            // state would have read "preparing" while nothing was being prepared. Starting here is
+            // idempotent and costs a cache read on a background thread.
+            SwipeTyping.start(LocalContext.current)
             // Where the user learns that gesture typing is being prepared, or cannot be. The
             // suggestion strip cannot say it: every strip item commits its own text when tapped,
             // so a hint there would type itself into the user's message. Read at composition, so
