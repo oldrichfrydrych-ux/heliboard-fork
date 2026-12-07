@@ -188,4 +188,13 @@ tasks.withType<Test>().configureEach {
     if (providers.gradleProperty("skipNetworkTests").isPresent) {
         filter { excludeTestsMatching("*XLinkTest*") }
     }
+
+    // One JVM per test class. Without it the suite hangs: `App.onCreate` ends in
+    // `runBlocking { jobs.joinAll() }`, and once several Robolectric sandboxes have each stood up
+    // their own `App` in the same JVM, that join never returns -- a thread dump shows four
+    // "SDK <n> Main Thread"s parked in `joinBlocking` with every DefaultDispatcher worker idle.
+    // Each test class passes on its own; it is the shared JVM that breaks them. Reproduced on
+    // fa800387, before the settings-UI work, so this is not something that change introduced.
+    // The cost is a JVM start per class -- the theming package goes from hanging to 1m49s.
+    forkEvery = 1
 }
