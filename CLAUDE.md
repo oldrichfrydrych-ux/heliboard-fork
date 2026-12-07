@@ -63,13 +63,31 @@ New theming work should extend these (motion/animation tokens, background images
 Standard Gradle Android project, single module `app`.
 
 ```
-./gradlew assembleDebug
+./gradlew assembleDebug      # fast edit cycle; debuggable, R8 does not optimize it
+./gradlew assembleOptimized  # the one to install on the phone
 ```
 
-Debug builds already get `applicationIdSuffix = ".debug"`, so they install side by side with anything
-else. CI: `.github/workflows/build-debug-apk.yml` (inherited from upstream, manually triggered) builds
-and uploads the APK as a workflow artifact — useful for installing straight to the phone without a
-local build.
+**Install `optimized`, not `debug`.** `debug` is `android:debuggable="true"` and the variant hook in
+`app/build.gradle.kts` swaps its proguard config for `dontoptimize.pro`, so R8 shrinks it without
+optimizing — it is built for a small APK and a fast edit cycle. Measured on the phone (OnePlus
+CPH2493, Android 16), cold start of the settings activity, 12 runs each with a reversed-order
+control:
+
+| variant | median `WaitTime` | APK |
+|---|---|---|
+| `debug` | **663 ms**, and 730 ms on the control run | 36.4 MB, with `main_ro.dict` stripped to fit it |
+| `optimized` | **242 ms** | 22.5 MB, all dictionaries included |
+
+About 2.8× faster to start, and the two ranges (565–710 against 200–314) do not overlap. AGP also
+generates a baseline profile for it, which `debug` does not get.
+
+`optimized` uses the debug signing key and the same `.debug` applicationId suffix, so it installs
+*over* the debug build and keeps its settings, snippets and dictionaries. `release` is unsigned and
+cannot be installed as it stands.
+
+CI: `.github/workflows/build-debug-apk.yml` (inherited from upstream, manually triggered) builds and
+uploads the APK as a workflow artifact — useful for installing straight to the phone without a local
+build. It still builds `debug`.
 
 ## Remotes
 

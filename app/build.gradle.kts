@@ -54,6 +54,22 @@ android {
             applicationIdSuffix = ".debug"
             //isDefault = true // would be nice as default, but breaks unit test handling in Android Studio
         }
+        create("optimized") { // what `debug` would be if it were not debuggable
+            // The build to actually live with. `debug` is android:debuggable="true" and the variant
+            // hook below swaps its proguard config for dontoptimize.pro, so R8 shrinks it but does
+            // not optimize it -- it is built for a small APK and a fast edit cycle, not for speed.
+            // This one takes release's settings and the real proguard-android-optimize config.
+            isMinifyEnabled = true
+            isShrinkResources = false // as in release: shrinking resources here is an untested risk
+            isDebuggable = false
+            isJniDebuggable = false
+            // The debug key, and the same applicationId suffix as `debug`, so this installs *over*
+            // the build already on the phone and keeps its settings, snippets and dictionaries.
+            // Without the suffix it would be a different package: a second keyboard beside the
+            // first, with the first's data orphaned.
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".debug"
+        }
 
         androidComponents.onVariants { variant: ApplicationVariant ->
             if (variant.buildType == "debug") {
