@@ -11,7 +11,12 @@ android {
 
     defaultConfig {
         applicationId = "cz.olda.keyboard"
-        minSdk = 21
+        // Raised from 21 on 2026-12-07 for Material 3 1.5.0, which the settings' expressive
+        // theme and large flexible app bar need and which declares minSdk 24. That drops Android
+        // 5.0 through 6.0, which this fork is never going to meet: it runs on one phone, on
+        // Android 16. Several other dependencies here are also held back by minSdk and could now
+        // move; none of them was touched.
+        minSdk = 24
         targetSdk = 37
         versionCode = 4301
         versionName = "4.3-beta2"
@@ -54,6 +59,22 @@ android {
             applicationIdSuffix = ".debug"
             //isDefault = true // would be nice as default, but breaks unit test handling in Android Studio
         }
+        create("optimized") { // what `debug` would be if it were not debuggable
+            // The build to actually live with. `debug` is android:debuggable="true" and the variant
+            // hook below swaps its proguard config for dontoptimize.pro, so R8 shrinks it but does
+            // not optimize it -- it is built for a small APK and a fast edit cycle, not for speed.
+            // This one takes release's settings and the real proguard-android-optimize config.
+            isMinifyEnabled = true
+            isShrinkResources = false // as in release: shrinking resources here is an untested risk
+            isDebuggable = false
+            isJniDebuggable = false
+            // The debug key, and the same applicationId suffix as `debug`, so this installs *over*
+            // the build already on the phone and keeps its settings, snippets and dictionaries.
+            // Without the suffix it would be a different package: a second keyboard beside the
+            // first, with the first's data orphaned.
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".debug"
+        }
 
         androidComponents.onVariants { variant: ApplicationVariant ->
             if (variant.buildType == "debug") {
@@ -66,7 +87,7 @@ android {
             }
             variant.outputs.forEach { output ->
                 if (output is com.android.build.api.variant.impl.VariantOutputImpl) {
-                    output.outputFileName = "OldaKeyboard_${defaultConfig.versionName}-${variant.buildType}.apk"
+                    output.outputFileName = "TactusKeyboard_${defaultConfig.versionName}-${variant.buildType}.apk"
                 }
             }
         }
@@ -129,7 +150,11 @@ dependencies {
     // compose
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(platform("androidx.compose:compose-bom:2025.11.01")) // newer requires minSdk 23
-    implementation("androidx.compose.material3:material3")
+    // Pinned past the BOM's 1.4.0 on purpose. Material 3 Expressive ships in 1.4.0 as well, but
+    // MaterialExpressiveTheme, MotionScheme and their opt-in annotation are `internal` there --
+    // the classes are in the artifact and the compiler refuses them. 1.5.0 makes them public,
+    // which is what the settings theme uses for its motion scheme.
+    implementation("androidx.compose.material3:material3:1.5.0")
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     "debugNoMinifyImplementation"("androidx.compose.ui:ui-tooling")
@@ -163,4 +188,13 @@ tasks.withType<Test>().configureEach {
     if (providers.gradleProperty("skipNetworkTests").isPresent) {
         filter { excludeTestsMatching("*XLinkTest*") }
     }
+
+    // One JVM per test class. Without it the suite hangs: `App.onCreate` ends in
+    // `runBlocking { jobs.joinAll() }`, and once several Robolectric sandboxes have each stood up
+    // their own `App` in the same JVM, that join never returns -- a thread dump shows four
+    // "SDK <n> Main Thread"s parked in `joinBlocking` with every DefaultDispatcher worker idle.
+    // Each test class passes on its own; it is the shared JVM that breaks them. Reproduced on
+    // fa800387, before the settings-UI work, so this is not something that change introduced.
+    // The cost is a JVM start per class -- the theming package goes from hanging to 1m49s.
+    forkEvery = 1
 }

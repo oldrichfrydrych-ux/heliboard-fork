@@ -18,3 +18,6 @@ tools/*.txt
 
 # Claude Code worktrees (scratch checkouts, never part of the repo)
 .claude/worktrees/
+
+# Written by DictionaryTest when it round-trips a word list; not a fixture.
+/app/src/test/resources/somelist.temp
