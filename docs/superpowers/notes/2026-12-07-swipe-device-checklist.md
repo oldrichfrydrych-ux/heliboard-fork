@@ -5,7 +5,8 @@ phone found a crash that no test in this project could have found.
 
 ## The finding: the first swipe kills the keyboard
 
-**Severity: critical. The branch must not be merged as it stands.**
+**Severity: critical. Fixed the same day in `72414485`; this section is kept because the reasoning
+is worth more than the diff.**
 
 One gesture, and the keyboard process dies with a native segfault:
 
@@ -58,14 +59,20 @@ because nothing below the JNI boundary can be tested from here.
 
 ## The rest of the checklist
 
+Re-run after the fix landed, same session:
+
 | Item | Result |
 |---|---|
 | A tap | **Passes.** Letter inserted, suggestion strip offered You / By / Years. |
-| An English word by gesture | **Blocked by the crash.** |
-| A Czech word with diacritics, `c-e-s-k-y` → `česky` | **Blocked by the crash.** |
-| A scribble | Not reached. |
-| A gesture off the edge | Not reached. |
-| A layout switch mid-gesture | Not reached. |
+| An English word by gesture | **Passes.** The stroke from `p` across to `t` inserts **Put** and offers **Pot** and **Pit** — three words that lie along it, ranked. The decoder works, and this is the first time gesture typing has produced a word on this phone without Google's library. |
+| A gesture off the edge | **Passes.** A stroke from `g` out past the right edge of the screen: same pid, no crash, nothing inserted. |
+| A Czech word with diacritics, `c-e-s-k-y` → `česky` | **Still unrun.** Not blocked any more — just not drivable from adb, because `input swipe` draws a straight line and `česky` has corners. |
+| A scribble | **Still unrun**, same reason. |
+| A layout switch mid-gesture | **Still unrun**, same reason. |
+
+The three that remain need a finger or an instrumented test. They are the three that judge *quality* —
+whether the right word comes out, whether nonsense is rejected — rather than whether the thing
+stands up.
 
 ## What did work
 
