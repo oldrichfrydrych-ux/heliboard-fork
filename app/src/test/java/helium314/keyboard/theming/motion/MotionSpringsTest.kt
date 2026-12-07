@@ -65,4 +65,20 @@ class MotionSpringsTest {
         assertEquals(0f, view.translationX)
         assertEquals(0f, view.translationY)
     }
+
+    // The popup panels place their container with View.setX/setY, and those write *translation*.
+    // Resetting translation on such a view does not put it back to rest, it throws it to the
+    // top-left corner of its parent -- which for the accent panel is the top of the screen.
+    @Test fun cancelAndResetKeepingPositionLeavesWhereSetXAndSetYPutTheView() {
+        val view = View(context).apply {
+            scaleX = 0.7f; scaleY = 0.7f; alpha = 0f
+            x = 120f; y = 340f
+        }
+        MotionSprings.cancelAndResetKeepingPosition(view)
+        assertEquals(1f, view.scaleX)
+        assertEquals(1f, view.scaleY)
+        assertEquals(1f, view.alpha)
+        assertEquals(120f, view.x)
+        assertEquals(340f, view.y)
+    }
 }

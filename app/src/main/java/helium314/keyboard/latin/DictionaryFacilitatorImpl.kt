@@ -35,6 +35,7 @@ import helium314.keyboard.latin.suggestions.SuggestionResults
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.getSecondaryLocales
+import helium314.keyboard.latin.multilingual.LocaleWeighting
 import helium314.keyboard.latin.utils.locale
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.CoroutineScope
@@ -767,18 +768,14 @@ private class DictionaryGroup(
         }
     }
 
+    // see LocaleWeighting for why these numbers are what they are
     fun getWeightForLocale(groups: List<DictionaryGroup>, isGesturing: Boolean) =
-        getWeightForLocale(groups, if (isGesturing) 0.05f else 0.15f)
-
-    // might need some more tuning
-    fun getWeightForLocale(groups: List<DictionaryGroup>, step: Float): Float {
-        if (groups.size == 1) return 1f
-        if (confidence < 2) return 1f - step * (MAX_CONFIDENCE - confidence)
-        for (group in groups) {
-            if (group !== this && group.confidence >= confidence) return 1f - step / 2f
-        }
-        return 1f
-    }
+        LocaleWeighting.weightForLocale(
+            confidence,
+            groups.filter { it !== this }.map { it.confidence },
+            MAX_CONFIDENCE,
+            isGesturing,
+        )
 
     // --------------- Blacklist -------------------
 

@@ -298,7 +298,10 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
         if (!motion.getEnabled()) {
             return;
         }
-        MotionSprings.INSTANCE.cancelAndReset(container);
+        // not cancelAndReset: showPopupKeysPanelInternal has just placed this container with
+        // setX/setY, which are translation, and resetting those puts the panel at the top of the
+        // screen instead of over the key.
+        MotionSprings.INSTANCE.cancelAndResetKeepingPosition(container);
         container.setPivotX(container.getMeasuredWidth() / 2.0f);
         container.setPivotY(container.getMeasuredHeight());
         if (!animatesPanelKeys()) {
