@@ -1,4 +1,4 @@
-# Olda Keyboard — fork of HeliBoard
+# Tactus keyboard — fork of HeliBoard
 
 A private Android keyboard, forked from [HeliBoard](https://github.com/Helium314/HeliBoard) (GPL-3.0,
 based on AOSP/OpenBoard). Built and run on one personal phone only — not published, not on the Play Store.
@@ -18,9 +18,28 @@ Ask Olda for the link if it's not already in context.
   hooks in with minimal changes to the original.
 - **Re-check upstream monthly**: `git fetch upstream`, review what changed, merge if it doesn't conflict
   with in-progress feature work.
-- `applicationId` is `cz.olda.keyboard` (was `helium314.keyboard`) and the display name is "Olda Keyboard"
-  (was "HeliBoard") — intentional, so it installs and runs alongside a stock HeliBoard install without
-  colliding. Don't revert these.
+- The display name is **"Tactus keyboard"**, renamed from "Olda Keyboard" on 2026-12-07. It lives in
+  more places than the one the first rename touched, which is why the debug build on the phone still
+  said "HeliBoard debug" until then:
+  - `res/values/donottranslate.xml` → `english_ime_name`
+  - `app/src/debug/res/values/strings.xml` **and** `app/src/debugNoMinify/res/values/strings.xml` —
+    both override all three names for the debug variants, and the debug build is the only one ever
+    installed here
+  - `res/values/strings.xml` and `res/values-cs/strings.xml` → `spell_checker_service_name`,
+    `ime_settings`, `android_spell_checker_settings`
+  - the APK filename prefix in `app/build.gradle.kts`
+
+  Those three names also exist in **65 other locale files** and were deliberately left saying
+  "HeliBoard": renaming them would conflict on every upstream translation sync, and no one will ever
+  see a language this phone is not set to. Czech and the default are the two that are read.
+
+  **Do not rename HeliBoard where it refers to the upstream project** rather than to this app — the
+  gesture-data screens credit "The HeliBoard Gesture Data Project Contributors" and promote
+  Helium314's library project. That is someone else's work and the attribution is theirs.
+- `applicationId` stays **`cz.olda.keyboard`** (was `helium314.keyboard`), deliberately *not* renamed
+  with the display name: changing it makes Android treat the build as a different app, so it would
+  install beside the existing one and orphan its settings, snippets and dictionaries. The suffix is
+  what keeps it from colliding with a stock HeliBoard install. Don't revert either of these.
 
 ## What's already built into HeliBoard (don't rebuild it)
 
