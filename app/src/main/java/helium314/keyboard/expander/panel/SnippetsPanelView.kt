@@ -26,6 +26,7 @@ import helium314.keyboard.keyboard.internal.KeyDrawParams
 import helium314.keyboard.keyboard.internal.KeyVisualAttributes
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.settings.Settings
@@ -151,7 +152,22 @@ class SnippetsPanelView @JvmOverloads constructor(
         // What the user has already typed narrows the list, and is what a tap replaces.
         val query = latinIME.snippetQuery()
         val snippets = SnippetStore.getAll(context)
-        val rows = SnippetPanel.rows(snippets, query) { resolvePlaceholders(it, context) }
+        // The snippet list so a nested `{snippet:…}` previews resolved rather than as itself. No
+        // selection: a preview is drawn before the tap that would consume one.
+        //
+        // Resolving cannot be allowed to take the keyboard down from here. This runs for *every*
+        // stored snippet, on the main thread, and again on every keystroke the panel's own bottom
+        // row sends — so one snippet with a pathological nesting or an illegal `{date:…}` pattern
+        // would otherwise crash the panel on open. `SnippetChipView.create` is wrapped for the
+        // same reason; this was the one resolving path that was not.
+        val rows = try {
+            SnippetPanel.rows(snippets, query) {
+                resolvePlaceholders(it, context, snippets = snippets)
+            }
+        } catch (e: Throwable) {
+            Log.e(TAG, "resolving a snippet preview failed; showing the list unresolved", e)
+            SnippetPanel.rows(snippets, query) { it }
+        }
         adapter?.rows = rows
         headerView?.apply {
             text = context.getString(R.string.snippets_panel_filter, query)
@@ -207,5 +223,9 @@ class SnippetsPanelView @JvmOverloads constructor(
     fun setHardwareAcceleratedDrawingEnabled(enabled: Boolean) {
         if (!enabled) return
         setLayerType(LAYER_TYPE_HARDWARE, null)
+    }
+
+    private companion object {
+        private const val TAG = "SnippetsPanelView"
     }
 }

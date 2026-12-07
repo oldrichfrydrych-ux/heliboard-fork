@@ -881,7 +881,7 @@ New dictionary:
     <!-- Label for the expansion text field in the snippet editor -->
     <string name="expander_expansion_hint">Expansion text</string>
     <!-- Short help text in the snippet editor listing the supported placeholders -->
-    <string name="expander_placeholder_help">Supports {date}, {date:pattern}, {time}, {time:pattern}, {clipboard} and {cursor}</string>
+    <string name="expander_placeholder_help">Supports {date}, {date:pattern}, {date+7d} (also -, and w/m/y), {time}, {time:pattern}, {clipboard}, {cursor}, {selection} (from the snippets panel) and {snippet:abbreviation}</string>
     <string name="expander_mode">Expand</string>
     <string name="expander_mode_delimiter">After a space or punctuation</string>
     <string name="expander_mode_immediate">As soon as it is typed</string>
