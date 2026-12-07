@@ -29,9 +29,11 @@ Ask Olda for the link if it's not already in context.
     `ime_settings`, `android_spell_checker_settings`
   - the APK filename prefix in `app/build.gradle.kts`
 
-  Those three names also exist in **65 other locale files** and were deliberately left saying
-  "HeliBoard": renaming them would conflict on every upstream translation sync, and no one will ever
-  see a language this phone is not set to. Czech and the default are the two that are read.
+  Those three names also exist in the **other 55 locale files**, and were renamed there too on
+  2026-12-07 (`fa800387`), along with the one Italian string that names the app in the
+  launcher-icon setting. **This will conflict on every upstream translation sync** — that is the
+  known cost, not a mistake to undo. The default and Czech files are still the only two this phone
+  reads.
 
   **Do not rename HeliBoard where it refers to the upstream project** rather than to this app — the
   gesture-data screens credit "The HeliBoard Gesture Data Project Contributors" and promote
