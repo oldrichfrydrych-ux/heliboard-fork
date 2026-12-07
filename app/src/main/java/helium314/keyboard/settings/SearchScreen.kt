@@ -31,7 +31,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +56,40 @@ import helium314.keyboard.latin.utils.BackButton
 import helium314.keyboard.latin.utils.CloseIcon
 import helium314.keyboard.latin.utils.SearchIcon
 import helium314.keyboard.settings.preferences.PreferenceCategory
+import helium314.keyboard.settings.preferences.PreferenceGroup
+
+/** One drawn row of a settings screen: a heading, or a run of settings that share a container. */
+private sealed interface SettingRun {
+    data class Heading(val titleRes: Int) : SettingRun
+    data class Group(val entries: List<Any?>) : SettingRun
+}
+
+/**
+ * Splits a screen's flat setting list into headings and the runs between them.
+ *
+ * Nulls are kept inside their run rather than filtered out: a null is a setting that is hidden
+ * right now and may appear when another one is switched on, and the `AnimatedVisibility` around
+ * each entry is what animates that. A run that is *entirely* null is dropped, so a group whose
+ * every member is hidden does not draw an empty container.
+ */
+private fun settingRunsOf(settings: List<Any?>): List<SettingRun> {
+    val runs = mutableListOf<SettingRun>()
+    val current = mutableListOf<Any?>()
+    fun flush() {
+        if (current.any { it != null }) runs.add(SettingRun.Group(current.toList()))
+        current.clear()
+    }
+    settings.forEach {
+        if (it is Int) {
+            flush()
+            runs.add(SettingRun.Heading(it))
+        } else {
+            current.add(it)
+        }
+    }
+    flush()
+    return runs
+}
 
 @Composable
 fun SearchSettingsScreen(
@@ -73,15 +110,22 @@ fun SearchSettingsScreen(
                     Column(
                         Modifier.verticalScroll(rememberScrollState()).then(Modifier.padding(innerPadding))
                     ) {
-                        settings.forEach {
-                            if (it is Int) {
-                                PreferenceCategory(stringResource(it))
-                            } else {
-                                // this only animates appearing prefs
-                                // a solution would be using a list(visible to key)
-                                AnimatedVisibility(visible = it != null) {
-                                    if (it != null)
-                                        SettingsActivity.settingsContainer[it]?.Preference()
+                        // Each run of settings between two headings is drawn inside one rounded
+                        // container, the way a current Android settings screen looks, instead of
+                        // a flat list cut by hairlines. The grouping happens here because this
+                        // is the one loop every settings screen is built from.
+                        settingRunsOf(settings).forEach { run ->
+                            when (run) {
+                                is SettingRun.Heading -> PreferenceCategory(stringResource(run.titleRes))
+                                is SettingRun.Group -> PreferenceGroup {
+                                    run.entries.forEach {
+                                        // this only animates appearing prefs
+                                        // a solution would be using a list(visible to key)
+                                        AnimatedVisibility(visible = it != null) {
+                                            if (it != null)
+                                                SettingsActivity.settingsContainer[it]?.Preference()
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -110,7 +154,7 @@ fun SearchSettingsScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun <T: Any?> SearchScreen(
     onClickBack: () -> Unit,
@@ -126,9 +170,18 @@ fun <T: Any?> SearchScreen(
     // keyboard in unexpected situations such as going back from another screen, which is rather annoying
     var searchText by remember { mutableStateOf(TextFieldValue()) }
     var showSearch by remember { mutableStateOf(false) }
+    // The large title collapses as the content scrolls under it. The connection goes on the
+    // column that *holds* the scrolling content rather than on the content itself: nested scroll
+    // travels up the hierarchy, so the inner verticalScroll feeds this.
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
     { innerPadding ->
-        Column(Modifier.fillMaxSize().padding(innerPadding)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+        ) {
 
             fun setShowSearch(value: Boolean) {
                 showSearch = value
@@ -142,8 +195,9 @@ fun <T: Any?> SearchScreen(
                 color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 Column {
-                    TopAppBar(
+                    LargeFlexibleTopAppBar(
                         title = title,
+                        scrollBehavior = scrollBehavior,
                         windowInsets = WindowInsets(0),
                         navigationIcon = {
                             BackButton {

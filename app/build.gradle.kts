@@ -11,7 +11,12 @@ android {
 
     defaultConfig {
         applicationId = "cz.olda.keyboard"
-        minSdk = 21
+        // Raised from 21 on 2026-12-07 for Material 3 1.5.0, which the settings' expressive
+        // theme and large flexible app bar need and which declares minSdk 24. That drops Android
+        // 5.0 through 6.0, which this fork is never going to meet: it runs on one phone, on
+        // Android 16. Several other dependencies here are also held back by minSdk and could now
+        // move; none of them was touched.
+        minSdk = 24
         targetSdk = 37
         versionCode = 4301
         versionName = "4.3-beta2"
@@ -145,7 +150,11 @@ dependencies {
     // compose
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(platform("androidx.compose:compose-bom:2025.11.01")) // newer requires minSdk 23
-    implementation("androidx.compose.material3:material3")
+    // Pinned past the BOM's 1.4.0 on purpose. Material 3 Expressive ships in 1.4.0 as well, but
+    // MaterialExpressiveTheme, MotionScheme and their opt-in annotation are `internal` there --
+    // the classes are in the artifact and the compiler refuses them. 1.5.0 makes them public,
+    // which is what the settings theme uses for its motion scheme.
+    implementation("androidx.compose.material3:material3:1.5.0")
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     "debugNoMinifyImplementation"("androidx.compose.ui:ui-tooling")

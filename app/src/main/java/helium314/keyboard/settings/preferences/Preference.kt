@@ -5,12 +5,12 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -34,19 +34,47 @@ import helium314.keyboard.latin.utils.previewDark
 
 // partially taken from StreetComplete / SCEE
 
+/**
+ * The heading over a run of related settings.
+ *
+ * No divider any more: the run below it is drawn as its own rounded container by
+ * [PreferenceGroup], and a line as well as a container is one separator too many. The indent
+ * lines the heading up with the text inside that container rather than with its edge.
+ */
 @Composable
 fun PreferenceCategory(
     title: String,
     modifier: Modifier = Modifier,
 ) {
-    Column {
-        HorizontalDivider()
-        Text(
-            text = title,
-            modifier = modifier.padding(top = 12.dp, start = 16.dp, end = 8.dp, bottom = 8.dp),
-            color = MaterialTheme.colorScheme.secondary,
-            style = MaterialTheme.typography.titleSmall
-        )
+    Text(
+        text = title,
+        modifier = modifier.padding(start = 28.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+        color = MaterialTheme.colorScheme.secondary,
+        style = MaterialTheme.typography.titleSmall
+    )
+}
+
+/**
+ * A run of related settings, drawn as one rounded container.
+ *
+ * This is the shape of a current Android settings screen: related rows grouped inside a container
+ * with generous corners, and nothing but space between groups. It replaces a flat list separated
+ * by hairlines, which is where this screen had been since Material 2.
+ *
+ * It lives here, next to [Preference], rather than in each screen, because every screen builds its
+ * list through the same loop in `SearchSettingsScreen` — so grouping them all costs one change,
+ * and no screen has to know it happened.
+ */
+@Composable
+fun PreferenceGroup(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(modifier = Modifier.padding(vertical = 4.dp), content = content)
     }
 }
 
@@ -63,8 +91,10 @@ fun Preference(
         modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() }
-            .heightIn(min = 44.dp)
-            .padding(vertical = 10.dp, horizontal = 12.dp),
+            // 48dp, not the 44 this was: 48 is Material's minimum touch target, and every row of
+            // every settings screen was under it.
+            .heightIn(min = 48.dp)
+            .padding(vertical = 10.dp, horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
