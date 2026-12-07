@@ -228,16 +228,37 @@ object MotionSprings {
     }
 
     /** Stops whatever this view has in flight, pending delayed starts included, and puts its
-     *  animated properties back to rest. */
+     *  animated properties back to rest. Only for a view the layout positions -- one placed with
+     *  [View.setX] or [View.setY] needs [cancelAndResetKeepingPosition] instead. */
     fun cancelAndReset(view: View) {
-        inFlight.remove(view)?.let { entry ->
-            entry.pending.forEach { view.removeCallbacks(it) }
-            entry.animations.toList().forEach { it.cancel() }
-        }
+        cancelInFlight(view)
         view.scaleX = 1f
         view.scaleY = 1f
         view.alpha = 1f
         view.translationX = 0f
         view.translationY = 0f
+    }
+
+    /**
+     * The same, for a view whose position *is* its translation.
+     *
+     * [View.setX] and [View.setY] write translation, and that is how the popup panels place their
+     * container over the keyboard. Resetting translation on one of those does not put it back to
+     * rest, it drops it at the top-left corner of its parent -- for the accent panel, the top of
+     * the screen. A caller that animates translation on such a view would have to settle that
+     * itself; none does.
+     */
+    fun cancelAndResetKeepingPosition(view: View) {
+        cancelInFlight(view)
+        view.scaleX = 1f
+        view.scaleY = 1f
+        view.alpha = 1f
+    }
+
+    private fun cancelInFlight(view: View) {
+        inFlight.remove(view)?.let { entry ->
+            entry.pending.forEach { view.removeCallbacks(it) }
+            entry.animations.toList().forEach { it.cancel() }
+        }
     }
 }
