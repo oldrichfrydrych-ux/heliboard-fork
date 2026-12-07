@@ -2,8 +2,16 @@
 package helium314.keyboard.settings.screens
 
 import android.content.Context
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import helium314.keyboard.swipe.SwipeTyping
+import helium314.keyboard.swipe.messageRes
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -12,6 +20,7 @@ import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.swipe.SwipeEngineChoice
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.getActivity
@@ -19,6 +28,7 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.SettingsActivity
+import helium314.keyboard.settings.preferences.ListPreference
 import helium314.keyboard.settings.preferences.SliderPreference
 import helium314.keyboard.settings.preferences.SwitchPreference
 import helium314.keyboard.latin.utils.Theme
@@ -62,6 +72,31 @@ fun GestureTypingScreen(
 fun createGestureTypingSettings(context: Context) = listOf(
     Setting(context, Settings.PREF_GESTURE_INPUT, R.string.gesture_input, R.string.gesture_input_summary) {
         SwitchPreference(it, Defaults.PREF_GESTURE_INPUT)
+    },
+    Setting(context, Settings.PREF_SWIPE_ENGINE, R.string.swipe_engine, R.string.swipe_engine_summary) { def ->
+        val items = listOf(
+            stringResource(R.string.swipe_engine_auto) to SwipeEngineChoice.AUTO.stored,
+            stringResource(R.string.swipe_engine_native) to SwipeEngineChoice.NATIVE.stored,
+            stringResource(R.string.swipe_engine_builtin) to SwipeEngineChoice.BUILT_IN.stored,
+        )
+        Column {
+            ListPreference(def, items, Defaults.PREF_SWIPE_ENGINE)
+            // Settings shares the keyboard's process but can be opened from the launcher without
+            // the keyboard ever coming up, in which case nothing has loaded the vocabulary and the
+            // state would have read "preparing" while nothing was being prepared. Starting here is
+            // idempotent and costs a cache read on a background thread.
+            SwipeTyping.start(LocalContext.current)
+            // Where the user learns that gesture typing is being prepared, or cannot be. The
+            // suggestion strip cannot say it: every strip item commits its own text when tapped,
+            // so a hint there would type itself into the user's message. Read at composition, so
+            // it is current when the screen opens rather than live while it is open -- the build
+            // takes minutes and nobody watches this screen for minutes.
+            Text(
+                text = stringResource(SwipeTyping.state().messageRes()),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+            )
+        }
     },
     Setting(context, Settings.PREF_GESTURE_PREVIEW_TRAIL, R.string.gesture_preview_trail) {
         SwitchPreference(it, Defaults.PREF_GESTURE_PREVIEW_TRAIL)

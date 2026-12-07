@@ -181,6 +181,23 @@
     <!-- Description for the "suggest clipboard content" option. This makes the primary clipboard content visible in the suggestion strip view. -->
     <string name="suggest_clipboard_content_summary">Show recently copied clipboard content as a suggestion</string>
     <!-- Option to enable gesture input. The user can input a word by tracing the letters of a word without releasing the finger from the screen.-->
+    <string name="swipe_engine">Gesture engine</string>
+    <string name="swipe_engine_summary">Which decoder turns a gesture into a word</string>
+    <string name="swipe_engine_auto">Automatic</string>
+    <string name="swipe_engine_native">Sideloaded library only</string>
+    <string name="swipe_engine_builtin">Built in only</string>
+    <!-- Notification channel for the one-off background build of the gesture typing vocabulary. -->
+    <string name="swipe_index_channel">Gesture typing setup</string>
+    <!-- Shown while the gesture typing vocabulary is being built. No progress or estimate: the
+         per-word cost varies about threefold across the dictionary, so any estimate would be wrong. -->
+    <string name="swipe_index_preparing">Preparing gesture typing</string>
+    <!-- Shown when the gesture typing vocabulary is built and gestures will be decoded. -->
+    <string name="swipe_index_ready">Gesture typing is ready</string>
+    <!-- Shown when there is no installed dictionary to build the gesture vocabulary from. -->
+    <string name="swipe_index_none">No dictionaries to prepare from</string>
+    <!-- Shown when a dictionary could not be read. Deliberately not "preparing": nothing is coming
+         until the next start, and promising otherwise is worse than saying nothing. -->
+    <string name="swipe_index_failed">Could not prepare gesture typing</string>
     <string name="gesture_input">Enable gesture typing</string>
     <!-- Description for "gesture_input" option. The user can input a word by tracing the letters of a word without releasing the finger from the screen.-->
     <string name="gesture_input_summary">Input a word by sliding through the letters</string>

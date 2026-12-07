@@ -23,6 +23,7 @@ import helium314.keyboard.latin.suggestions.SuggestedWordInfo.Companion.KIND_FLA
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo.Companion.KIND_SHORTCUT
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo.Companion.KIND_WHITELIST
 import helium314.keyboard.latin.suggestions.SuggestionResults
+import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.prefs
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -63,6 +64,17 @@ class SuggestTest {
         tapTypingSuggestions = suggestionResults(emptyList())
         glideTypingSuggestions = suggestionResults(emptyList())
         nextWordSuggestions = suggestionResults(emptyList())
+        // The batch-input tests below are about what Suggest *does* with a decoder's words --
+        // caps modes, single-letter suppression, next-word preference. They say nothing about
+        // which decoder produced them, and they feed `glideTypingSuggestions` through
+        // ShadowFacilitator to say so.
+        //
+        // Since the native crash gate landed, `Suggest` only asks the facilitator for batch words
+        // when a gesture library is present, and on a JVM there is none -- so without this line
+        // every one of them gets an empty list and asserts against nothing. Pin the flag to the
+        // case they were written for. `gateKeepsBatchInputAwayFromTheNativeDecoder` below covers
+        // the other case, which is the one a real phone is in.
+        JniUtils.sHaveGestureLib = true
     }
 
     @Test fun `'on' to 'in' if 'in' was used before in this context`() {
@@ -343,6 +355,30 @@ class SuggestTest {
         ))
         val results2 = getSuggestedWords(true, "", CapsMode.OFF)
         assertEquals(listOf("a", "next"), results2.suggestedWordInfoList.map { it.word })
+    }
+
+    /**
+     * The crash gate, which nothing covered: the first gesture ever made on the phone killed the
+     * keyboard here.
+     *
+     * The decoder is stripped from the released AOSP sources, so the open `libjni_latinime.so`
+     * that ships with this fork has `Suggest::getSuggestions` present with its internals null.
+     * Handing it a batch input dereferences zero and the process dies with SIGSEGV -- a native
+     * crash, which no `catch (Throwable)` above it survives. Upstream never got there because a
+     * missing library turned gesture input off entirely; this fork removed that gate so gesture
+     * typing could work without the blob, which is exactly what put the call in reach.
+     *
+     * So: with no library, the facilitator's batch session must not be asked at all. The words
+     * below would come back if it were, and the empty result is the proof that it was not.
+     */
+    @Test fun `gate keeps batch input away from the native decoder when there is no library`() {
+        JniUtils.sHaveGestureLib = false
+        glideTypingSuggestions = suggestionResults(listOf(
+            suggestion("ab", 1000),
+            suggestion("next", 935),
+        ))
+        val results = getSuggestedWords(true, "", CapsMode.OFF)
+        assertEquals(emptyList(), results.suggestedWordInfoList.map { it.word })
     }
 
     @Test fun `prefer next word suggestions`() {

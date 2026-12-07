@@ -47,6 +47,7 @@ import helium314.keyboard.event.InputTransaction;
 import helium314.keyboard.keyboard.KeyboardId;
 import helium314.keyboard.keyboard.KeyboardLayoutSet;
 import helium314.keyboard.keyboard.KeyboardSwitcher;
+import helium314.keyboard.swipe.SwipeTyping;
 import helium314.keyboard.keyboard.MainKeyboardView;
 import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.common.Constants;
@@ -493,6 +494,8 @@ public class LatinIME extends InputMethodService implements
     public void onCreate() {
         mSettings.startListener();
         KeyboardIconsSet.Companion.getInstance().loadIcons(this);
+        // Builds the gesture vocabulary from the installed dictionaries, on its own thread.
+        SwipeTyping.INSTANCE.start(this);
         mRichImm = RichInputMethodManager.getInstance();
         AudioAndHapticFeedbackManager.init(this);
         AccessibilityUtils.init(this);
@@ -610,6 +613,10 @@ public class LatinIME extends InputMethodService implements
         mKeyboardSwitcher.setThemeNeedsReload(); // necessary for emoji search
         EmojiPalettesView.closeDictionaryFacilitator();
         EmojiSearchActivity.Companion.closeDictionaryFacilitator();
+        // The dictionaries may have changed, so the gesture vocabulary may be stale. A no-op
+        // unless the fingerprint has really moved; without it an imported dictionary is only
+        // picked up the next time this process is killed and recreated.
+        SwipeTyping.INSTANCE.refresh();
     }
 
     // used for debug
@@ -934,6 +941,7 @@ public class LatinIME extends InputMethodService implements
             mKeyboardSwitcher.onWindowShown();
             setNavigationBarColor();
             workaroundForHuaweiStatusBarIssue();
+            SwipeTyping.INSTANCE.onKeyboardShown(this);
         }
     }
 

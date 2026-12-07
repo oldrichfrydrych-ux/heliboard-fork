@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.swipe
+
+import java.io.File
+import java.util.concurrent.Executor
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * The vocabulary index's lifecycle.
+ *
+ * Building it walks every installed dictionary in trie order through two JNI calls per word, which
+ * takes seconds and cannot happen on the UI thread — and cannot happen in a unit test either, since
+ * `BinaryDictionary` needs the native library. So the walk sits behind one seam,
+ * [DictionarySource], and everything around it — when a build starts, when a cached index may be
+ * trusted, what a gesture sees before either has finished — is tested here.
+ *
+ * The **fingerprint** is what makes a cached index safe to reuse. Without it an index outlives the
+ * dictionary it came from and offers words the user has deleted.
+ */
+class SwipeIndexServiceTest {
+
+    private val now = Executor { it.run() }
+    private val never = Executor { }
+
+    private class FakeDictionaries(var files: List<File>) : DictionarySource {
+        var walks = 0
+        override fun files(): List<File> = files
+        override fun wordsFrom(file: File): List<IndexedWord> {
+            walks++
+            return listOf(IndexedWord(file.nameWithoutExtension, 1f))
+        }
+    }
+
+    private fun dict(name: String, bytes: String): File =
+        File.createTempFile(name, ".dict").apply { deleteOnExit(); writeText(bytes) }
+
+    private fun cache(): File =
+        File.createTempFile("swipe-index", ".bin").apply { delete(); deleteOnExit() }
+
+    // ------- the fingerprint -------
+
+    @Test fun theFingerprintChangesWhenADictionaryFileChanges() {
+        val file = dict("main_cs", "one")
+        val source = FakeDictionaries(listOf(file))
+        val service = SwipeIndexService(source, cache(), now)
+        val before = service.fingerprint()
+        file.writeText("a different length entirely")
+        assertTrue(before != service.fingerprint())
+    }
+
+    @Test fun theFingerprintChangesWhenADictionaryIsAddedOrRemoved() {
+        val one = dict("main_cs", "one")
+        val source = FakeDictionaries(listOf(one))
+        val service = SwipeIndexService(source, cache(), now)
+        val before = service.fingerprint()
+        source.files = listOf(one, dict("main_en", "two"))
+        assertTrue(before != service.fingerprint())
+    }
+
+    @Test fun theFingerprintDoesNotDependOnTheOrderTheFilesAreListedIn() {
+        val one = dict("main_cs", "one")
+        val two = dict("main_en", "two")
+        val source = FakeDictionaries(listOf(one, two))
+        val service = SwipeIndexService(source, cache(), now)
+        val before = service.fingerprint()
+        source.files = listOf(two, one)
+        assertEquals(before, service.fingerprint())
+    }
+
+    // ------- building -------
+
+    /** Review Focus 2: the build takes seconds, and a gesture before it finishes sees nothing. */
+    @Test fun theIndexIsNullUntilTheBuildFinishes() {
+        val service = SwipeIndexService(FakeDictionaries(listOf(dict("main_cs", "one"))), cache(), never)
+        service.refresh()
+        assertNull(service.index())
+    }
+
+    @Test fun aFinishedBuildPublishesTheIndex() {
+        val source = FakeDictionaries(listOf(dict("main_cs", "one"), dict("main_en", "two")))
+        val service = SwipeIndexService(source, cache(), now)
+        service.refresh()
+        assertEquals(2, service.index()?.words?.size)
+        assertEquals(2, source.walks)
+    }
+
+    /** Review Focus 5: no dictionaries at all is "ready, and empty" rather than "never ready",
+     *  so a caller can tell the two apart. */
+    /**
+     * No dictionaries is a **state**, not an empty vocabulary.
+     *
+     * This used to assert an empty index rather than null, so callers would not have to null-check.
+     * Publishing an empty index also sets `builtFor`, though, which makes every later `refresh()`
+     * in the process return early — emptiness cached in memory, which is the failure the design's
+     * goal 3 exists to remove. The index stays null, the state says why, and the engine already
+     * answers a null index with no candidates.
+     */
+    @Test fun noDictionariesLeaveNoIndexAndSayWhy() {
+        val service = SwipeIndexService(FakeDictionaries(emptyList()), cache(), now)
+        service.refresh()
+        assertNull(service.index())
+        assertEquals(SwipeBuildState.NOTHING_TO_INDEX, service.state())
+    }
+
+    /** And it is not remembered as an answer: importing a dictionary later still gets a build. */
+    @Test fun aDictionaryArrivingAfterAnEmptyStartIsStillIndexed() {
+        val source = FakeDictionaries(emptyList())
+        val service = SwipeIndexService(source, cache(), now)
+        service.refresh()
+        source.files = listOf(dict("main_cs", "one"))
+        service.refresh()
+        assertEquals(SwipeBuildState.READY, service.state())
+        assertNotNull(service.index())
+    }
+
+    @Test fun aDictionaryThatCannotBeWalkedIsSkippedRatherThanFailingTheBuild() {
+        val good = dict("main_cs", "one")
+        val source = object : DictionarySource {
+            override fun files() = listOf(dict("main_broken", "x"), good)
+            override fun wordsFrom(file: File): List<IndexedWord> =
+                if (file.name.contains("broken")) throw IllegalStateException("bad header")
+                else listOf(IndexedWord("ok", 1f))
+        }
+        val service = SwipeIndexService(source, cache(), now)
+        service.refresh()
+        assertEquals(1, assertNotNull(service.index()).words.size)
+    }
+
+    // ------- the cache -------
+
+    /**
+     * The point of persisting it. An IME process is killed often, and walking every dictionary on
+     * each start would cost seconds of cold start for a vocabulary that has not changed.
+     */
+    @Test fun aCachedIndexUnderTheSameFingerprintIsUsedWithoutWalkingAnything() {
+        val source = FakeDictionaries(listOf(dict("main_cs", "one")))
+        val file = cache()
+        val first = SwipeIndexService(source, file, now)
+        first.refresh()
+        val walksAfterBuild = source.walks
+
+        val second = SwipeIndexService(source, file, now)
+        second.refresh()
+        assertEquals(walksAfterBuild, source.walks, "the second service walked the dictionaries again")
+        assertEquals(1, assertNotNull(second.index()).words.size)
+    }
+
+    /** Review Focus 3: a dictionary changed under a cached index. The words in that file may no
+     *  longer exist, so the cache must be refused and rebuilt. */
+    @Test fun aCachedIndexUnderAnotherFingerprintIsRefusedAndRebuilt() {
+        val file = dict("main_cs", "one")
+        val source = FakeDictionaries(listOf(file))
+        val cacheFile = cache()
+        SwipeIndexService(source, cacheFile, now).refresh()
+        val walksAfterBuild = source.walks
+
+        file.writeText("the dictionary was replaced with a longer one")
+        val after = SwipeIndexService(source, cacheFile, now)
+        after.refresh()
+        assertTrue(source.walks > walksAfterBuild, "the stale cache was trusted")
+    }
+
+    @Test fun aSecondRefreshForTheSameDictionariesDoesNotRebuild() {
+        val source = FakeDictionaries(listOf(dict("main_cs", "one")))
+        val service = SwipeIndexService(source, cache(), now)
+        service.refresh()
+        val walks = source.walks
+        service.refresh()
+        assertEquals(walks, source.walks)
+    }
+
+    @Test fun aChangedDictionarySetReplacesTheIndex() {
+        val source = FakeDictionaries(listOf(dict("main_cs", "one")))
+        val service = SwipeIndexService(source, cache(), now)
+        service.refresh()
+        val first = service.index()
+        source.files = source.files + dict("main_en", "two")
+        service.refresh()
+        assertTrue(first !== service.index())
+        assertEquals(2, assertNotNull(service.index()).words.size)
+    }
+
+    @Test fun anUnreadableCacheFileIsNotFatal() {
+        val source = FakeDictionaries(listOf(dict("main_cs", "one")))
+        val corrupt = cache().apply { writeText("this is not an index") }
+        val service = SwipeIndexService(source, corrupt, now)
+        service.refresh()
+        assertEquals(1, assertNotNull(service.index()).words.size)
+    }
+}

@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.swipe
+
+import helium314.keyboard.latin.NgramContext
+import helium314.keyboard.latin.common.ComposedData
+import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
+import helium314.keyboard.latin.suggestions.SuggestedWordInfo
+import helium314.keyboard.latin.suggestions.SuggestionResults
+import java.util.Locale
+
+/**
+ * The decoder's candidates, as the suggestion strip takes them.
+ *
+ * Two requirements, both of which fail **silently** if missed, which is why the spec names them.
+ *
+ * A score has to clear `Suggest.SUPPRESS_SUGGEST_THRESHOLD`: below it the batch path removes the
+ * suggestion with no sign that it ever existed. A decoder score is `0f..1f`, so it is scaled into a
+ * range that is both far clear of the threshold and fine enough that two candidates a hundredth
+ * apart do not collapse into a tie — a tie would hand the decoder's ranking to the strip's own
+ * comparator.
+ *
+ * And `sourceDict` has to carry the locale, because the batch path capitalises through
+ * `sourceDict.mLocale`. The wrong locale is not a crash; it is a Turkish dotless i in a Czech
+ * sentence.
+ *
+ * Everything after this is upstream's and untouched: dedup, the emoji shuffle, the threshold, the
+ * strip.
+ */
+object SwipeSuggestions {
+
+    /**
+     * How many of the strip's slots a gesture may fill. The spec asks for three candidates, the
+     * best inserted and the alternatives tappable.
+     */
+    const val CAPACITY = 3
+
+    /**
+     * A decoder score of `1f` becomes this. Large enough to sit far above the suppression
+     * threshold, and small enough that nothing downstream mistakes it for a native engine's score.
+     */
+    const val SCORE_SCALE = 1_000_000
+
+    fun resultsFrom(
+        candidates: List<SwipeCandidate>,
+        ngramContext: NgramContext,
+        locale: Locale,
+    ): SuggestionResults {
+        val results = SuggestionResults(CAPACITY, ngramContext, false)
+        val dictionary = SwipeDictionary(locale)
+        for (candidate in candidates) {
+            results.add(
+                SuggestedWordInfo(
+                    candidate.word,
+                    "",
+                    (candidate.score * SCORE_SCALE).toInt(),
+                    SuggestedWordInfo.KIND_CORRECTION,
+                    dictionary,
+                    SuggestedWordInfo.NOT_AN_INDEX,
+                    SuggestedWordInfo.NOT_A_CONFIDENCE,
+                )
+            )
+        }
+        return results
+    }
+}
+
+/**
+ * What a swiped word says it came from.
+ *
+ * Only ever a `sourceDict`: it is never asked for suggestions — the decoder has already produced
+ * them — and never asked whether a word is in it. It exists so the locale travels with the
+ * candidate, because the batch path capitalises through it, and a `PhonyDictionary` has no locale
+ * at all.
+ */
+internal class SwipeDictionary(locale: Locale) : Dictionary(TYPE_SWIPE, locale) {
+
+    override fun getSuggestions(
+        composedData: ComposedData?,
+        ngramContext: NgramContext?,
+        proximityInfoHandle: Long,
+        settingsValuesForSuggestion: SettingsValuesForSuggestion?,
+        sessionId: Int,
+        weightForLocale: Float,
+        inOutWeightOfLangModelVsSpatialModel: FloatArray?,
+    ): ArrayList<SuggestedWordInfo>? = null
+
+    override fun isInDictionary(word: String?): Boolean = false
+
+    internal companion object {
+        const val TYPE_SWIPE = "swipe"
+    }
+}

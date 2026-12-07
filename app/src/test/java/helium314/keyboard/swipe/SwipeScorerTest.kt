@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.swipe
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * How well a gesture matches a word.
+ *
+ * Two channels and a prior. **Location** asks whether the path went near the right keys;
+ * **shape** asks whether it traced the right form, after translation and scale are taken out, so
+ * a big sloppy swipe and a small tidy one of the same word agree. The dictionary's prior breaks
+ * ties between words the gesture cannot distinguish.
+ */
+class SwipeScorerTest {
+    // three keys in a row, 10 wide: h at 5, e at 15, y at 25
+    private val map = KeyMap(listOf(
+        KeyRect(0, 0, 10, 10) to listOf("h"),
+        KeyRect(10, 0, 10, 10) to listOf("e"),
+        KeyRect(20, 0, 10, 10) to listOf("y"),
+    ))
+    private val weights = ScoreWeights()
+
+    @Test fun theIdealPathRunsThroughEachLettersKeyCentre() {
+        val ideal = SwipeScorer.idealPath("hey", map, count = 3)!!
+        assertEquals(listOf(5f, 15f, 25f), ideal.map { it.x })
+    }
+
+    @Test fun aWordTheLayoutCannotSpellHasNoIdealPath() {
+        assertNull(SwipeScorer.idealPath("žok", map))
+    }
+
+    @Test fun theRightWordScoresBetterThanTheWrongOne() {
+        val path = SwipePath.resample(listOf(SwipePoint(5f, 5f, 0), SwipePoint(25f, 5f, 100)), 32)
+        val hey = SwipeScorer.score(path, IndexedWord("hey", 0.5f), map, weights)!!
+        val he = SwipeScorer.score(path, IndexedWord("he", 0.5f), map, weights)!!
+        assertTrue(hey > he, "expected hey ($hey) to beat he ($he)")
+    }
+
+    /** The shape channel is why a big sloppy swipe and a small tidy one of the same word agree. */
+    @Test fun theShapeScoreIgnoresTranslationAndScale() {
+        val small = SwipePath.resample(listOf(SwipePoint(0f, 0f, 0), SwipePoint(10f, 10f, 10)), 16)
+        val big = SwipePath.resample(listOf(SwipePoint(100f, 100f, 0), SwipePoint(300f, 300f, 10)), 16)
+        assertEquals(SwipeScorer.shapeScore(small, small), SwipeScorer.shapeScore(small, big), 0.01f)
+    }
+
+    @Test fun theLocationScoreFallsAsThePathMissesTheKeys() {
+        val ideal = SwipeScorer.idealPath("hey", map, count = 16)!!
+        val near = SwipePath.resample(listOf(SwipePoint(5f, 6f, 0), SwipePoint(25f, 6f, 10)), 16)
+        val far = SwipePath.resample(listOf(SwipePoint(5f, 90f, 0), SwipePoint(25f, 90f, 10)), 16)
+        assertTrue(SwipeScorer.locationScore(near, ideal, 10f) > SwipeScorer.locationScore(far, ideal, 10f))
+    }
+
+    @Test fun thePriorBreaksATieBetweenTwoEquallyShapedWords() {
+        val path = SwipePath.resample(listOf(SwipePoint(5f, 5f, 0), SwipePoint(15f, 5f, 10)), 16)
+        val common = SwipeScorer.score(path, IndexedWord("he", 1f), map, weights)!!
+        val rare = SwipeScorer.score(path, IndexedWord("he", 0f), map, weights)!!
+        assertTrue(common > rare)
+    }
+
+    /** Review Focus: a tap has no shape. */
+    @Test fun anEmptyPathCannotBeScored() {
+        assertNull(SwipeScorer.score(emptyList(), IndexedWord("hey", 0.5f), map, weights))
+    }
+
+    /** A single letter is a tap, not a gesture, so it has no path to compare against. */
+    @Test fun aOneLetterWordHasNoIdealPath() {
+        assertNull(SwipeScorer.idealPath("h", map))
+    }
+}

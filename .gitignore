@@ -19,5 +19,10 @@ tools/*.txt
 # Claude Code worktrees (scratch checkouts, never part of the repo)
 .claude/worktrees/
 
+# Scratch for plan execution, plus swipe-data-dir.txt: the local path to a recorded-gesture
+# directory that RecordedBatchReplayTest reads. The recordings are CC BY-SA 4.0 and this is a
+# GPL-3.0 repo, so neither the data nor the path to it belongs in git.
+/.superpowers/
+
 # Written by DictionaryTest when it round-trips a word list; not a fixture.
 /app/src/test/resources/somelist.temp
