@@ -1,7 +1,8 @@
 # Can the index build run in a foreground service? — spike
 
-**Status: partly answered. The decisive question is still open**, because it cannot be answered
-without the keyboard enabled as an input method on the phone.
+**Status: ANSWERED on 2026-12-07, and the answer is yes.** An IME on this phone may start a
+foreground service from `onWindowShown`, `specialUse` is accepted at targetSdk 37, and the walk ran
+protected from start to finish. The evidence is at the end, under *The answer*.
 
 Device: OnePlus CPH2493 (`adb-FQAUKJPJVOKZVW8H`), Android 16. App: `cz.olda.keyboard.debug`,
 targetSdk 37, minSdk 21.
@@ -82,3 +83,55 @@ Every line below carries the tag `SwipeIndexBuild`, `requestBuild`'s own failure
 A no on either question leaves the walk unprotected, which is what the keyboard did before this
 branch — not a regression, just goal 1 unmet. The design's other two goals, honest build states and
 the settings row, stand on their own without it.
+
+## The answer
+
+Run on 2026-12-07, with `cz.olda.keyboard.debug` selected as the active input method and a text
+field opened so the keyboard came up. The cache was deleted first to force a real walk.
+
+**Android itself allowed it**, and said so:
+
+```
+ActivityManager: Background started FGS: Allowed [callingPackage: cz.olda.keyboard.debug;
+  uidState: BFGS; code:PROC_STATE_BFGS; targetSdkVersion:37; startForegroundCount:0 ...]
+SwipeIndexBuild: running in the foreground
+SwipeIndexBuild: the index build finished
+```
+
+`dumpsys activity services` while the walk ran, which is the part that does not depend on our own
+logging being right:
+
+```
+ServiceRecord{… cz.olda.keyboard.debug/helium314.keyboard.swipe.SwipeIndexBuildService}
+  isForeground=true foregroundId=22295 types=0x40000000
+  foregroundNoti=Notification(channel=swipe_index_build … flags=ONGOING_EVENT|FOREGROUND_SERVICE)
+```
+
+Question by question:
+
+1. **May an IME showing its window start a foreground service?** Yes. The app was in `BFGS`
+   (bound-foreground-service) state, which is what the platform accepted the start from.
+2. **Is `specialUse` accepted at targetSdk 37?** Yes. `types=0x40000000` is
+   `FOREGROUND_SERVICE_TYPE_SPECIAL_USE`, and no refusal was logged.
+3. **Is the notification visible?** Not checked — `POST_NOTIFICATIONS` is still declared nowhere,
+   so the channel exists and the notification is attached to the service, but whether it reaches
+   the drawer is unverified. The service runs either way, which is what mattered here.
+
+One thing the system noted, worth keeping: *"Foreground service started from background can not
+have location/camera/microphone access"*. The walk wants none of those, so it does not bite — but
+it is a reminder that this service is on the restricted path, not the privileged one.
+
+**The build took 22 seconds**, not the 275 the design is written around: the only dictionary
+installed on this phone is `en-US/main.dict` at 2.96 MB, where the 275 s figure came from the 15 MB
+Czech dictionary pushed in as a fixture. The index came out at 1.4 MB. Adding Czech back should put
+the build into minutes again, which is exactly the case the service exists for.
+
+### Still unverified
+
+The device checklist for gesture typing itself — a Czech word with diacritics, `c-e-s-k-y` →
+`česky`, an English word, a tap, a scribble, a gesture off the edge, a layout switch mid-gesture.
+This run proved the vocabulary gets built, not that a finger produces the right word.
+
+Note for whoever runs the next device test: **installing the app deselects it as the input method**,
+every time, because Android drops the selection when the package that is currently serving input is
+replaced. So the loop is install → `adb shell ime set …` → test.
