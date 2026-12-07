@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-License-Identifier: GPL-3.0-only
+
+    The themed-icon layer, for Android 13+ when the user turns themed icons on.
+
+    It needs its own drawable rather than reusing the foreground: the launcher throws away
+    the colours and tints whatever alpha it finds, so the foreground's white key on a green
+    key would come out as one solid blob with the semicolon and the caret invisible. This is
+    the silhouette that survives that treatment — two keys and the ellipsis between them,
+    which is the whole idea of the icon.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <path
+      android:pathData="M37,30 H44 A8,8 0 0 1 52,38 V44 A8,8 0 0 1 44,52 H37 A8,8 0 0 1 29,44 V38 A8,8 0 0 1 37,30 Z"
+      android:fillColor="#FFFFFF"/>
+  <path
+      android:pathData="M56,41 a2.5,2.5 0 1 0 5,0 a2.5,2.5 0 1 0 -5,0 Z"
+      android:fillColor="#FFFFFF"/>
+  <path
+      android:pathData="M65,41 a2.5,2.5 0 1 0 5,0 a2.5,2.5 0 1 0 -5,0 Z"
+      android:fillColor="#FFFFFF"/>
+  <path
+      android:pathData="M37,55 H71 A8,8 0 0 1 79,63 V70 A8,8 0 0 1 71,78 H37 A8,8 0 0 1 29,70 V63 A8,8 0 0 1 37,55 Z"
+      android:fillColor="#FFFFFF"/>
+</vector>

@@ -9,11 +9,11 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2"
     tools:ignore="MissingTranslation">
     <!-- Name of Android spell checker service. The app name should not be translated. -->
-    <string name="spell_checker_service_name">HeliBoard Spell Checker</string>
+    <string name="spell_checker_service_name">Tactus keyboard Spell Checker</string>
     <!-- Title for IME settings screen. The app name should not be translated. -->
-    <string name="ime_settings">HeliBoard Settings</string>
+    <string name="ime_settings">Tactus keyboard Settings</string>
     <!-- Title for the spell checking service settings screen. The app name should not be translated. -->
-    <string name="android_spell_checker_settings">HeliBoard Spell Checker Settings</string>
+    <string name="android_spell_checker_settings">Tactus keyboard Spell Checker Settings</string>
     <!-- Option to provide vibrate/haptic feedback on keypress -->
     <string name="vibrate_on_keypress">Vibrate on keypress</string>
     <!-- Option to provide vibrate/haptic feedback on keypress even in do not disturb mode -->
@@ -898,7 +898,7 @@ New dictionary:
     <!-- Label for the expansion text field in the snippet editor -->
     <string name="expander_expansion_hint">Expansion text</string>
     <!-- Short help text in the snippet editor listing the supported placeholders -->
-    <string name="expander_placeholder_help">Supports {date}, {date:pattern}, {time}, {time:pattern}, {clipboard} and {cursor}</string>
+    <string name="expander_placeholder_help">Supports {date}, {date:pattern}, {date+7d} (also -, and w/m/y), {time}, {time:pattern}, {clipboard}, {cursor}, {selection} (from the snippets panel) and {snippet:abbreviation}</string>
     <string name="expander_mode">Expand</string>
     <string name="expander_mode_delimiter">After a space or punctuation</string>
     <string name="expander_mode_immediate">As soon as it is typed</string>

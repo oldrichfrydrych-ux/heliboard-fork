@@ -1,4 +1,4 @@
-# Olda Keyboard — fork of HeliBoard
+# Tactus keyboard — fork of HeliBoard
 
 A private Android keyboard, forked from [HeliBoard](https://github.com/Helium314/HeliBoard) (GPL-3.0,
 based on AOSP/OpenBoard). Built and run on one personal phone only — not published, not on the Play Store.
@@ -18,9 +18,30 @@ Ask Olda for the link if it's not already in context.
   hooks in with minimal changes to the original.
 - **Re-check upstream monthly**: `git fetch upstream`, review what changed, merge if it doesn't conflict
   with in-progress feature work.
-- `applicationId` is `cz.olda.keyboard` (was `helium314.keyboard`) and the display name is "Olda Keyboard"
-  (was "HeliBoard") — intentional, so it installs and runs alongside a stock HeliBoard install without
-  colliding. Don't revert these.
+- The display name is **"Tactus keyboard"**, renamed from "Olda Keyboard" on 2026-12-07. It lives in
+  more places than the one the first rename touched, which is why the debug build on the phone still
+  said "HeliBoard debug" until then:
+  - `res/values/donottranslate.xml` → `english_ime_name`
+  - `app/src/debug/res/values/strings.xml` **and** `app/src/debugNoMinify/res/values/strings.xml` —
+    both override all three names for the debug variants, and the debug build is the only one ever
+    installed here
+  - `res/values/strings.xml` and `res/values-cs/strings.xml` → `spell_checker_service_name`,
+    `ime_settings`, `android_spell_checker_settings`
+  - the APK filename prefix in `app/build.gradle.kts`
+
+  Those three names also exist in the **other 55 locale files**, and were renamed there too on
+  2026-12-07 (`fa800387`), along with the one Italian string that names the app in the
+  launcher-icon setting. **This will conflict on every upstream translation sync** — that is the
+  known cost, not a mistake to undo. The default and Czech files are still the only two this phone
+  reads.
+
+  **Do not rename HeliBoard where it refers to the upstream project** rather than to this app — the
+  gesture-data screens credit "The HeliBoard Gesture Data Project Contributors" and promote
+  Helium314's library project. That is someone else's work and the attribution is theirs.
+- `applicationId` stays **`cz.olda.keyboard`** (was `helium314.keyboard`), deliberately *not* renamed
+  with the display name: changing it makes Android treat the build as a different app, so it would
+  install beside the existing one and orphan its settings, snippets and dictionaries. The suffix is
+  what keeps it from colliding with a stock HeliBoard install. Don't revert either of these.
 
 ## What's already built into HeliBoard (don't rebuild it)
 
@@ -44,13 +65,31 @@ New theming work should extend these (motion/animation tokens, background images
 Standard Gradle Android project, single module `app`.
 
 ```
-./gradlew assembleDebug
+./gradlew assembleDebug      # fast edit cycle; debuggable, R8 does not optimize it
+./gradlew assembleOptimized  # the one to install on the phone
 ```
 
-Debug builds already get `applicationIdSuffix = ".debug"`, so they install side by side with anything
-else. CI: `.github/workflows/build-debug-apk.yml` (inherited from upstream, manually triggered) builds
-and uploads the APK as a workflow artifact — useful for installing straight to the phone without a
-local build.
+**Install `optimized`, not `debug`.** `debug` is `android:debuggable="true"` and the variant hook in
+`app/build.gradle.kts` swaps its proguard config for `dontoptimize.pro`, so R8 shrinks it without
+optimizing — it is built for a small APK and a fast edit cycle. Measured on the phone (OnePlus
+CPH2493, Android 16), cold start of the settings activity, 12 runs each with a reversed-order
+control:
+
+| variant | median `WaitTime` | APK |
+|---|---|---|
+| `debug` | **663 ms**, and 730 ms on the control run | 36.4 MB, with `main_ro.dict` stripped to fit it |
+| `optimized` | **242 ms** | 22.5 MB, all dictionaries included |
+
+About 2.8× faster to start, and the two ranges (565–710 against 200–314) do not overlap. AGP also
+generates a baseline profile for it, which `debug` does not get.
+
+`optimized` uses the debug signing key and the same `.debug` applicationId suffix, so it installs
+*over* the debug build and keeps its settings, snippets and dictionaries. `release` is unsigned and
+cannot be installed as it stands.
+
+CI: `.github/workflows/build-debug-apk.yml` (inherited from upstream, manually triggered) builds and
+uploads the APK as a workflow artifact — useful for installing straight to the phone without a local
+build. It still builds `debug`.
 
 ## Remotes
 

@@ -68,7 +68,11 @@ object SnippetChipView {
         val binding = SnippetSuggestionBinding.inflate(LayoutInflater.from(latinIME), parent, false)
         val textView = binding.snippetSuggestionText
         KeyboardTypeface.applyToTextView(textView)
-        textView.text = SnippetChip.labelFor(snippet) { resolvePlaceholders(it, latinIME) }
+        // As in the panel: the list so a nested snippet previews resolved, and no selection, since
+        // a chip cannot appear over one.
+        textView.text = SnippetChip.labelFor(snippet) {
+            resolvePlaceholders(it, latinIME, snippets = snippets)
+        }
 
         // getNewDrawable, not getIconDrawable: the latter hands out the cached instance that keys
         // also draw, and both setBounds and the tint below mutate it.
