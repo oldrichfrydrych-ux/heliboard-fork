@@ -37,4 +37,25 @@ object GestureAvailability {
     @JvmStatic
     fun gestureDecodingAvailable(): Boolean =
         BUILT_IN_ENGINE_PRESENT || helium314.keyboard.latin.utils.JniUtils.sHaveGestureLib
+
+    /**
+     * Whether the **native** decoder may be handed a gesture.
+     *
+     * A different question from [gestureDecodingAvailable], and confusing the two cost the
+     * keyboard its life on the first swipe ever made on a phone. The gesture decoder is stripped
+     * from the released AOSP sources, so the open `libjni_latinime.so` that ships here has
+     * `Suggest::getSuggestions` present with its internals null: handing it a batch input
+     * dereferences zero and the process dies with SIGSEGV. That is a native crash — no Kotlin
+     * `catch (Throwable)` anywhere above it makes any difference.
+     *
+     * Upstream never reaches that call, because `sHaveGestureLib` gates gesture input off
+     * entirely when the library is missing. This fork deliberately removed that gate so gesture
+     * typing could be turned on without the blob — which means the flag has to gate **this call**
+     * instead.
+     *
+     * Unlike [gestureDecodingAvailable] this does load `JniUtils`, and must: the answer is the
+     * library's presence and nothing else. Every caller is already past the JNI boundary.
+     */
+    @JvmStatic
+    fun nativeCanDecodeGestures(): Boolean = helium314.keyboard.latin.utils.JniUtils.sHaveGestureLib
 }

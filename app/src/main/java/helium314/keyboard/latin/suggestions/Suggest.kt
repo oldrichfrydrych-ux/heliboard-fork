@@ -26,6 +26,7 @@ import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
 import helium314.keyboard.latin.utils.AutoCorrectionUtils
+import helium314.keyboard.swipe.GestureAvailability
 import helium314.keyboard.swipe.SwipeTyping
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.BackgroundGatheringCache
@@ -300,10 +301,16 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         // For transforming words that don't come from a dictionary, because it's our best bet
         val locale = mDictionaryFacilitator.mainLocale
 
-        val nativeResults = mDictionaryFacilitator.getSuggestionResults(
-            wordComposer.composedDataSnapshot, ngramContext, keyboard,
-            settingsValuesForSuggestion, SESSION_ID_GESTURE, inputStyle
-        )
+        // Only ask the native decoder when a real gesture library is loaded. Without one this
+        // call does not come back empty, it segfaults: see
+        // GestureAvailability.nativeCanDecodeGestures. The first gesture ever made on a phone
+        // killed the keyboard here.
+        val nativeResults = if (GestureAvailability.nativeCanDecodeGestures())
+            mDictionaryFacilitator.getSuggestionResults(
+                wordComposer.composedDataSnapshot, ngramContext, keyboard,
+                settingsValuesForSuggestion, SESSION_ID_GESTURE, inputStyle
+            )
+        else SuggestionResults(1, ngramContext, false)
         // The sideloaded library keeps priority: it is only absent, and this empty, when there is
         // no library to decode with -- which is when the fork's own decoder is the whole point.
         // Everything below this line is unchanged and applies to either engine's words.
