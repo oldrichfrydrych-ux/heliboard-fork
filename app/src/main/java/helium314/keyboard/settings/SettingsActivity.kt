@@ -49,6 +49,7 @@ import helium314.keyboard.latin.utils.UncachedInputMethodManagerUtils
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import helium314.keyboard.settings.dialogs.NewDictionaryDialog
+import helium314.keyboard.settings.onboarding.OnboardingScreen
 import helium314.keyboard.settings.screens.gesturedata.END_DATE_EPOCH_MILLIS
 import helium314.keyboard.settings.screens.gesturedata.TWO_WEEKS_IN_MILLIS
 import kotlinx.coroutines.Dispatchers
@@ -125,7 +126,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                             }
                         }
                     else if (showWelcomeWizard) {
-                        WelcomeWizard(close = { showWelcomeWizard = false }, finish = this::finish)
+                        OnboardingScreen(close = { showWelcomeWizard = false }, finish = this::finish)
                     } else {
                         SettingsNavHost(onClickBack = { this.finish() })
                         if (crashReports.isNotEmpty()) {
