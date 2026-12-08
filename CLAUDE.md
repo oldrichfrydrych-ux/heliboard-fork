@@ -32,8 +32,10 @@ Ask Olda for the link if it's not already in context.
   Those three names also exist in the **other 55 locale files**, and were renamed there too on
   2026-12-07 (`fa800387`), along with the one Italian string that names the app in the
   launcher-icon setting. **This will conflict on every upstream translation sync** — that is the
-  known cost, not a mistake to undo. The default and Czech files are still the only two this phone
-  reads.
+  known cost, not a mistake to undo. **The phone reads more than the default and Czech files**: its
+  locale list is `[en_CZ, cs_CZ, de_CZ]`, and Android resolves `en_CZ` to `values-en-rGB`. A new
+  English string added only to `values/strings.xml` therefore renders in American spelling under
+  upstream's British `values-en-rGB` neighbours — add it to `-rGB`, `-rAU`, `-rCA` and `-rIN` too.
 
   **Do not rename HeliBoard where it refers to the upstream project** rather than to this app — the
   gesture-data screens credit "The HeliBoard Gesture Data Project Contributors" and promote
