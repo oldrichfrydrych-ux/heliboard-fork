@@ -1,0 +1,65 @@
+# Auto-capitalisation override — what is still open
+
+The feature is built, reviewed and merged-ready on `feat/autocaps-override`. This records what was
+*not* verified and what was deliberately left, because the working ledger lives in git-ignored
+scratch and that is how the recorded gesture dataset's pointer was lost.
+
+## Needs Olda, not code
+
+**The device checklist has never been walked.** Nothing in this project's test setup exercises the
+IME in the real framework, and the text expander shipped broken through three merged PRs for
+exactly that reason. Unit tests: 683 total, 8 known pre-existing failures, 16 for this feature.
+That says the eligibility logic is right. It says nothing about the keyboard.
+
+Install `assembleOptimized`, re-select the IME afterwards (installing deselects it), then:
+
+| Check | Expected |
+|---|---|
+| A search field — system Settings search, or Keep's search | first letter capitalises |
+| **Not** Chrome's omnibox | it is `TYPE_TEXT_VARIATION_URI` and excluded *by design*. Testing there records a false failure, and the obvious "fix" breaks the URL anti-goal |
+| SMS | still capitalises, exactly once, and `e.g.` does not start a new sentence |
+| A password field | no capital |
+| A URL field | no capital |
+| A `textNoSuggestions` field (licence key, 2FA) | no capital |
+| Shift on a forced capital | the capital still comes off |
+| The setting off | search stops capitalising, SMS unaffected |
+| Auto-capitalisation itself off | the override row disappears |
+
+Read the real `inputType` off logcat rather than guessing — `InputAttributes` dumps the flag names
+in a debug build. Which real-world search fields are `VARIATION_NORMAL` versus `URI` or
+`WEB_EDIT_TEXT` decides whether the feature fires where the original complaint was.
+
+Only a device run can settle: whether the shift key's visual state and the committed character
+agree in a widened field (the `getActualCapsMode` → `KeyboardState` loop has no JVM test), the
+`e.g.` abbreviation case over a real `InputConnection`, and whether the Compose row renders and
+`SettingsContainer` accepts the key at runtime.
+
+## Deferred on purpose
+
+From the whole-branch review, judged minor and left:
+
+- `a number field is untouched` would still pass with the input-class check deleted, because
+  `TYPE_NUMBER_FLAG_DECIMAL == TYPE_TEXT_FLAG_CAP_WORDS`. `a phone field is untouched` is the test
+  that really guards it. The "checked before any flag, on purpose" comment in `AutoCapsOverride.kt`
+  overstates: with both checks present the ordering is immaterial to behaviour.
+- The plan's Review Focus 1 and the test KDoc claim that widening a `CAP_WORDS` field would
+  capitalise twice over. It would not — `InputLogic.getActualCapsMode` only distinguishes
+  `CAP_MODE_CHARACTERS` from non-zero, so `WORDS` and `WORDS|SENTENCES` behave identically. The
+  exclusion is still right ("a field that already decided keeps its policy"); the stated harm is wrong.
+- The `autoCap` parameter of `widen` is unreachable in production: `getCurrentAutoCapsState` returns
+  `CAP_MODE_OFF` before `widen` is called. Kept as insurance against a moved call site.
+- `TYPE_CLASS_DATETIME` has no test, though it is named alongside number and phone. Same branch.
+- The touch to `InputLogic.java` reflows the call to four lines, where the plan promised one.
+- Czech `kapitalizovat` is a loanword that reads like jargon; kept because the neighbouring
+  `auto_cap_summary` already uses it and consistency won.
+
+## Not changed, and why
+
+- `getCurrentAutoCapsState` reads the raw `ei.inputType`, not the `AppWorkarounds`-adjusted type
+  that `InputAttributes` caches. Pre-existing upstream behaviour. It also means `widen` never sees
+  the `textNoSuggestions` flag that `AppWorkarounds` adds for Firefox web fields — so excluding
+  that flag does not switch the feature off in Firefox.
+- A hidden settings row stays registered, so settings search can surface a toggle that does nothing
+  while auto-capitalisation is off. Identical to every autocorrect-conditional row on that screen.
+- `TYPE_TEXT_VARIATION_PHONETIC` and `_FILTER` are widened; both behave like the search case.
+- The other 55 locale files are untranslated. `CLAUDE.md` scopes this phone to default plus Czech.
