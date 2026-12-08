@@ -13,13 +13,22 @@ it was never a substitute). The APK is installed and the check is one `logcat` �
 table is in `2026-11-30-swipe-service-spike.md`. Until it is run, goal 1 of the design is
 **unverified**, not met.
 
-**The recall figures cannot be reproduced.** `IndexBuilder.DEFAULT_CAP`'s table was measured before
-the tie-break became explicit, and the tie-break changes which equally-probable words survive the
-cap. Re-measuring needs the recorded gesture set; its directory pointer
-(`.superpowers/swipe-data-dir.txt`) and the on-device fixtures are both gone, so
-`DeviceFixtureWriterTest` and `SwipeIndexOnDeviceTest` are gated off. The latency figures are
-unaffected — they depend on how many words are scored, not which — and the shipped cap of 100 000
-was chosen on the latency budget, which still holds.
+**The recall figures cannot be reproduced without arming the pointer.** `IndexBuilder.DEFAULT_CAP`'s
+table was measured before the tie-break became explicit, and the tie-break changes which
+equally-probable words survive the cap. Re-measuring needs the recorded gesture set.
+
+An earlier version of this paragraph said that the pointer (`.superpowers/swipe-data-dir.txt`) and
+the on-device fixtures "are both gone", and gated `DeviceFixtureWriterTest` and
+`SwipeIndexOnDeviceTest` off on that basis. **It was wrong about the fixtures.** Only the pointer had
+gone missing — `/.superpowers/` is git-ignored, so it is per-checkout and never survives a fresh
+clone. The data itself, `device-cs/gestures.json` and `index.bin` included, was sitting in a
+worktree's scratch directory the whole time. On 2026-12-08 it was copied out to
+`C:/Users/Oldas/AndroidStudioProjects/tactus-gesture-data/2026-11-29-swipe-decoder/` (146 files,
+17 225 842 bytes, checksums verified), with a disarmed pointer parked beside it at
+`.superpowers/swipe-data-dir.txt.off`. Dropping the `.off` ungates both tests.
+
+The latency figures are unaffected — they depend on how many words are scored, not which — and the
+shipped cap of 100 000 was chosen on the latency budget, which still holds.
 
 **The device checklist for gesture typing has still never been walked**: a Czech word with
 diacritics, `c-e-s-k-y` → `česky`, an English word, a tap, a scribble, a gesture off the edge, a
