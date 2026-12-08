@@ -8,8 +8,10 @@ phone's screen. Everything below is open.
 Plan: `docs/superpowers/plans/2026-12-08-ribbon-swipe-trail.md`
 Spec: `docs/superpowers/specs/2026-12-08-ribbon-swipe-trail-design.md`
 Build to install: `app/build/outputs/apk/optimized/TactusKeyboard_4.3-beta2-optimized.apk`
-(22 498 463 bytes, built from `6847c7a9`). `optimized` installs *over* the existing debug build and
-keeps its settings, snippets and dictionaries.
+(22 498 671 bytes, built from `9d5c59be`, the commit that made the exit fade — an earlier build
+of this branch ends every swipe on the pop that commit removed, so walk this one).
+`optimized` installs *over* the existing debug build and keeps its settings, snippets and
+dictionaries; it reports itself as `cz.olda.keyboard.debug`, labelled "Tactus keyboard".
 
 ## What the unit tests already settle, so the walk need not
 
