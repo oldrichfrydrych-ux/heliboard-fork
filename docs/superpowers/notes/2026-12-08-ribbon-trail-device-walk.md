@@ -18,16 +18,22 @@ Measured on the JVM against a real rasterised bitmap (Robolectric with native gr
 - the band is continuous along a straight stroke and into a hard right-angle turn — no gap
 - nothing sits further from the path than the band's own half-width — no corner bulge
 - a slow stroke is measurably wider than a fast one
-- no painted pixel is further than half the 10dp ceiling from the centreline
+- no painted pixel is further than half the 10dp ceiling from the centreline — measured on a
+  dense, slow, untrimmed stroke where the taper has saturated, and confirmed to be a real guard
+  by doubling the half-width and watching the test fail
 - the tail is fainter than the head, and the band carries the colour it is handed
 - samples older than the linger are dropped, and the buffer stops growing
-- the exit lifts the band and then leaves nothing, and the trail stops asking to be redrawn
+- the exit lifts the band, dims it as it rises, and then leaves nothing, and the trail stops
+  asking to be redrawn
 
 ## What only the phone can answer
 
 - [ ] **1. Slow vs fast.** Swipe a long word slowly, then flick a short one. The band's width should
   visibly differ. The unit test proves the numbers differ; whether the difference *reads* as the
-  finger's speed is a judgement.
+  finger's speed is a judgement. Watch for the difference being *smaller* than it ought to be:
+  samples arrive about **9.6dp** apart, so `SMOOTHING = 0.22` per sample is roughly a 40dp lag,
+  and a two- or three-letter flick never reaches its full narrow width. If slow and fast feel too
+  alike, raise `SMOOTHING` towards 0.45 before touching the velocity range.
 - [ ] **2. A hard turn.** Something with a sharp direction change. Look for a bulge, a gap, or
   overlap banding at the corner.
 - [ ] **3. The theme.** A light preset, a dark preset, and Material You. The ribbon must follow all
@@ -45,9 +51,14 @@ Measured on the JVM against a real rasterised bitmap (Robolectric with native gr
 - [ ] **8. Is a curve faceted?** Added by a ruling, not in the original plan. The Hermite
   interpolation pass that upstream runs was dropped: it rewrites the last segment of its
   accumulated arrays on every call, which only works when those arrays are the thing being drawn,
-  and `RibbonTrail` owns its own buffer. Raw samples are already distance-thresholded by
-  `GestureStrokeDrawingPoints`, so the band *should* be dense enough — but a curve may look
-  faceted. If it does, a smoothing pass inside `RibbonTrail` is a follow-up commit.
+  and `RibbonTrail` owns its own buffer. **That decision stands, but the reason first written
+  beside it was backwards.** `GestureStrokeDrawingPoints` thresholds samples at **9.6dp** apart
+  (`config_gesture_trail_min_sampling_distance`, `config-common.xml:83`) — about a third of a key
+  — and upstream interpolates *because* that is coarse, not in spite of it. So a curve may well
+  look faceted; look closely. A consequence of the same number, worth checking in the same swipe:
+  `TAIL_TAPER_POINTS = 20` at 9.6dp spacing is a **192dp** taper, so a 100–200dp word swipe may be
+  all wedge and never reach full width. If it is, lower `TAIL_TAPER_POINTS` to about 6–8 — do not
+  reach for a smoothing pass to fix a taper that is simply too long.
 - [ ] **9. A seam between quads?** Also from a ruling. Antialiased quads that share an edge each
   paint about half coverage there, compositing to roughly three quarters rather than full, so a
   faint 1px dip can appear between quads about 10px apart. Geometric coincidence removes the gap

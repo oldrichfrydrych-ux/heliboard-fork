@@ -116,6 +116,9 @@ class RibbonTrail(private val densityDpToPx: Float, private val lingerMs: Int) {
         val t = times.getPrimitiveArray()
 
         val risePx = if (exitProgress > 0f) RibbonGeometry.exitRiseDp(exitProgress) * densityDpToPx else 0f
+        // One number for the whole lift. It thins the band, dims it, and thins the lift line
+        // together, so the ribbon goes out as it goes up rather than being cut off at full
+        // strength in a single frame — which is the last thing seen of every committed swipe.
         val exitScale = if (exitProgress > 0f) RibbonGeometry.exitScale(exitProgress) else 1f
 
         var widthDp = RibbonGeometry.WIDTH_SLOW_DP
@@ -157,14 +160,16 @@ class RibbonTrail(private val densityDpToPx: Float, private val lingerMs: Int) {
             quad.lineTo(bX - normalXs[i] * bHalf, bY - normalYs[i] * bHalf)
             quad.lineTo(aX - normalXs[i - 1] * aHalf, aY - normalYs[i - 1] * aHalf)
             quad.close()
-            paint.alpha = RibbonGeometry.alpha((ageFactors[i - 1] + ageFactors[i]) / 2f)
+            val meanAge = (ageFactors[i - 1] + ageFactors[i]) / 2f
+            paint.alpha = fade(RibbonGeometry.alpha(meanAge), exitScale)
             canvas.drawPath(quad, paint)
         }
 
         // a round head, so the band leads with a tip rather than a cut-off rectangle
-        paint.alpha = RibbonGeometry.alpha(ageFactors[n - 1])
+        paint.alpha = fade(RibbonGeometry.alpha(ageFactors[n - 1]), exitScale)
         canvas.drawCircle(
-            x[n - 1].toFloat(), y[n - 1] - risePx, max(0.5f, halfWidthsPx[n - 1]), paint
+            x[n - 1].toFloat(), y[n - 1] - risePx,
+            max(HEAD_FLOOR_PX * exitScale, halfWidthsPx[n - 1]), paint
         )
 
         // a thin lift along one edge, so the band reads as a ribbon rather than as a filled shape
@@ -175,12 +180,19 @@ class RibbonTrail(private val densityDpToPx: Float, private val lingerMs: Int) {
             if (i == 0) liftEdge.moveTo(edgeX, edgeY) else liftEdge.lineTo(edgeX, edgeY)
         }
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = LIFT_WIDTH_DP * densityDpToPx
+        paint.strokeWidth = LIFT_WIDTH_DP * densityDpToPx * exitScale
         paint.strokeJoin = Paint.Join.ROUND
-        paint.alpha = LIFT_ALPHA
+        paint.alpha = fade(LIFT_ALPHA, exitScale)
         canvas.drawPath(liftEdge, paint)
         paint.style = Paint.Style.FILL
     }
+
+    /**
+     * Dims an alpha by how far the lift has run. Left exactly alone while the finger is down, so
+     * the ordinary band keeps the alpha [RibbonGeometry.alpha] decided from the sample's age.
+     */
+    private fun fade(alpha: Int, exitScale: Float): Int =
+        if (exitScale >= 1f) alpha else (alpha * exitScale).roundToInt().coerceIn(0, 255)
 
     private fun growScratch(n: Int) {
         if (halfWidthsPx.size >= n) return
@@ -199,6 +211,12 @@ class RibbonTrail(private val densityDpToPx: Float, private val lingerMs: Int) {
         const val MIN_SAMPLE_PX = 0.6f
 
         const val NOT_EXITING = Int.MIN_VALUE
+
+        /**
+         * The head never shrinks below this while the finger is down, so a band that has thinned
+         * to nothing still shows where the finger is. Scaled away during the lift.
+         */
+        const val HEAD_FLOOR_PX = 0.5f
 
         /** How far in from the edge the lift runs, as a fraction of the half-width. */
         const val LIFT_INSET = 0.62f

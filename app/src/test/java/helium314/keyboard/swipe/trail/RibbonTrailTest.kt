@@ -41,6 +41,13 @@ class RibbonTrailTest {
     /** Half the ceiling, in px, plus a pixel and a half for antialiased edges. */
     private val maxHalfWidthPx = RibbonGeometry.WIDTH_SLOW_DP / 2f * density + 1.5f
 
+    /**
+     * How wide the band must actually get for the ceiling above to be a ceiling. Without this
+     * floor the limit is slack: a stroke whose band is thin for some other reason passes it with
+     * the half-width doubled, which is exactly what the first version of this test did.
+     */
+    private val nearCeilingHalfWidthPx = 8.0f
+
     private fun trail() = RibbonTrail(density, linger)
     private fun bitmap() = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
 
@@ -54,6 +61,21 @@ class RibbonTrailTest {
     }
 
     private fun Bitmap.paintedRowsIn(column: Int) = (0 until height).filter { isPainted(column, it) }
+
+    /**
+     * The strongest alpha in one column. A column rather than a point because the lift moves the
+     * band upwards, so no single coordinate stays on it; one column rather than the whole bitmap
+     * because at a shared quad edge two antialiased fills composite to more than either one's
+     * alpha, which measures the seam instead of the paint.
+     */
+    private fun Bitmap.peakAlphaIn(column: Int): Int {
+        var peak = 0
+        for (y in 0 until height) {
+            val a = alphaAt(column, y)
+            if (a > peak) peak = a
+        }
+        return peak
+    }
 
     private fun Bitmap.paintedPoints(): List<Pair<Int, Int>> {
         val out = ArrayList<Pair<Int, Int>>()
@@ -129,19 +151,31 @@ class RibbonTrailTest {
 
     @Test fun noPaintedPixelSitsFurtherThanFiveDpFromTheCentreline() {
         val t = trail()
-        // the slowest stroke there is, so the band is at its ceiling
-        val last = t.horizontal(150f, 50, 350, msPerStep = 400)
+        // A short, dense, barely-moving stroke. Three things have to hold at once for this to
+        // measure the ceiling rather than something else: the finger is slow, so the velocity
+        // filter sits near WIDTH_SLOW_DP; there are enough samples that `tailTaper` has saturated
+        // at 1.0 long before the head; and the whole stroke is briefer than the linger, so
+        // nothing has been trimmed. A sparse stroke leaves three samples alive at a taper of
+        // 0.52, which is half the band and no test of the ceiling at all.
+        val last = t.horizontal(150f, 200, 260, stepPx = 2, msPerStep = 20)
         val bmp = bitmap()
         t.draw(Canvas(bmp), Paint(), colour, last)
-        // at the head, where the band is at full width because the sample is brand new
-        val rows = bmp.paintedRowsIn(350)
-        assertTrue(rows.isNotEmpty(), "nothing was painted at all")
-        for (row in rows) {
+
+        val painted = bmp.paintedPoints()
+        assertTrue(painted.isNotEmpty(), "nothing was painted at all")
+        var widest = 0f
+        for ((x, y) in painted) {
+            val offset = abs(y - 150).toFloat()
+            if (offset > widest) widest = offset
             assertTrue(
-                abs(row - 150) <= maxHalfWidthPx,
-                "a pixel at y=$row is ${abs(row - 150)}px from the centreline, over $maxHalfWidthPx"
+                offset <= maxHalfWidthPx,
+                "a pixel at ($x, $y) is ${offset}px from the centreline, over $maxHalfWidthPx"
             )
         }
+        assertTrue(
+            widest >= nearCeilingHalfWidthPx,
+            "the band only reached ${widest}px, so the limit of $maxHalfWidthPx was never tested"
+        )
     }
 
     @Test fun aRightAngleTurnPaintsNoGapAndNoBulge() {
@@ -256,6 +290,42 @@ class RibbonTrailTest {
             "a finished exit must stop asking to be redrawn"
         )
         assertEquals(0, done.paintedCount(), "a finished exit must leave nothing on screen")
+    }
+
+    @Test fun theExitFadesTheBandOutInsteadOfPoppingIt() {
+        val t = trail()
+        val last = t.horizontal(150f, 50, 350)
+
+        // mid-quad, between the samples at 340 and 350, so exactly one fill covers it
+        val midQuad = 345
+
+        val resting = bitmap()
+        t.draw(Canvas(resting), Paint(), colour, last)
+        val restingPeak = resting.peakAlphaIn(midQuad)
+        assertTrue(restingPeak > 200, "the resting band should be near-opaque, got $restingPeak")
+
+        t.onGestureEnd(last)
+
+        // halfway through the lift, where the band is still several pixels wide: a drop in alpha
+        // here cannot be antialiasing running out of coverage, it has to be the paint
+        val halfway = bitmap()
+        t.draw(Canvas(halfway), Paint(), colour, last + RibbonGeometry.EXIT_DURATION_MS / 2)
+        assertTrue(halfway.paintedCount() > 0, "the band vanished halfway through the lift")
+        val halfwayPeak = halfway.peakAlphaIn(midQuad)
+        assertTrue(
+            halfwayPeak < restingPeak * 0.6f,
+            "halfway out the band still peaked at $halfwayPeak against the resting $restingPeak"
+        )
+
+        // and near the very end it is all but gone, rather than a full-strength hairline that
+        // disappears between one frame and the next
+        val late = bitmap()
+        t.draw(Canvas(late), Paint(), colour, last + RibbonGeometry.EXIT_DURATION_MS * 9 / 10)
+        val latePeak = late.peakAlphaIn(midQuad)
+        assertTrue(
+            latePeak < restingPeak / 4,
+            "at nine tenths of the way out the band still peaked at $latePeak"
+        )
     }
 
     @Test fun clearingLeavesNothingToDraw() {
