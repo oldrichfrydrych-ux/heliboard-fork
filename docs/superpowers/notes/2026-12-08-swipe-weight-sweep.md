@@ -168,5 +168,7 @@ the two values the data offered. It is two characters to revert.
   thumbs resemble Olda's.
 - Every figure is a replay ceiling for the ordinary reasons too: the strokes are other people's
   thumbs, and each index is the batch's own vocabulary rather than 150 000 words from a `.dict`.
-- The dataset still exists only inside `.claude/worktrees/advanced-theming/.superpowers/`, which is
-  git-ignored scratch. Worktree cleanup destroys it.
+- The dataset no longer lives in git-ignored worktree scratch. On 2026-12-08 it was copied to
+  `C:/Users/Oldas/AndroidStudioProjects/tactus-gesture-data/2026-11-29-swipe-decoder/` (146 files,
+  17 225 842 bytes, every file checksum-matched), the worktree copy was deleted, and a disarmed
+  pointer was parked at `.superpowers/swipe-data-dir.txt.off`. That path is now the only copy.
