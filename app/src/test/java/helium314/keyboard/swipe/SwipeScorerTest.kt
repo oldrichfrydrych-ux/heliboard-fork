@@ -69,4 +69,22 @@ class SwipeScorerTest {
     @Test fun aOneLetterWordHasNoIdealPath() {
         assertNull(SwipeScorer.idealPath("h", map))
     }
+
+    /**
+     * The weights are a measurement, not a preference.
+     *
+     * Swept on 2026-12-08 over 1 872 recorded Czech gestures and 10 000 English ones; see
+     * `docs/superpowers/notes/2026-12-08-swipe-weight-sweep.md`, which records why the prior's
+     * weight came from the largest batch and the shape's from Czech. `location` is 1f by
+     * construction: the combiner divides by the weights' sum, so only the ratios mean anything.
+     *
+     * Pinned because the old values were starting guesses that went eleven points of top-1
+     * unquestioned for three phases, and an edit that quietly restored them would look like
+     * tidying.
+     */
+    @Test fun theShippedWeightsAreTheMeasuredOnes() {
+        assertEquals(1f, ScoreWeights().location)
+        assertEquals(0.25f, ScoreWeights().shape)
+        assertEquals(0.6f, ScoreWeights().prior)
+    }
 }
