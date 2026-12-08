@@ -4,6 +4,8 @@ package helium314.keyboard.swipe.harness
 import helium314.keyboard.swipe.IndexBuilder
 import helium314.keyboard.swipe.IndexedWord
 import helium314.keyboard.swipe.PruneStage
+import helium314.keyboard.swipe.PruneTuning
+import helium314.keyboard.swipe.ScoreWeights
 import helium314.keyboard.swipe.SwipeDecoder
 import helium314.keyboard.swipe.WordIndex
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -79,6 +81,21 @@ data class PruneReport(
 }
 
 /**
+ * One point of a scoring-weight sweep: the weights, and how the decoder did with them.
+ *
+ * The timings come along as a control. Weights change which word wins, never which words are
+ * scored — the gates never look at them — so a sweep whose decode time moves is a sweep that
+ * changed something it was not supposed to.
+ */
+data class WeightRow(
+    val weights: ScoreWeights,
+    val top1: Float,
+    val top3: Float,
+    val medianMicros: Long,
+    val p95Micros: Long,
+)
+
+/**
  * Replays recorded swipes through the decoder and reports how it did.
  *
  * This is the arbiter of every tuning constant in the engine: the sample count, the pruning
@@ -129,6 +146,43 @@ object SwipeHarness {
             offered += decoder.decode(record.points(), keyMaps.of(record), 3).size
         }
         return offered.toFloat() / usable.size
+    }
+
+    /**
+     * Replays the same records once per set of weights, so the scoring weights can be chosen by
+     * measurement rather than by argument.
+     *
+     * Two things about the arguments are why this exists as a function of its own.
+     *
+     * **[index] must carry a real prior.** Build it with `indexFrom(records, uniformPrior = false)`.
+     * Under a uniform prior every word's prior is the same number, so the prior channel contributes
+     * a constant and its weight cannot change any ranking — a uniform-prior weight sweep measures
+     * nothing at all, however many points it prints.
+     *
+     * **[tuning] has no default, so the caller owns the floor.** A score is a weighted mean that
+     * includes the word's prior, and most words in an index carry a low one, so a prior-heavy
+     * weighting pulls the winning score down toward [PruneTuning.minimumScore] and the floor
+     * rejects the very candidates that weighting promoted. Swept at a floor, that reads as "a high
+     * prior weight is bad" when what happened is that a gate ate it. Sweep at
+     * `PruneTuning(minimumScore = 0f)` for what the combiner can reach, and at the shipped tuning
+     * for what a phone would do; the pair of figures is the honest answer.
+     *
+     * Rows come back in [grid]'s own order, each naming the point it was run at.
+     */
+    fun weightSweep(
+        records: List<RecordedGesture>,
+        index: WordIndex,
+        grid: List<ScoreWeights>,
+        tuning: PruneTuning,
+    ): List<WeightRow> = grid.map { weights ->
+        val report = run(records, SwipeDecoder(index, weights = weights, tuning = tuning), index)
+        WeightRow(
+            weights = weights,
+            top1 = report.top1,
+            top3 = report.top3,
+            medianMicros = report.medianMicros,
+            p95Micros = report.p95Micros,
+        )
     }
 
     fun indexFrom(records: List<RecordedGesture>, uniformPrior: Boolean): WordIndex {

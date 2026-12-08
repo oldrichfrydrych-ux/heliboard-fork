@@ -25,6 +25,8 @@
     <string name="use_double_space_period_summary">Dvojím klepnutím na mezerník vložíte tečku následovanou mezerou</string>
     <string name="auto_cap">"Velká písmena automaticky"</string>
     <string name="auto_cap_summary">"Kapitalizovat první slovo každé věty"</string>
+    <string name="auto_cap_override">"Velká písmena i v dalších polích"</string>
+    <string name="auto_cap_override_summary">"Kapitalizovat věty i tam, kde o to aplikace nežádá, například ve vyhledávání. Platí také pro uživatelská jména."</string>
     <string name="edit_personal_dictionary">"Vlastní slovník"</string>
     <string name="main_dictionary">"Hlavní slovník"</string>
     <string name="prefs_show_suggestions">"Zobrazit návrhy oprav"</string>

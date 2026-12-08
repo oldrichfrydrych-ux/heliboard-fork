@@ -30,7 +30,11 @@ class ScoreUnchangedTest {
         KeyRect(30, 0, 10, 10) to listOf("o"),
         KeyRect(40, 0, 10, 10) to listOf("l"),
     ))
-    private val weights = ScoreWeights()
+    /** The weights the goldens below were captured at, named rather than defaulted. `ScoreWeights`
+     *  has since been swept and its defaults moved; these numbers are the pre-rewrite code's
+     *  verdict at the weights of the day, so following the defaults would quietly retire the only
+     *  protection the allocation rewrite has. */
+    private val weights = ScoreWeights(location = 1f, shape = 1f, prior = 0.3f)
 
     /** Pre-rewrite scores: the path's word, the scored word, the score. */
     private val golden = listOf(

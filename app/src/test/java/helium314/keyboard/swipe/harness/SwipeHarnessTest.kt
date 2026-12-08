@@ -4,6 +4,8 @@ package helium314.keyboard.swipe.harness
 import com.github.luben.zstd.ZstdOutputStream
 import helium314.keyboard.swipe.IndexedWord
 import helium314.keyboard.swipe.PruneStage
+import helium314.keyboard.swipe.PruneTuning
+import helium314.keyboard.swipe.ScoreWeights
 import helium314.keyboard.swipe.SwipeDecoder
 import helium314.keyboard.swipe.WordBuckets
 import helium314.keyboard.swipe.WordIndex
@@ -230,5 +232,66 @@ class SwipeHarnessTest {
     @Test fun anEmptySetReportsNothingRatherThanDividingByZero() {
         val index = indexOf("hey")
         assertEquals(0, SwipeHarness.run(emptyList(), SwipeDecoder(index), index).samples)
+    }
+
+    /** The grid is read as a table, so the rows have to arrive in the grid's own order and say
+     *  which point each one is. A sweep that reordered or relabelled them would be unreadable
+     *  rather than wrong, which is worse. */
+    @Test fun theSweepReturnsOneRowPerGridPointInOrder() {
+        val grid = listOf(
+            ScoreWeights(shape = 0f, prior = 0f),
+            ScoreWeights(shape = 1f, prior = 0.3f),
+            ScoreWeights(shape = 2f, prior = 1.2f),
+        )
+        val rows = SwipeHarness.weightSweep(records, indexOf("hey"), grid, PruneTuning())
+        assertEquals(grid, rows.map { it.weights })
+    }
+
+    /**
+     * The sweep's rows have to be comparable with every other figure in the report, so a row at
+     * the defaults must be the plain run — this is what catches a sweep that quietly built its
+     * decoder with different tuning or a different sample count.
+     *
+     * Review: a one-word index made this unfalsifiable, because top-1 and top-3 were both pinned
+     * at `1f` whatever the decoder did. The decoy index is the one from
+     * [theReportSeparatesTopOneFromTopThree], where `hy` and `hey` trace the identical line and
+     * only the prior separates them, so the two counters read `0f` and `1f` and a decoder built
+     * differently enough to break the tie the other way shows up.
+     */
+    @Test fun aSweepAtTheDefaultsAgreesWithAPlainRun() {
+        val index = WordIndex(listOf(IndexedWord("hy", 0.9f), IndexedWord("hey", 0.4f)))
+        val plain = SwipeHarness.run(records, SwipeDecoder(index), index)
+        val row = SwipeHarness.weightSweep(records, index, listOf(ScoreWeights()), PruneTuning()).single()
+        assertEquals(0f, plain.top1, "the decoy must win top-1, or this test is saturated again")
+        assertEquals(1f, plain.top3)
+        assertEquals(plain.top1, row.top1)
+        assertEquals(plain.top3, row.top3)
+    }
+
+    /** An empty grid sweeps nothing, so the caller prints no rows. A header with no rows under it
+     *  would otherwise read as "the sweep found nothing" rather than "the sweep did not run". */
+    @Test fun anEmptyGridSweepsNothing() {
+        assertEquals(
+            emptyList(),
+            SwipeHarness.weightSweep(records, indexOf("hey"), emptyList(), PruneTuning()),
+        )
+    }
+
+    /**
+     * All-zero weights offer nothing, so a grid point at zero reports a clean 0 rather than
+     * something arbitrary.
+     *
+     * Review: this pins only the empty strip, which is all the harness can see — the decoder
+     * filters on `!isNaN() && score >= floor` and rejects `NaN` and `0f` alike. That the score is
+     * `0f` and not `NaN` is pinned where it is decided, by
+     * `SwipeScorerTest.allZeroWeightsScoreZeroRatherThanNaN`.
+     */
+    @Test fun allZeroWeightsOfferNothing() {
+        val rows = SwipeHarness.weightSweep(
+            records, indexOf("hey"),
+            listOf(ScoreWeights(location = 0f, shape = 0f, prior = 0f)),
+            PruneTuning(minimumScore = 0.01f),
+        )
+        assertEquals(0f, rows.single().top3)
     }
 }

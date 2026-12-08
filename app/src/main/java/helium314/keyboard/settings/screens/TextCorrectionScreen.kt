@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import helium314.keyboard.autocaps.AutoCapsOverride
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.permissions.PermissionsUtil
@@ -70,6 +71,8 @@ fun TextCorrectionScreen(
         if (autocorrectEnabled) Settings.PREF_AUTO_CORRECT_CONFIDENCE else null,
         if (autocorrectEnabled) Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT else null,
         Settings.PREF_AUTO_CAP,
+        if (prefs.getBoolean(Settings.PREF_AUTO_CAP, Defaults.PREF_AUTO_CAP))
+            AutoCapsOverride.PREF_AUTO_CAP_OVERRIDE else null,
         R.string.settings_category_space,
         Settings.PREF_KEY_USE_DOUBLE_SPACE_PERIOD,
         Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION,
@@ -160,6 +163,11 @@ fun createCorrectionSettings(context: Context) = listOf(
         R.string.auto_cap, R.string.auto_cap_summary
     ) {
         SwitchPreference(it, Defaults.PREF_AUTO_CAP)
+    },
+    Setting(context, AutoCapsOverride.PREF_AUTO_CAP_OVERRIDE,
+        R.string.auto_cap_override, R.string.auto_cap_override_summary
+    ) {
+        SwitchPreference(it, AutoCapsOverride.DEFAULT)
     },
     Setting(context, Settings.PREF_KEY_USE_DOUBLE_SPACE_PERIOD,
         R.string.use_double_space_period, R.string.use_double_space_period_summary
