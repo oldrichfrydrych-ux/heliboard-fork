@@ -34,7 +34,7 @@ import helium314.keyboard.compat.ConfigurationCompatKt;
 import helium314.keyboard.keyboard.internal.DrawingPreviewPlacerView;
 import helium314.keyboard.keyboard.internal.DrawingProxy;
 import helium314.keyboard.keyboard.internal.GestureFloatingTextDrawingPreview;
-import helium314.keyboard.swipe.trail.RibbonTrailDrawingPreview;
+import helium314.keyboard.keyboard.internal.GestureTrailsDrawingPreview;
 import helium314.keyboard.keyboard.internal.KeyDrawParams;
 import helium314.keyboard.keyboard.internal.KeyPreviewChoreographer;
 import helium314.keyboard.keyboard.internal.KeyPreviewDrawParams;
@@ -100,7 +100,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     private final DrawingPreviewPlacerView mDrawingPreviewPlacerView;
     private final int[] mOriginCoords = CoordinateUtils.newInstance();
     private final GestureFloatingTextDrawingPreview mGestureFloatingTextDrawingPreview;
-    private final RibbonTrailDrawingPreview mGestureTrailsDrawingPreview;
+    private final GestureTrailsDrawingPreview mGestureTrailsDrawingPreview;
     private final SlidingKeyInputDrawingPreview mSlidingKeyInputDrawingPreview;
 
     // Key preview
@@ -201,7 +201,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         mGestureFloatingTextDrawingPreview = new GestureFloatingTextDrawingPreview(mainKeyboardViewAttr);
         mGestureFloatingTextDrawingPreview.setDrawingView(drawingPreviewPlacerView);
 
-        mGestureTrailsDrawingPreview = new RibbonTrailDrawingPreview(mainKeyboardViewAttr);
+        mGestureTrailsDrawingPreview = new GestureTrailsDrawingPreview(mainKeyboardViewAttr);
         mGestureTrailsDrawingPreview.setDrawingView(drawingPreviewPlacerView);
 
         mSlidingKeyInputDrawingPreview = new SlidingKeyInputDrawingPreview(mainKeyboardViewAttr);
@@ -477,11 +477,6 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
             mGestureFloatingTextDrawingPreview.setPreviewPosition(tracker);
         }
         mGestureTrailsDrawingPreview.setPreviewPosition(tracker);
-    }
-
-    /** The finger left: the ribbon lifts away. Upstream exposes no gesture-end signal of its own. */
-    public void onBatchInputEnded() {
-        mGestureTrailsDrawingPreview.onGestureEnd();
     }
 
     // Note that this method is called from a non-UI thread.

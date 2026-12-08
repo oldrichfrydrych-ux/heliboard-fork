@@ -1,17 +1,33 @@
 # Ribbon trail — device walk
 
-**Status on 2026-12-08: NOT WALKED.** The branch is built and its unit tests are green, but the
-ribbon has never been seen moving under a real finger. `adb devices` is empty — the wireless
-debugging pairing from earlier in the day did not survive, and re-pairing needs the code off the
-phone's screen. Everything below is open.
+**Status on 2026-12-08: WALKED, AND REVERTED.** Olda installed it and typed on it. The verdict:
+the trail looks bad, and it felt **less accurate than before**. The integration was reverted the
+same day — the 13 lines in `MainKeyboardView.java` and `LatinIME.java` are byte-for-byte back to
+their pre-ribbon state and upstream's `GestureTrailsDrawingPreview` draws again. The three files
+under `swipe/trail/` are still in the tree, unused, for the redesign.
 
 Plan: `docs/superpowers/plans/2026-12-08-ribbon-swipe-trail.md`
 Spec: `docs/superpowers/specs/2026-12-08-ribbon-swipe-trail-design.md`
-Build to install: `app/build/outputs/apk/optimized/TactusKeyboard_4.3-beta2-optimized.apk`
-(22 498 671 bytes, built from `9d5c59be`, the commit that made the exit fade — an earlier build
-of this branch ends every swipe on the pop that commit removed, so walk this one).
-`optimized` installs *over* the existing debug build and keeps its settings, snippets and
-dictionaries; it reports itself as `cz.olda.keyboard.debug`, labelled "Tactus keyboard".
+
+## The verdict, and what to settle before redesigning
+
+- **It reads as a wedge rather than a ribbon.** Item 8 below predicted exactly this *before* the
+  walk: `TAIL_TAPER_POINTS = 20` at 9.6dp sampling is a **192dp** taper, while a whole-word swipe
+  is only 100–200dp, so the band is one long wedge that never reaches its full width. That is one
+  constant, not a rewrite.
+- **It felt less accurate, which a drawing change should not be able to cause.** Nothing in the
+  decoder was touched. Two mechanisms could still do it, and they want different fixes, so find
+  out which one it is before tuning anything:
+  1. **Frame cost.** Upstream appends one segment to an offscreen bitmap. `RibbonTrail`
+     recomputes the whole band every frame — at fifty samples that is fifty antialiased `Path`
+     fills on the UI thread, plus an invalidate on every incoming sample. Dropped frames delay
+     touch delivery, and that really does cost recognition. Measurable with `dumpsys gfxinfo`
+     across a swipe.
+  2. **The band hides the keys.** 10dp of near-opaque colour over the row being crossed. The
+     decoder is unchanged; the person aims worse because they cannot see what they are passing
+     over. This one is answered by asking, not by measuring.
+
+Items 2 to 7 below were never reached, because the walk stopped at the two faults above.
 
 ## What the unit tests already settle, so the walk need not
 
@@ -67,9 +83,12 @@ Measured on the JVM against a real rasterised bitmap (Robolectric with native gr
   and the bulge, which is what the spec's anti-goal is about, but not this. Expected to be
   invisible in motion; look anyway.
 
-## Reverting, if it is bad
+## The revert, as carried out
 
 Upstream's `GestureTrailDrawingPoints`, `GestureTrailsDrawingPreview` and
-`GestureTrailDrawingParams` are untouched and still in the tree. Going back is reverting the 13
-changed lines in `MainKeyboardView.java` and `LatinIME.java` — the three new files can stay where
-they are and simply go unused.
+`GestureTrailDrawingParams` were never touched, which is what made going back cheap: the revert
+is `git checkout 7365741e --` on `MainKeyboardView.java` and `LatinIME.java`, nothing more. Both
+files are now byte-for-byte identical to their pre-ribbon state, verified by an empty
+`git diff 7365741e --` on the pair. `RibbonGeometry.kt`, `RibbonTrail.kt` and
+`RibbonTrailDrawingPreview.kt` stay in the tree with their 32 tests still running, unreferenced by
+the app. Putting the ribbon back is re-applying those same 13 lines.
