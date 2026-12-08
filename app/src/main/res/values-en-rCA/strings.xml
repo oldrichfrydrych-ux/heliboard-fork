@@ -24,6 +24,8 @@
     <string name="use_double_space_period_summary">"Double tap on spacebar inserts a full stop followed by a space"</string>
     <string name="auto_cap">"Auto-capitalisation"</string>
     <string name="auto_cap_summary">"Capitalise the first word of each sentence"</string>
+    <string name="auto_cap_override">"Capitalise in more fields"</string>
+    <string name="auto_cap_override_summary">"Capitalise sentences even where the app doesn't ask for it, such as search boxes. This also capitalises usernames and handles."</string>
     <string name="edit_personal_dictionary">"Personal dictionary"</string>
     <string name="main_dictionary">"Main dictionary"</string>
     <string name="prefs_show_suggestions">"Show correction suggestions"</string>
