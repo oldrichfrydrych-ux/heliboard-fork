@@ -22,6 +22,7 @@ import android.util.SparseArray;
 import androidx.annotation.NonNull;
 
 import helium314.keyboard.keyboard.PointerTracker;
+import helium314.keyboard.latin.common.CoordinateUtils;
 import helium314.keyboard.swipe.trail.SmoothedPointSink;
 import helium314.keyboard.swipe.trail.SpringFilter;
 import helium314.keyboard.swipe.trail.SpringTrailSmoother;
@@ -43,8 +44,14 @@ import helium314.keyboard.swipe.trail.SpringTrailSmoother;
  */
 public final class SpringTrailDrawingPreview extends AbstractDrawingPreview implements Runnable {
 
-    /** No real stroke id takes this value, so the first event of a gesture reads as a down. */
-    private static final int NO_STROKE = -1;
+    /**
+     * A tracker's stroke id is 0 until its first down and then counts up, so 0 means "this finger
+     * has never started a gesture". Matching it here keeps a finger that merely rested on the
+     * keyboard and lifted during someone else's swipe — {@code sInGesture} is static, so
+     * {@code onUpEventInternal} tells us about that one too — from planting a lone point and
+     * holding the redraw timer open for the whole linger.
+     */
+    private static final int NO_STROKE = 0;
 
     /** One finger: its smoothed stroke, the trail drawn from it, and where it came from. */
     private static final class PointerState {
@@ -66,7 +73,8 @@ public final class SpringTrailDrawingPreview extends AbstractDrawingPreview impl
     private final GestureStrokeDrawingParams mStrokeParams;
     private final SpringTrailSmoother mSmoother;
     private final Paint mGesturePaint;
-    private final int[] mLastCoords = new int[2];
+    private final int[] mLastCoords = CoordinateUtils.newInstance();
+    private final int[] mDownCoords = CoordinateUtils.newInstance();
 
     private int mOffscreenWidth;
     private int mOffscreenHeight;
@@ -88,9 +96,10 @@ public final class SpringTrailDrawingPreview extends AbstractDrawingPreview impl
         final float animatorScale = android.provider.Settings.Global.getFloat(
                 context.getContentResolver(),
                 android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1.0f);
-        final float dampingRatio = (animatorScale == 0.0f)
-                ? SpringFilter.CRITICAL_DAMPING_RATIO : SpringFilter.DAMPING_RATIO;
-        mSmoother = new SpringTrailSmoother(SpringFilter.STIFFNESS, dampingRatio);
+        final boolean reducedMotion = (animatorScale == 0.0f);
+        mSmoother = new SpringTrailSmoother(
+                reducedMotion ? SpringFilter.REDUCED_MOTION_STIFFNESS : SpringFilter.STIFFNESS,
+                reducedMotion ? SpringFilter.CRITICAL_DAMPING_RATIO : SpringFilter.DAMPING_RATIO);
         final Paint gesturePaint = new Paint();
         gesturePaint.setAntiAlias(true);
         gesturePaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC));
@@ -194,6 +203,13 @@ public final class SpringTrailDrawingPreview extends AbstractDrawingPreview impl
         if (!isPreviewEnabled()) {
             return;
         }
+        // The tracker bumps its own stroke id on every down, which is how a new gesture is spotted
+        // without asking PointerTracker for anything it does not already expose.
+        final int trackerStrokeId = tracker.getGestureStrokeDrawingPoints().getGestureStrokeId();
+        if (trackerStrokeId == NO_STROKE) {
+            return;
+        }
+
         final int pointerId = tracker.mPointerId;
         PointerState state;
         synchronized (mPointerStates) {
@@ -204,25 +220,33 @@ public final class SpringTrailDrawingPreview extends AbstractDrawingPreview impl
             }
         }
 
-        // The tracker bumps its own stroke id on every down, which is how a new gesture is spotted
-        // without asking PointerTracker for anything it does not already expose.
-        final int trackerStrokeId = tracker.getGestureStrokeDrawingPoints().getGestureStrokeId();
         tracker.getLastCoordinates(mLastCoords);
-        final int x = mLastCoords[0];
-        final int y = mLastCoords[1];
         final long downTime = tracker.getDownTime();
         // This pointer's own down is the time base, for the samples and for addStroke alike.
         final int elapsedMs = (int)(SystemClock.uptimeMillis() - downTime);
 
         if (trackerStrokeId != state.mLastTrackerStrokeId) {
             state.mLastTrackerStrokeId = trackerStrokeId;
-            // Resets the synthetic stroke, which bumps its own id — that is what tells addStroke
-            // below to age the previous gesture's points out instead of joining them to this one.
-            state.mStroke.onDownEvent(x, y, elapsedMs);
-            mSmoother.onDown(pointerId, x, y, elapsedMs, DISCARD);
-        } else {
-            mSmoother.onMove(pointerId, x, y, elapsedMs, state.mSink);
+            // We are never told about the down event: PointerTracker only starts showing a trail
+            // once it has recognised a gesture, tens of milliseconds later. So the stroke is seeded
+            // from the real down point at elapsed zero, which does two things. It makes the trail
+            // begin under the finger instead of a key's travel in, and it keeps addStroke's time
+            // base honest — that reads `downTime - eventTimes[0]`, so a first sample stamped later
+            // than the down would age every point in the trail by the difference, drawing it
+            // thinner, fainter and shorter than it should be, and at the shortest fadeout setting
+            // not at all.
+            // Resetting the synthetic stroke also bumps its own id, which is what tells addStroke
+            // to age the previous gesture's points out instead of joining them to this one.
+            tracker.getDownCoordinates(mDownCoords);
+            final int downX = CoordinateUtils.x(mDownCoords);
+            final int downY = CoordinateUtils.y(mDownCoords);
+            state.mStroke.onDownEvent(downX, downY, 0);
+            mSmoother.onDown(pointerId, downX, downY, 0, DISCARD);
         }
+        // Always: right after a down this carries the spring from the down point up to where the
+        // finger has got to by now.
+        mSmoother.onMove(pointerId, CoordinateUtils.x(mLastCoords), CoordinateUtils.y(mLastCoords),
+                elapsedMs, state.mSink);
 
         state.mTrail.addStroke(state.mStroke, downTime);
 

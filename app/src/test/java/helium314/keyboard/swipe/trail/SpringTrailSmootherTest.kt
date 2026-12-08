@@ -103,6 +103,25 @@ class SpringTrailSmootherTest {
     }
 
     @Test
+    fun aFreshCoordinateInTheSameMillisecondIsStillChased() {
+        // A MotionEvent carrying historical points is replayed through the preview with the
+        // tracker's *previous* coordinate and the current clock, so the real event that follows
+        // arrives in the same millisecond with the new position. Dropping it would leave the spring
+        // chasing a place the finger has already left, one whole event behind, on exactly the fast
+        // swipes where events get batched.
+        val r = Recorder()
+        val s = smoother()
+        s.onDown(0, 0, 0, 0, r)
+        s.onMove(0, 50, 0, 16, r)
+        val afterHistorical = r.of(0).last().x
+        s.onMove(0, 200, 0, 16, r)
+        assertTrue(
+            r.of(0).last().x > afterHistorical,
+            "the fresh coordinate was dropped: still at ${r.of(0).last().x}"
+        )
+    }
+
+    @Test
     fun aMoveWithNoPrecedingDownIsIgnored() {
         val r = Recorder()
         smoother().onMove(3, 10, 10, 16, r)

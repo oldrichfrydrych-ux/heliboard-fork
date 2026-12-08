@@ -37,6 +37,8 @@ class SpringTrailSmoother(private val stiffness: Float, private val dampingRatio
     private class PointerState(stiffness: Float, dampingRatio: Float) {
         val filter = SpringFilter(stiffness, dampingRatio)
         var lastElapsedMs = 0
+        var lastTargetX = 0
+        var lastTargetY = 0
     }
 
     /** At most a handful of fingers, so a plain map — and no Android `SparseArray` to test around. */
@@ -50,6 +52,8 @@ class SpringTrailSmoother(private val stiffness: Float, private val dampingRatio
         val state = pointers.getOrPut(pointerId) { PointerState(stiffness, dampingRatio) }
         state.filter.reset(xPx.toFloat(), yPx.toFloat())
         state.lastElapsedMs = elapsedMs
+        state.lastTargetX = xPx
+        state.lastTargetY = yPx
         sink.onSmoothedPoint(pointerId, xPx, yPx, elapsedMs)
     }
 
@@ -58,15 +62,28 @@ class SpringTrailSmoother(private val stiffness: Float, private val dampingRatio
      * spread across them, so what is drawn ages at the rate it really happened even when the spring
      * itself was held back by [MAX_CATCHUP_SECONDS].
      *
-     * A finger that has had no [onDown], and an event that does not move the clock forward, emit
-     * nothing.
+     * A finger that has had no [onDown] emits nothing, and so does an event that neither moves the
+     * clock forward nor moves the finger. An event that moves the finger without moving the clock
+     * still gets one step: Android replays a batched event's historical points through the keyboard
+     * with the *previous* coordinate and the current clock, so the real event that follows arrives
+     * in the same millisecond carrying the new position. Dropping it would leave the spring chasing
+     * a place the finger had already left, one whole event behind — on exactly the fast swipes
+     * where events get batched.
      */
     fun onMove(pointerId: Int, xPx: Int, yPx: Int, elapsedMs: Int, sink: SmoothedPointSink) {
         val state = pointers[pointerId] ?: return
         val realDtMs = elapsedMs - state.lastElapsedMs
-        if (realDtMs <= 0) return
+        val clockMovedOn = realDtMs > 0
+        val fingerMovedOn = xPx != state.lastTargetX || yPx != state.lastTargetY
+        if (!clockMovedOn && !fingerMovedOn) return
+        state.lastTargetX = xPx
+        state.lastTargetY = yPx
 
-        val catchUpSeconds = min(realDtMs / MILLIS_PER_SECOND, MAX_CATCHUP_SECONDS)
+        val catchUpSeconds = if (clockMovedOn) {
+            min(realDtMs / MILLIS_PER_SECOND, MAX_CATCHUP_SECONDS)
+        } else {
+            MAX_STEP_SECONDS
+        }
         val substeps = ceil(catchUpSeconds / MAX_STEP_SECONDS).toInt().coerceAtLeast(1)
         val stepSeconds = catchUpSeconds / substeps
         val targetX = xPx.toFloat()
@@ -78,10 +95,12 @@ class SpringTrailSmoother(private val stiffness: Float, private val dampingRatio
                 pointerId,
                 state.filter.x.roundToInt(),
                 state.filter.y.roundToInt(),
-                state.lastElapsedMs + realDtMs * i / substeps
+                // the clock is the real one, even where the spring was held back by the clamp
+                if (clockMovedOn) state.lastElapsedMs + realDtMs * i / substeps
+                else state.lastElapsedMs
             )
         }
-        state.lastElapsedMs = elapsedMs
+        if (clockMovedOn) state.lastElapsedMs = elapsedMs
     }
 
     /** Drops every finger's spring. The keyboard is going away, or its memory is being reclaimed. */

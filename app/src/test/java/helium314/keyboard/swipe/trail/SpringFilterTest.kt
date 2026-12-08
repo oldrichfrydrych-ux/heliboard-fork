@@ -71,21 +71,50 @@ class SpringFilterTest {
         }
     }
 
-    @Test
-    fun theLagAtWordSwipeSpeedStaysUnderTwelveDp() {
-        // 300 dp/s is a 150dp word swipe in half a second. 12dp is about a third of a key.
-        // The lag is proportional to speed, so this dp ceiling holds at any density.
-        val speedPxPerSecond = 300f * density
+    /** Drives a filter at a constant speed for a second and reports how far behind it ends up. */
+    private fun lagDpAtSpeed(
+        speedDpPerSecond: Float,
+        stiffness: Float,
+        dampingRatio: Float
+    ): Float {
+        val speedPxPerSecond = speedDpPerSecond * density
         val dt = 0.004f
-        val f = filter()
+        val f = SpringFilter(stiffness, dampingRatio)
         f.reset(0f, 0f)
         var target = 0f
         repeat(250) {  // 1 s
             target += speedPxPerSecond * dt
             f.step(target, 0f, dt)
         }
-        val lagDp = (target - f.x) / density
+        return (target - f.x) / density
+    }
+
+    @Test
+    fun theLagAtWordSwipeSpeedStaysUnderTwelveDp() {
+        // 300 dp/s is a 150dp word swipe in half a second. 12dp is about a third of a key.
+        // The lag is proportional to speed, so this dp ceiling holds at any density.
+        val lagDp = lagDpAtSpeed(300f, SpringFilter.STIFFNESS, SpringFilter.DAMPING_RATIO)
         assertTrue(lagDp <= 12f, "the trail trails the finger by ${lagDp}dp")
+    }
+
+    @Test
+    fun theReducedMotionPairStaysUnderTwelveDpToo() {
+        // Critical damping removes the overshoot but, on its own, lags MORE: lag is 2*ratio/sqrt(k),
+        // so the stiffness has to rise with the ratio or someone who switched animations off gets a
+        // draggier trail than everyone else.
+        val lagDp = lagDpAtSpeed(
+            300f, SpringFilter.REDUCED_MOTION_STIFFNESS, SpringFilter.CRITICAL_DAMPING_RATIO
+        )
+        assertTrue(lagDp <= 12f, "with animations off the trail trails by ${lagDp}dp")
+    }
+
+    @Test
+    fun theLagAtFlickSpeedStaysUnderHalfAKeyRow() {
+        // The 12dp ceiling above is a 300dp/s figure, and lag grows with speed: a 600dp/s flick is
+        // twice it. 24dp is still inside a key row, and whether it READS as lag on a two-letter
+        // flick is the question the device walk asks.
+        val lagDp = lagDpAtSpeed(600f, SpringFilter.STIFFNESS, SpringFilter.DAMPING_RATIO)
+        assertTrue(lagDp <= 24f, "a flick trails the finger by ${lagDp}dp")
     }
 
     @Test

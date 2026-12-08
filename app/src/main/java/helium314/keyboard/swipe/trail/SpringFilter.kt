@@ -65,5 +65,14 @@ class SpringFilter(private val stiffness: Float, dampingRatio: Float) {
 
         /** For when animations are switched off on the device: approach the finger, never past it. */
         const val CRITICAL_DAMPING_RATIO = 1f
+
+        /**
+         * Paired with [CRITICAL_DAMPING_RATIO], and higher than [STIFFNESS] on purpose. Lag is
+         * `2*ratio/sqrt(stiffness)`, so removing the overshoot by raising the ratio to 1 would
+         * **increase** the lag — 13.8dp at a word swipe, past the ceiling — and hand the draggiest
+         * trail of all to the person who asked for less motion. Raising the stiffness with it gives
+         * 10dp and a 67ms settle: no overshoot, and snappier than the default rather than slower.
+         */
+        const val REDUCED_MOTION_STIFFNESS = 3600f
     }
 }
