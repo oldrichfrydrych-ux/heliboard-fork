@@ -1,8 +1,13 @@
 # Spring trail — device walk
 
-**Status: NOT WALKED.** Nothing from `feat/spring-swipe-trail` is merged, released or offered for
-merge until these are answered. The ribbon was merged and released before anyone saw it move, and
-undoing that cost two PRs and two releases; this is the gate that exists so it does not happen twice.
+**Status: NOT WALKED — but merged and released anyway, on Olda's instruction (2026-12-08).**
+
+The plan's gate said nothing ships until these items are answered, because the ribbon was merged and
+released before anyone saw it move and undoing that cost two PRs and two releases. Olda chose to
+merge and publish `apk-2026-12-08e` first, so the install path is a GitHub release rather than a
+local file. The gate therefore did not hold on this branch, and the items below are still open: a
+bad answer to item 2 means another revert, not a held branch. Recording that plainly so the next
+person reading this does not mistake a release for a verdict.
 
 Plan: `docs/superpowers/plans/2026-12-08-spring-swipe-trail.md`
 Spec: `docs/superpowers/specs/2026-12-08-spring-swipe-trail-design.md`
