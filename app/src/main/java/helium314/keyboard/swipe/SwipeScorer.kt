@@ -5,28 +5,32 @@ package helium314.keyboard.swipe
 /**
  * How much each channel counts.
  *
- * **Swept on 2026-12-08** over 1 872 recorded Czech gestures and 10 000 English ones, which is the
- * first time these were measured rather than guessed. [location] is `1f` by construction: the
- * combiner divides by the weights' sum, so only the ratios mean anything and there are two degrees
- * of freedom, not three.
+ * [location] is `1f` by construction: the combiner divides by the weights' sum, so only the ratios
+ * mean anything and there are two degrees of freedom, not three.
  *
- * The old `prior = 0.3f` was costing about eleven points of top-1 — turning the prior channel off
- * entirely roughly halves top-1, and `0.3` sat on the steep part of that climb. Czech alone would
- * choose `1.2`, but the English batch, whose index is 58 618 words against Czech's ~10 000, peaks
- * at `0.6` and is made *worse* than the old defaults by `1.2`. The best prior weight falls
- * monotonically as the index grows, because the prior's mistakes are common-but-wrong words and a
- * bigger vocabulary holds more of them — and the shipped index is capped at 150 000, larger than
- * any batch measured. So `0.6` is the top of the defensible range, not a middle.
+ * **[prior] was swept on 2026-12-08** over 1 872 recorded Czech gestures and 10 000 English ones,
+ * and moved from `0.3f` — a starting guess nothing had ever questioned — to `0.6f`. `0.6` is the
+ * best value on every batch measured whose index is larger than ~10 000 words, and it improves
+ * both top-1 and top-3 on all four of them.
  *
- * [shape] earns little: in Czech every increase above `0.25` costs top-1, in English the best is
- * `0.5`, and Czech's preference is the stronger of the two.
+ * **Read that as a bet, not as a measurement.** A replay index is built from each batch's own
+ * target words, so a correct answer is almost always mentioned at least twice while most of the
+ * vocabulary is mentioned once: the prior channel being swept is part answer key, and weighting it
+ * up flatters itself. The shipped index comes from a `.dict`, where the prior is a language
+ * frequency rank that knows nothing about the gesture just made. Nothing here measures that, and
+ * the figures are replay ceilings besides. What would settle it is a sweep under `androidTest`
+ * against `IndexBuilder.fromDictionaryFile`; until then `0.6` rests on the batch whose prior leaks
+ * least agreeing with the three that leak more.
  *
- * On the four batches together this moved Czech top-1/top-3 from 73.8 %/89.9 % to 84.7 %/92.7 %
- * and English from 57.3 %/75.8 % to 60.1 %/76.4 %. Every figure is a replay ceiling, and the
- * reasoning — including what is still unmeasured — is in
+ * **[shape] stayed at `1f` for that reason.** The grid's `prior = 0` column is its only leak-free
+ * slice, and there `1f` is at or near the best value on all four batches; the Czech batches prefer
+ * a near-zero shape only once the leaked prior is doing the discriminating. A sweep that moved it
+ * down would be fitting the artifact.
+ *
+ * The reasoning, the numbers and what is still unmeasured are in
  * `docs/superpowers/notes/2026-12-08-swipe-weight-sweep.md`.
  */
-data class ScoreWeights(val location: Float = 1f, val shape: Float = 0.25f, val prior: Float = 0.6f)
+data class ScoreWeights(val location: Float = 1f, val shape: Float = 1f, val prior: Float = 0.6f)
 
 /**
  * How well a gesture matches a word.

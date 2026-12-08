@@ -71,20 +71,37 @@ class SwipeScorerTest {
     }
 
     /**
+     * The combiner divides by the weights' sum, so at zero there is nothing to divide by.
+     *
+     * It must return `0f` — a real score, meaning "nothing to recommend this word" — and never
+     * `NaN`, which [SwipeDecoder] reads as "cannot be scored on this layout". Asserted here rather
+     * than through the harness, because a decoder filtering on `!isNaN() && score >= floor`
+     * rejects both and so cannot tell them apart: the empty strip looks the same either way.
+     */
+    @Test fun allZeroWeightsScoreZeroRatherThanNaN() {
+        val workspace = ScoreWorkspace()
+        assertTrue(workspace.prepare(SwipeScorer.idealPath("hey", map)!!))
+        val score = SwipeScorer.scoreOrNaN(
+            workspace, IndexedWord("hey", 0.5f), map, ScoreWeights(0f, 0f, 0f))
+        assertEquals(0f, score)
+    }
+
+    /**
      * The weights are a measurement, not a preference.
      *
-     * Swept on 2026-12-08 over 1 872 recorded Czech gestures and 10 000 English ones; see
-     * `docs/superpowers/notes/2026-12-08-swipe-weight-sweep.md`, which records why the prior's
-     * weight came from the largest batch and the shape's from Czech. `location` is 1f by
-     * construction: the combiner divides by the weights' sum, so only the ratios mean anything.
+     * Swept on 2026-12-08 over 1 872 recorded Czech gestures and 10 000 English ones. Only the
+     * prior moved, and `shape` stayed where it was on purpose: the replay's prior channel is
+     * partly an answer key, and the one slice of the grid free of that — the `prior = 0` column —
+     * says `shape = 1f` is at or near optimal on all four batches. See
+     * `docs/superpowers/notes/2026-12-08-swipe-weight-sweep.md`. `location` is 1f by construction:
+     * the combiner divides by the weights' sum, so only the ratios mean anything.
      *
-     * Pinned because the old values were starting guesses that went eleven points of top-1
-     * unquestioned for three phases, and an edit that quietly restored them would look like
-     * tidying.
+     * Pinned because `prior` was a starting guess that went unquestioned for three phases, and an
+     * edit that quietly restored it would look like tidying.
      */
     @Test fun theShippedWeightsAreTheMeasuredOnes() {
         assertEquals(1f, ScoreWeights().location)
-        assertEquals(0.25f, ScoreWeights().shape)
+        assertEquals(1f, ScoreWeights().shape)
         assertEquals(0.6f, ScoreWeights().prior)
     }
 }

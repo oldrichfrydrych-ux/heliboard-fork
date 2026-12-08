@@ -247,13 +247,23 @@ class SwipeHarnessTest {
         assertEquals(grid, rows.map { it.weights })
     }
 
-    /** The sweep's rows have to be comparable with every other figure in the report, so a row at
-     *  the defaults must be the plain run — this is what catches a sweep that quietly built its
-     *  decoder with different tuning or a different sample count. */
+    /**
+     * The sweep's rows have to be comparable with every other figure in the report, so a row at
+     * the defaults must be the plain run — this is what catches a sweep that quietly built its
+     * decoder with different tuning or a different sample count.
+     *
+     * Review: a one-word index made this unfalsifiable, because top-1 and top-3 were both pinned
+     * at `1f` whatever the decoder did. The decoy index is the one from
+     * [theReportSeparatesTopOneFromTopThree], where `hy` and `hey` trace the identical line and
+     * only the prior separates them, so the two counters read `0f` and `1f` and a decoder built
+     * differently enough to break the tie the other way shows up.
+     */
     @Test fun aSweepAtTheDefaultsAgreesWithAPlainRun() {
-        val index = indexOf("hey")
+        val index = WordIndex(listOf(IndexedWord("hy", 0.9f), IndexedWord("hey", 0.4f)))
         val plain = SwipeHarness.run(records, SwipeDecoder(index), index)
         val row = SwipeHarness.weightSweep(records, index, listOf(ScoreWeights()), PruneTuning()).single()
+        assertEquals(0f, plain.top1, "the decoy must win top-1, or this test is saturated again")
+        assertEquals(1f, plain.top3)
         assertEquals(plain.top1, row.top1)
         assertEquals(plain.top3, row.top3)
     }
@@ -267,10 +277,16 @@ class SwipeHarnessTest {
         )
     }
 
-    /** The combiner divides by the weights' sum. At zero `scoreOrNaN` returns `0f`, so every
-     *  candidate falls below any floor above zero and the strip is empty — "nothing offered", not
-     *  NaN ordering, which would sort arbitrarily and report a number that means nothing. */
-    @Test fun allZeroWeightsOfferNothingRatherThanNaN() {
+    /**
+     * All-zero weights offer nothing, so a grid point at zero reports a clean 0 rather than
+     * something arbitrary.
+     *
+     * Review: this pins only the empty strip, which is all the harness can see — the decoder
+     * filters on `!isNaN() && score >= floor` and rejects `NaN` and `0f` alike. That the score is
+     * `0f` and not `NaN` is pinned where it is decided, by
+     * `SwipeScorerTest.allZeroWeightsScoreZeroRatherThanNaN`.
+     */
+    @Test fun allZeroWeightsOfferNothing() {
         val rows = SwipeHarness.weightSweep(
             records, indexOf("hey"),
             listOf(ScoreWeights(location = 0f, shape = 0f, prior = 0f)),
