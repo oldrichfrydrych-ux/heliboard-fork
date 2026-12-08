@@ -25,9 +25,17 @@ Install `assembleOptimized`, re-select the IME afterwards (installing deselects 
 | The setting off | search stops capitalising, SMS unaffected |
 | Auto-capitalisation itself off | the override row disappears |
 
-Read the real `inputType` off logcat rather than guessing — `InputAttributes` dumps the flag names
-in a debug build. Which real-world search fields are `VARIATION_NORMAL` versus `URI` or
-`WEB_EDIT_TEXT` decides whether the feature fires where the original complaint was.
+Read the real `inputType` rather than guessing: which real-world search fields are
+`VARIATION_NORMAL` versus `URI` or `WEB_EDIT_TEXT` decides whether the feature fires where the
+original complaint was.
+
+**Use `adb shell dumpsys input_method`** with the field focused, and read `inputType` out of the
+current `EditorInfo`. An earlier version of this note said to read it off logcat because
+"`InputAttributes` dumps the flag names in a debug build" — **that is wrong and was never true.**
+`InputAttributes.dumpFlags` is private, marked `@SuppressWarnings("unused")`, and has no callers
+anywhere; it is dead code inherited from upstream. No build logs it. The `optimized` build that is
+the one to install is not debuggable either, so there is no logcat route at all without adding a log
+line and rebuilding.
 
 Only a device run can settle: whether the shift key's visual state and the committed character
 agree in a widened field (the `getActualCapsMode` → `KeyboardState` loop has no JVM test), the
