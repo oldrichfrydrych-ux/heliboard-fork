@@ -4,6 +4,8 @@ package helium314.keyboard.swipe.harness
 import com.github.luben.zstd.ZstdOutputStream
 import helium314.keyboard.swipe.IndexedWord
 import helium314.keyboard.swipe.PruneStage
+import helium314.keyboard.swipe.PruneTuning
+import helium314.keyboard.swipe.ScoreWeights
 import helium314.keyboard.swipe.SwipeDecoder
 import helium314.keyboard.swipe.WordBuckets
 import helium314.keyboard.swipe.WordIndex
@@ -230,5 +232,50 @@ class SwipeHarnessTest {
     @Test fun anEmptySetReportsNothingRatherThanDividingByZero() {
         val index = indexOf("hey")
         assertEquals(0, SwipeHarness.run(emptyList(), SwipeDecoder(index), index).samples)
+    }
+
+    /** The grid is read as a table, so the rows have to arrive in the grid's own order and say
+     *  which point each one is. A sweep that reordered or relabelled them would be unreadable
+     *  rather than wrong, which is worse. */
+    @Test fun theSweepReturnsOneRowPerGridPointInOrder() {
+        val grid = listOf(
+            ScoreWeights(shape = 0f, prior = 0f),
+            ScoreWeights(shape = 1f, prior = 0.3f),
+            ScoreWeights(shape = 2f, prior = 1.2f),
+        )
+        val rows = SwipeHarness.weightSweep(records, indexOf("hey"), grid, PruneTuning())
+        assertEquals(grid, rows.map { it.weights })
+    }
+
+    /** The sweep's rows have to be comparable with every other figure in the report, so a row at
+     *  the defaults must be the plain run — this is what catches a sweep that quietly built its
+     *  decoder with different tuning or a different sample count. */
+    @Test fun aSweepAtTheDefaultsAgreesWithAPlainRun() {
+        val index = indexOf("hey")
+        val plain = SwipeHarness.run(records, SwipeDecoder(index), index)
+        val row = SwipeHarness.weightSweep(records, index, listOf(ScoreWeights()), PruneTuning()).single()
+        assertEquals(plain.top1, row.top1)
+        assertEquals(plain.top3, row.top3)
+    }
+
+    /** An empty grid sweeps nothing, so the caller prints no rows. A header with no rows under it
+     *  would otherwise read as "the sweep found nothing" rather than "the sweep did not run". */
+    @Test fun anEmptyGridSweepsNothing() {
+        assertEquals(
+            emptyList(),
+            SwipeHarness.weightSweep(records, indexOf("hey"), emptyList(), PruneTuning()),
+        )
+    }
+
+    /** The combiner divides by the weights' sum. At zero `scoreOrNaN` returns `0f`, so every
+     *  candidate falls below any floor above zero and the strip is empty — "nothing offered", not
+     *  NaN ordering, which would sort arbitrarily and report a number that means nothing. */
+    @Test fun allZeroWeightsOfferNothingRatherThanNaN() {
+        val rows = SwipeHarness.weightSweep(
+            records, indexOf("hey"),
+            listOf(ScoreWeights(location = 0f, shape = 0f, prior = 0f)),
+            PruneTuning(minimumScore = 0.01f),
+        )
+        assertEquals(0f, rows.single().top3)
     }
 }
