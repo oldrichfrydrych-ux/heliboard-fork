@@ -77,6 +77,18 @@ class AutoCapsOverrideTest {
         assertEquals(webPassword, widen(webPassword))
     }
 
+    /**
+     * A field that declines suggestions is declaring it does not hold natural-language text --
+     * a licence key, an alphanumeric 2FA code. HeliBoard already reads the flag that way, to
+     * suppress the suggestion strip and autocorrect (`InputAttributes`). Unlike a username field,
+     * this one *does* carry a signal, so the spec's "no way to tell them apart" does not cover it:
+     * capitalising `a1b2-c3d4` to `A1b2-c3d4` fails a submission for a reason the user cannot see.
+     */
+    @Test fun `a field that declines suggestions is never widened`() {
+        val noSuggestions = TEXT or NORMAL or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        assertEquals(noSuggestions, widen(noSuggestions))
+    }
+
     @Test fun `a URI field is never widened`() {
         val uri = TEXT or InputType.TYPE_TEXT_VARIATION_URI
         assertEquals(uri, widen(uri))

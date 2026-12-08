@@ -90,6 +90,11 @@ machine instead of feeding it a correct input.
   - the field is `TYPE_CLASS_TEXT`;
   - `!InputTypeUtils.isAnyPasswordInputType(inputType)`;
   - `!InputTypeUtils.isUriOrEmailType(inputType)`;
+  - the field does not set `TYPE_TEXT_FLAG_NO_SUGGESTIONS` — **added after review**: such a field
+    declares it is not natural-language text (a licence key, an alphanumeric 2FA code), and
+    HeliBoard already reads the flag that way in `InputAttributes` to suppress the strip and
+    autocorrect. Unlike a username, this field *does* carry a signal, so the accepted limitation
+    below does not cover it;
   - the field requests no caps mode of its own — if it already sets `CAP_SENTENCES`, `CAP_WORDS` or
     `CAP_CHARACTERS`, there is nothing to widen and we leave it alone.
 
@@ -110,9 +115,13 @@ started this is still true after installing. Flipping it is a one-word change if
 **A username field and a search field are indistinguishable.** Both are
 `TYPE_CLASS_TEXT | TYPE_TEXT_VARIATION_NORMAL` with no caps flag, because `autoCapitalize="none"`
 in a layout produces the absence of a flag, not a flag of its own. So the override will capitalise
-the first letter of a username, a handle or a coupon code too. There is no signal in `EditorInfo`
-that separates them; the only cures are a per-app allowlist (a non-goal) or pressing shift. This is
-the price of the feature and it should be in the setting's summary text, not just in this document.
+the first letter of a username or a handle too. There is no signal in `EditorInfo` that separates
+them; the only cures are a per-app allowlist (a non-goal) or pressing shift. This is the price of
+the feature and it should be in the setting's summary text, not just in this document.
+
+The limitation is this narrow on purpose. Where a field *does* signal that it is not prose, that
+signal is honoured — see the `TYPE_TEXT_FLAG_NO_SUGGESTIONS` exclusion above, which covers the
+licence-key and 2FA cases that would otherwise have been swept up by "we cannot tell".
 
 ## What's left to the builder
 

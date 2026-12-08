@@ -199,7 +199,8 @@ A green suite says nothing about whether this works in the framework — the exp
 
 | Check | Expected |
 |---|---|
-| A search field (launcher or Chrome omnibox) | first letter capitalises |
+| A search field — the system Settings search box, or Keep's search. **Not Chrome's omnibox**, which is `TYPE_TEXT_VARIATION_URI` and so is excluded *correctly*; testing there records a false failure and tempts a "fix" that breaks the URL anti-goal. Read the real type off logcat first — `InputAttributes` dumps the flag names in a debug build. | first letter capitalises |
+| A field declaring `textNoSuggestions` (a licence-key or 2FA box) | no capital |
 | SMS | still capitalises, exactly once, and `e.g.` does not start a new sentence |
 | A password field | no capital |
 | A URL field | no capital |
