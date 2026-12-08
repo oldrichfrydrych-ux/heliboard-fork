@@ -1304,8 +1304,6 @@ public class LatinIME extends InputMethodService implements
 
     public void onEndBatchInput(final InputPointers batchPointers) {
         mInputLogic.onEndBatchInput(batchPointers);
-        final MainKeyboardView ribbonTrailView = mKeyboardSwitcher.getMainKeyboardView();
-        if (ribbonTrailView != null) ribbonTrailView.onBatchInputEnded();
         mGestureConsumer.onGestureCompleted(batchPointers);
     }
 
