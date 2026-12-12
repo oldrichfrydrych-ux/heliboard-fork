@@ -1,0 +1,9 @@
+# Shell scripts keep LF, always.
+#
+# With core.autocrlf=true -- the default on a Windows clone -- a checkout would hand bash a script
+# whose every line ends in \r, and bash does not strip it: the trailing \r becomes part of the last
+# token on the line. The failure is not a syntax error either, which is what makes it worth an
+# attribute: a variable quietly holds "\r", a path built from it points nowhere, and the script
+# reports something unrelated. Verified by running a CRLF copy of
+# app/src/main/jni/host/run-tests.sh, which failed claiming the Android SDK was missing.
+*.sh text eol=lf
