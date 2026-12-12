@@ -49,6 +49,7 @@ target_include_directories(gtest_ndk PRIVATE "${GTEST_DIR}")
 add_executable(gesture_host_tests
     "${JNI_ROOT}/src/suggest/policyimpl/gesture/gesture_scoring_params.cpp"
     "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_scoring_params_test.cpp"
+    "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_alignment_test.cpp"
 )
 target_include_directories(gesture_host_tests PRIVATE "${JNI_ROOT}/src")
 target_compile_options(gesture_host_tests PRIVATE -Wall -Wextra -Werror)
