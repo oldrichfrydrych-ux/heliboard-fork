@@ -29,6 +29,7 @@ class GestureScoringParams {
     static const float MAX_SPATIAL_DISTANCE;
     static const int MAX_CACHE_DIC_NODE_SIZE;
     static const int MAX_CACHE_DIC_NODE_SIZE_FOR_LOW_PROBABILITY_LOCALE;
+    static const float LOCALE_WEIGHT_THRESHOLD_FOR_SMALL_CACHE_SIZE;
 
     // Language model against spatial model
     static const float DISTANCE_WEIGHT_LANGUAGE;

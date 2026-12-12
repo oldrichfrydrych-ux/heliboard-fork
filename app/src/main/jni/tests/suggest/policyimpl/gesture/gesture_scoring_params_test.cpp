@@ -21,6 +21,7 @@ TEST(GestureScoringParamsTest, constantsHaveTheirChosenValues) {
     EXPECT_EQ(170, GestureScoringParams::MAX_CACHE_DIC_NODE_SIZE);
     EXPECT_EQ(50, GestureScoringParams::MAX_CACHE_DIC_NODE_SIZE_FOR_LOW_PROBABILITY_LOCALE);
     EXPECT_FLOAT_EQ(1.1214f, GestureScoringParams::DISTANCE_WEIGHT_LANGUAGE);
+    EXPECT_FLOAT_EQ(0.99f, GestureScoringParams::LOCALE_WEIGHT_THRESHOLD_FOR_SMALL_CACHE_SIZE);
     EXPECT_EQ(12, GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES);
     EXPECT_FLOAT_EQ(0.01f, GestureScoringParams::COST_SKIPPED_FRAME);
     EXPECT_FLOAT_EQ(0.05f, GestureScoringParams::COST_UNCONSUMED_FRAME);
@@ -60,6 +61,14 @@ TEST(GestureScoringParamsTest, toleratesMoreSpatialDistanceThanTapTyping) {
 TEST(GestureScoringParamsTest, theAlignmentLookaheadIsBoundedAndUsable) {
     EXPECT_LT(0, GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES);
     EXPECT_GE(32, GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES);
+}
+
+// The locale weight is a probability-like number the facilitator hands down per dictionary group, so
+// the threshold that calls a locale unlikely belongs on the same scale tap typing uses. At or above
+// 1.0f it would call every locale unlikely and shrink every beam.
+TEST(GestureScoringParamsTest, theLowLocaleWeightThresholdIsOnTheSameScaleAsTapTyping) {
+    EXPECT_LT(0.0f, GestureScoringParams::LOCALE_WEIGHT_THRESHOLD_FOR_SMALL_CACHE_SIZE);
+    EXPECT_GT(1.0f, GestureScoringParams::LOCALE_WEIGHT_THRESHOLD_FOR_SMALL_CACHE_SIZE);
 }
 
 } // namespace

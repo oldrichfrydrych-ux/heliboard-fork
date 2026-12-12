@@ -48,6 +48,11 @@ fun GestureTypingScreen(
     val gestureEnabled = prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT)
     val items = listOf(
         Settings.PREF_GESTURE_INPUT,
+        // The engine row was defined below but never listed here, so it has never rendered. Which
+        // decoder answers a gesture is the one gesture setting a user might need to change to get
+        // their keyboard working again, so it comes first among the ones gesture typing unlocks.
+        if (gestureEnabled)
+            Settings.PREF_SWIPE_ENGINE else null,
         if (gestureEnabled)
             Settings.PREF_GESTURE_PREVIEW_TRAIL else null,
         if (gestureEnabled)
@@ -74,10 +79,24 @@ fun createGestureTypingSettings(context: Context) = listOf(
         SwitchPreference(it, Defaults.PREF_GESTURE_INPUT)
     },
     Setting(context, Settings.PREF_SWIPE_ENGINE, R.string.swipe_engine, R.string.swipe_engine_summary) { def ->
+        // The two native decoders never coexist: JniUtils loads this fork's libjni_latinime.so only
+        // when the sideloaded libjni_latinimegoogle.so is absent. So exactly one of the two native
+        // options can answer in this process, and the other is named for what it is at the point of
+        // choosing. Hiding it instead would leave a stored value with no label to show; leaving it
+        // unmarked would be the anti-goal -- an option that quietly decodes with a different engine
+        // than the one it names.
+        val libraryLoaded = JniUtils.sHaveGestureLib
         val items = listOf(
             stringResource(R.string.swipe_engine_auto) to SwipeEngineChoice.AUTO.stored,
-            stringResource(R.string.swipe_engine_native) to SwipeEngineChoice.NATIVE.stored,
+            stringResource(
+                if (libraryLoaded) R.string.swipe_engine_native
+                else R.string.swipe_engine_native_missing
+            ) to SwipeEngineChoice.NATIVE.stored,
             stringResource(R.string.swipe_engine_builtin) to SwipeEngineChoice.BUILT_IN.stored,
+            stringResource(
+                if (libraryLoaded) R.string.swipe_engine_policy_unavailable
+                else R.string.swipe_engine_policy
+            ) to SwipeEngineChoice.POLICY.stored,
         )
         Column {
             ListPreference(def, items, Defaults.PREF_SWIPE_ENGINE)

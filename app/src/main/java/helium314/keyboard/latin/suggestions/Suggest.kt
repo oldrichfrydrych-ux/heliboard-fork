@@ -301,11 +301,15 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         // For transforming words that don't come from a dictionary, because it's our best bet
         val locale = mDictionaryFacilitator.mainLocale
 
-        // Only ask the native decoder when a real gesture library is loaded. Without one this
-        // call does not come back empty, it segfaults: see
+        // Only ask the native decoder when the selected engine says something is there to answer.
+        // Two decoders sit behind this one call and they never coexist: the sideloaded library, and
+        // this fork's own gesture policy compiled into our libjni_latinime.so. With neither, the
+        // call does not come back empty, it segfaults -- see
         // GestureAvailability.nativeCanDecodeGestures. The first gesture ever made on a phone
         // killed the keyboard here.
-        val nativeResults = if (GestureAvailability.nativeCanDecodeGestures())
+        val nativeResults = if (SwipeTyping.nativeMayBeCalled(
+                GestureAvailability.BUILT_IN_POLICY_PRESENT,
+                GestureAvailability.nativeCanDecodeGestures()))
             mDictionaryFacilitator.getSuggestionResults(
                 wordComposer.composedDataSnapshot, ngramContext, keyboard,
                 settingsValuesForSuggestion, SESSION_ID_GESTURE, inputStyle

@@ -29,6 +29,21 @@ object GestureAvailability {
     const val BUILT_IN_ENGINE_PRESENT = true
 
     /**
+     * Whether this build's own native gesture policy is compiled into `libjni_latinime.so`.
+     *
+     * True, and a constant for the same reason as [BUILT_IN_ENGINE_PRESENT]: the routing then asks
+     * the right question already if a build ever ships without it. It is **not** the same question
+     * as [nativeCanDecodeGestures] — that one asks for the sideloaded library, and the two can
+     * never both be in the process.
+     *
+     * A constant can say the policy was compiled in; it cannot say the policy is the one registered
+     * at runtime. The factory refuses rather than guesses: if the sideloaded library is what got
+     * loaded, `setGestureSuggestPolicyFactoryMethod` was never ours to answer, and
+     * [SwipeEngineChoice.nativeMayBeCalled] takes `libraryPresent` for exactly that reason.
+     */
+    const val BUILT_IN_POLICY_PRESENT = true
+
+    /**
      * True when something can decode a gesture — this fork's decoder, or a sideloaded library.
      *
      * The built-in engine is checked first, and the short circuit matters: it keeps `JniUtils` from

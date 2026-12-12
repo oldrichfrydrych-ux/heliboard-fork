@@ -23,6 +23,11 @@ const int GestureScoringParams::MAX_CACHE_DIC_NODE_SIZE = 170;
 // cost the same beam width as the one they are writing now.
 const int GestureScoringParams::MAX_CACHE_DIC_NODE_SIZE_FOR_LOW_PROBABILITY_LOCALE = 50;
 
+// Typing's value, because the quantity is not ours: the locale weight comes from the facilitator,
+// one per dictionary group, and the question "is this locale unlikely enough to decode narrowly" has
+// the same answer whether the input was tapped or drawn.
+const float GestureScoringParams::LOCALE_WEIGHT_THRESHOLD_FOR_SMALL_CACHE_SIZE = 0.99f;
+
 // Identical to typing's 1.1214f, and that is the point rather than laziness. The facilitator merges
 // the per-locale beams by final score, so gesture scores have to land on the same scale as the ones
 // the suggestion strip already shows. Changing this changes cross-language ranking, which is why the

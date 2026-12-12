@@ -190,6 +190,11 @@
     <string name="swipe_engine_auto">Automatic</string>
     <string name="swipe_engine_native">Sideloaded library only</string>
     <string name="swipe_engine_builtin">Built in only</string>
+    <!-- The two native engines never coexist in one process, so the unavailable one is
+         labelled for what it is rather than hidden or left to look selectable. -->
+    <string name="swipe_engine_policy">Built-in native policy only</string>
+    <string name="swipe_engine_policy_unavailable">Built-in native policy (replaced by the sideloaded library)</string>
+    <string name="swipe_engine_native_missing">Sideloaded library only (not installed)</string>
     <!-- Notification channel for the one-off background build of the gesture typing vocabulary. -->
     <string name="swipe_index_channel">Gesture typing setup</string>
     <!-- Shown while the gesture typing vocabulary is being built. No progress or estimate: the

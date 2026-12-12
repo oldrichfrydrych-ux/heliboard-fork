@@ -120,6 +120,20 @@ object SwipeTyping {
     }
 
     /**
+     * Whether the native decoder may be handed this gesture.
+     *
+     * The preference lives here, so this is where the question is answered — `Suggest.kt` is an
+     * upstream file on the decode path and gets a one-expression change rather than a copy of the
+     * preference read, its default and its `catch`.
+     *
+     * The flags are parameters rather than read here: `JniUtils.sHaveGestureLib` loads a native
+     * library the moment it is touched, which a unit test cannot do, and the caller is already past
+     * that boundary.
+     */
+    fun nativeMayBeCalled(policyPresent: Boolean, libraryPresent: Boolean): Boolean =
+        choice().nativeMayBeCalled(policyPresent, libraryPresent)
+
+    /**
      * Gesture suggestions for this gesture, or null when there are none.
      *
      * Null rather than an empty result so the caller can tell "the decoder had nothing" from "the
