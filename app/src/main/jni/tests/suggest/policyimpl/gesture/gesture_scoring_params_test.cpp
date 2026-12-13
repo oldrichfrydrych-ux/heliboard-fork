@@ -22,7 +22,7 @@ TEST(GestureScoringParamsTest, constantsHaveTheirChosenValues) {
     EXPECT_EQ(50, GestureScoringParams::MAX_CACHE_DIC_NODE_SIZE_FOR_LOW_PROBABILITY_LOCALE);
     EXPECT_FLOAT_EQ(1.1214f, GestureScoringParams::DISTANCE_WEIGHT_LANGUAGE);
     EXPECT_FLOAT_EQ(0.99f, GestureScoringParams::LOCALE_WEIGHT_THRESHOLD_FOR_SMALL_CACHE_SIZE);
-    EXPECT_EQ(12, GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES);
+    EXPECT_EQ(8, GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES);
     EXPECT_FLOAT_EQ(0.01f, GestureScoringParams::COST_SKIPPED_FRAME);
     EXPECT_FLOAT_EQ(0.05f, GestureScoringParams::COST_UNCONSUMED_FRAME);
     EXPECT_FLOAT_EQ(0.02f, GestureScoringParams::COST_COMPLETION_PER_CHAR);
@@ -72,4 +72,35 @@ TEST(GestureScoringParamsTest, theLowLocaleWeightThresholdIsOnTheSameScaleAsTapT
 }
 
 } // namespace
+
+// Measured on the phone on 2026-12-13, driving real touch events through the keyboard: a stroke
+// across five keys samples to 11 frames, and still only 14-17 when the same path is sent with four
+// times as many raw points. HeliBoard resamples a stroke by distance travelled, not by how often
+// the digitiser fired, so this frame count is a property of the gesture, not of the instrument.
+//
+// That makes the window the alignment searches the decisive number. A letter may be placed anywhere
+// in [fromFrame, fromFrame + ALIGNMENT_LOOKAHEAD_FRAMES]. If that window reaches the far half of
+// the stroke, the first letter can be placed almost anywhere in the gesture, nothing is left for
+// the letters after it, and the word has to end early -- which is exactly what the phone showed: of
+// 345 terminals reached on one stroke, 344 were one or two letters long.
+//
+// The window is bounded on both sides, and the first value tried here got one of them wrong.
+//
+// Too large and it spans the gesture: the second letter is placed at whichever frame is cheapest
+// anywhere in the stroke, often the last, and nothing is left for the letters after it.
+//
+// Too small and the next letter is unreachable. Frames are spaced by distance travelled, so the
+// frames between two letters are the distance between their keys -- on the measured stroke the
+// h-to-e leg took about 3 frames and e-to-l about 5. A window sized from the average of those
+// (four was tried, on 2026-12-13) cannot reach across the longest leg, and the word ends at two
+// letters for the opposite reason.
+//
+// So: at least the longest leg a word can ask for, and strictly inside the shortest stroke.
+TEST(GestureScoringParamsTest, theAlignmentWindowClearsTheLongestLegAndStaysInsideAStroke) {
+    const int longestMeasuredLegBetweenTwoKeys = 5;
+    const int shortestMeasuredStroke = 11;
+    EXPECT_LE(longestMeasuredLegBetweenTwoKeys,
+            GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES);
+    EXPECT_LT(GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES, shortestMeasuredStroke);
+}
 } // namespace latinime

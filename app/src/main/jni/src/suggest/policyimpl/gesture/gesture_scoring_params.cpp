@@ -34,10 +34,36 @@ const float GestureScoringParams::LOCALE_WEIGHT_THRESHOLD_FOR_SMALL_CACHE_SIZE =
 // spec flags it for measurement rather than argument.
 const float GestureScoringParams::DISTANCE_WEIGHT_LANGUAGE = 1.1214f;
 
-// About thirty sampled frames carry a five-letter word, so roughly six frames per letter. Twelve is
-// two letters' worth of room: enough to find a letter the finger lingered on, while keeping the
-// search linear in frames rather than quadratic.
-const int GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES = 12;
+// Measured, after the design guessed and the phone disagreed. The design assumed about thirty
+// sampled frames for a five-letter word, roughly six per letter, and sized this at two letters'
+// worth. Driving real touch events through the keyboard on 2026-12-13 gave 11 frames for a stroke
+// across five keys, and 14 to 17 for the same path sent with four times as many raw points:
+// HeliBoard resamples by distance travelled, not by digitiser rate, so a stroke is about three
+// frames per key and no amount of finger detail adds more.
+//
+// Twelve was therefore not two letters' worth of room, it was the whole gesture. Every letter could
+// be placed anywhere in the stroke, so the cheapest placement for the first letter often consumed
+// it, and the word had to end early. The phone showed it exactly: of 345 terminals reached on one
+// five-key stroke, 344 were one or two letters long, and the first letter was placed on every
+// frame from 0 to 11.
+//
+// The window is not "a letter's worth of frames", because frames are not spaced by letters. The
+// resampling is by distance, so the number of frames between two letters is the distance between
+// their keys: on the measured stroke h-e-l-l-o the h-to-e leg took about 3 frames, e-to-l about 5,
+// and the doubled l none at all. A window has to clear the LONGEST leg a word can ask for, or the
+// next letter is simply unreachable and the word ends there -- which is what four did when it was
+// tried: it was derived from the average and the average is the wrong statistic.
+//
+// Eight is the keyboard's own geometry: its diagonal is about seven frames at the measured spacing
+// of roughly 165 px per frame, so eight clears any jump between any two keys with one frame to
+// spare, while staying under the 11-frame stroke so a letter still cannot be placed at the far end
+// of a gesture it has not travelled.
+//
+// This is a bound, not a tuned value, and a bound is all the alignment can offer: it places each
+// letter at its own cheapest frame without regard for what the letters after it will need, so no
+// window size makes it right. See the Task 7 note; the A/B in Task 8 is what has the standing to
+// replace the greedy placement.
+const int GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES = 8;
 
 // Skipping frames between letters is the normal case, not an error -- most frames belong to the
 // travel between keys. So this must be nearly free. Typing's cheapest per-unit cost, COST_COMPLETION
