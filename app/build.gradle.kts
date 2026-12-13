@@ -43,9 +43,10 @@ android {
     // one. AGP derives the native build type from isDebuggable, not isJniDebuggable, so a
     // debuggable variant gets NDK_DEBUG=1 and a -O0 decoder: about 15x slower, measured,
     // which makes every latency figure from such a run unusable. "debug" is minified to fit
-    // GitHub's 25 MB limit, which strips the test hooks, so "runTests" is the host --
-    // unminified, not debuggable, and signed below.
-    testBuildType = "runTests"
+    // GitHub's 25 MB limit, which strips the test hooks, and "runTests" is unsigned and carries the
+    // known-failure skips, so the host is a build type of its own -- unminified, not debuggable,
+    // signed, and defined below.
+    testBuildType = "instrumented"
 
     sourceSets {
         getByName("test") {
@@ -81,10 +82,21 @@ android {
         create("runTests") { // build variant for running tests on CI that skips tests known to fail
             isMinifyEnabled = false
             isJniDebuggable = false
-            // Also the host for instrumented tests (testBuildType above). isDebuggable stays
-            // at its default of false, so ndk-build optimises the decoder and a measured
-            // latency means something. The debug key and the same applicationId suffix as
-            // `debug` let it install *over* the keyboard already on the phone, not beside it.
+        }
+        create("instrumented") { // the host for instrumented tests: see testBuildType above
+            // isDebuggable stays at its default of false, which is the whole point: AGP derives the
+            // native build type from it, so this one gets NDK_DEBUG=0 and an optimised decoder.
+            // Unminified, so the test hooks survive. The debug key and the same applicationId
+            // suffix as `debug` let it install *over* the keyboard already on the phone rather
+            // than beside it, exactly as `optimized` does.
+            //
+            // It is a build type of its own rather than a second job for `runTests` because this
+            // AGP creates unit tests only for the testBuildType: pointing testBuildType at
+            // "runTests" would make its known-failure skips -- the ones keyed off
+            // BUILD_TYPE == "runTests" in app/src/test -- the only unit suite there is, and those
+            // tests could then never be run here at all.
+            isMinifyEnabled = false
+            isJniDebuggable = false
             signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".debug"
         }

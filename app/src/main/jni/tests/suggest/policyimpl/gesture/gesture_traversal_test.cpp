@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 
 #include "defines.h"
+#include "suggest/policyimpl/gesture/gesture_alignment.h"
 #include "suggest/policyimpl/gesture/gesture_scoring_params.h"
 
 namespace latinime {
@@ -95,6 +96,22 @@ TEST(GestureTraversalTest, theNextWordThresholdsAreUsableProbabilities) {
 TEST(GestureTraversalTest, aShortWordIsShorterThanTypicalSwipedWords) {
     EXPECT_GT(GestureScoringParams::THRESHOLD_SHORT_WORD_LENGTH, 1);
     EXPECT_LT(GestureScoringParams::THRESHOLD_SHORT_WORD_LENGTH, MAX_WORD_LENGTH);
+}
+
+// How many children one matched letter may produce. The beam reads this through
+// Traversal::getMatchBranchCount, whose default is 1, so this dial is the whole of what makes a
+// gesture letter able to sit at more than one frame.
+TEST(GestureTraversalTest, theMatchBranchCountIsTheCandidateDial) {
+    EXPECT_EQ(GestureScoringParams::MAX_ALIGNMENT_CANDIDATES,
+            GestureTraversalDials::matchBranchCount());
+}
+
+// A dial above the alignment's own ceiling would have the beam ask for branches that can only come
+// back misses: the fan-out would widen and offer nothing, paying for copies that are thrown away.
+// Below one it would stop matching letters at all.
+TEST(GestureTraversalTest, theMatchBranchCountStaysInsideTheAlignmentCeiling) {
+    EXPECT_LE(1, GestureTraversalDials::matchBranchCount());
+    EXPECT_GE(GestureAlignment::MAX_CANDIDATES, GestureTraversalDials::matchBranchCount());
 }
 
 } // namespace

@@ -85,6 +85,14 @@ class GestureTraversalDials {
         return MAX_RESULTS;
     }
 
+    // How many children one matched letter may produce: one per placement the alignment offers it.
+    // A gesture letter has no touch point of its own, so where it sits in the stroke is the search's
+    // decision rather than the input's, and taking only the cheapest frame commits to an overshoot
+    // no later letter can undo.
+    static int matchBranchCount() {
+        return GestureScoringParams::MAX_ALIGNMENT_CANDIDATES;
+    }
+
  private:
     DISALLOW_IMPLICIT_CONSTRUCTORS(GestureTraversalDials);
 };
@@ -125,6 +133,11 @@ class GestureTraversal : public Traversal {
 
     AK_FORCE_INLINE int getTerminalCacheSize() const {
         return GestureTraversalDials::terminalCacheSize();
+    }
+
+    AK_FORCE_INLINE int getMatchBranchCount(const DicTraverseSession *const,
+            const DicNode *const) const {
+        return GestureTraversalDials::matchBranchCount();
     }
 
     // The rest are out of line, each with its reasoning beside it in the .cpp.

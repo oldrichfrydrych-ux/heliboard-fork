@@ -83,7 +83,10 @@ class GestureAlignment {
      * a miss rather than a silent truncation, so raising the dial beyond it loses placements
      * visibly -- see alignLetterAt.
      */
-    static const int MAX_CANDIDATES = 8;
+    // constexpr, not const: a test comparing against it odr-uses it, and an in-class const int has
+    // no definition to link against. A constexpr static member is implicitly inline from C++17,
+    // which is what both ndk-build and the host suite compile at.
+    static constexpr int MAX_CANDIDATES = 8;
 
     struct Alignment {
         // The chosen frame, or NOT_AN_INDEX when this letter cannot be placed in this stroke.
