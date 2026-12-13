@@ -73,32 +73,61 @@ cannot be placed at the far end of a gesture it has not travelled. Pinned by
 placement histogram did change. It is a bound, not a validated improvement, and it is the only
 constant Task 7 touched.
 
-## The wall: the beam stops at two letters
+## A wrong conclusion, and how it was caught
 
-Four window sizes, same result. So it is not the window. Instrumenting the traversal and the
-weighting answered it:
+The first version of this note, and the commit that carried it, said the beam could not expand a
+node two letters long -- that `GestureTraversal::getProximityType` was called with a two-letter
+parent "exactly zero times", on 377 nodes that had children in the trie. That was wrong, and it was
+wrong for an instructive reason.
 
-- Nodes two letters long are weighted normally -- 377 of them on one stroke, with finite costs.
-- **377 of those nodes have children in the trie** (`hasChildren()` true).
-- `GestureTraversal::getProximityType` is called with a two-letter parent **exactly zero times**.
+The probe logged every placement: several hundred `__android_log_print` calls per decode, times
+eighteen decodes per gesture. **logcat drops messages under that load.** The zeros were an empty
+buffer, not an empty queue, and they were read as proof.
 
-So two-letter nodes are built, priced, found to have children -- and never expanded. Levels three and
-beyond re-expand nodes of depth 0 and 1 instead. The beam cannot reach a third letter, which is why
-every candidate on every stroke is one or two letters, and why `hello` can only ever come back as
-`He` or `Lo`.
+Re-probed with a low-volume filter -- log only nodes three letters or longer, a few hundred lines
+instead of tens of thousands -- and the beam turns out to be fine:
 
-Ruled out by measurement, not by argument: the alignment (235/253 placements correct), the lookahead
-window (identical at 4, 8 and 12), the dictionary (the nodes have children), the cost scale (finite
-and sensibly ordered), `isTotalInputSizeExceedingLimit` (45 code points, we are at 2), and
-`AKLOGE`-reported index errors (that macro compiles to nothing at `FLAG_DBG ?= false`, so its silence
-proved nothing and was not used as evidence).
+| word length | nodes weighted on one stroke |
+|---|---|
+| 3 | 181 |
+| 4 | 63 |
+| 5 | 23 |
+| 6 | 2 |
 
-What is left is the push into the next-active queue in `Suggest::processExpandedDicNode`, or the
-level loop in `Suggest::getSuggestions` -- both upstream, both reached through dials this policy
-owns. That is the next thing to find, and it is not a constant.
+Five- and six-letter candidates are built on every stroke. The decode runs 15 to 22 beam levels.
+Nothing is stuck.
+
+The lesson is cheap to state and was expensive here: a probe that changes the system's timing is
+not a neutral observer, and an absence it reports is not evidence until the probe is quiet enough
+to be trusted.
+
+## The real wall: long words are built and then out-scored
+
+The beam builds `hello`-length candidates and the strip still shows two letters, so the defect is in
+what the candidates cost, not in whether they exist.
+
+The arithmetic is not close. The per-letter cost is a negative log probability -- measured between
+0.1 for the key under the finger and about 12 for a key nowhere near it. A five-letter word pays
+five of those; a two-letter word pays two and then pays `COST_UNCONSUMED_FRAME` for every frame it
+left unexplained. That cost is **0.05**, so abandoning nine frames of an eleven-frame stroke costs
+0.45 -- less than one mediocre letter. Explaining the whole gesture is cheaper to skip than to do.
+
+Confirmed by experiment rather than argument. With `COST_UNCONSUMED_FRAME` temporarily at 1.0, the
+same `h-e-l-l-o` stroke offered **ZO | Geo | REO** where it had offered **Go | Hl | He**: three
+letters where there had been two. The constant was reverted immediately -- 1.0 is a probe, not a
+value, and nothing here has earned the right to pick one.
+
+So: a constant roughly two orders of magnitude below the scale it is compared against, which is the
+kind of thing Task 7 is meant to fix. It is not fixed here, for one reason: the right number is not
+a number to invent. `mCharProbabilities[frame][NOT_AN_INDEX]` already holds, per frame, the negative
+log probability of skipping that frame -- the pipeline computes exactly this quantity, on exactly
+the right scale, and nothing in the fork reads it. Replacing a flat constant with it is a design
+change with a test of its own, and the design spec deliberately marked that lookup a trap for
+letters, so using it for frames needs to be argued rather than slipped in.
 
 ## What this means for the plan
 
-Task 8 is "a number against engine 2 over the same gestures in the same run". Measuring a decoder
-that cannot emit a word longer than two letters would produce a real number about nothing. The
-depth-2 cap has to be found and fixed first; the A/B is worth running the day after that, not before.
+Task 8's A/B is worth running, but not yet: it would measure a decoder whose length preference is
+known to be wrong by two orders of magnitude, and the number would say more about
+`COST_UNCONSUMED_FRAME` than about the policy. The frame-skip cost comes first; the A/B the day
+after.
