@@ -39,9 +39,13 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Instrumented tests need an unminified, debuggable, signed APK. The "debug" type here is
-    // minified to fit GitHub's 25 MB limit, which strips the test hooks; "runTests" is unsigned.
-    testBuildType = "debugNoMinify"
+    // Instrumented tests need an unminified, signed APK -- and pointedly NOT a debuggable
+    // one. AGP derives the native build type from isDebuggable, not isJniDebuggable, so a
+    // debuggable variant gets NDK_DEBUG=1 and a -O0 decoder: about 15x slower, measured,
+    // which makes every latency figure from such a run unusable. "debug" is minified to fit
+    // GitHub's 25 MB limit, which strips the test hooks, so "runTests" is the host --
+    // unminified, not debuggable, and signed below.
+    testBuildType = "runTests"
 
     sourceSets {
         getByName("test") {
@@ -77,6 +81,12 @@ android {
         create("runTests") { // build variant for running tests on CI that skips tests known to fail
             isMinifyEnabled = false
             isJniDebuggable = false
+            // Also the host for instrumented tests (testBuildType above). isDebuggable stays
+            // at its default of false, so ndk-build optimises the decoder and a measured
+            // latency means something. The debug key and the same applicationId suffix as
+            // `debug` let it install *over* the keyboard already on the phone, not beside it.
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".debug"
         }
         create("debugNoMinify") { // for faster builds in IDE
             isDebuggable = true

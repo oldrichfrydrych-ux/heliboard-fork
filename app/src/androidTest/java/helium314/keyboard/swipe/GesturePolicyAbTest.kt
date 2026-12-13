@@ -92,6 +92,22 @@ class GesturePolicyAbTest {
         }
     }
 
+    /**
+     * The one test here that asserts about the build rather than the decoder. Every latency figure
+     * this class reports is meaningless on a debuggable build, because AGP then passes NDK_DEBUG=1
+     * and the native library comes out -O0 -- about 15x slower, measured. The latency test itself
+     * only withholds its verdict in that case, which is easy to read past in a log; this one fails,
+     * so a run that cannot produce a usable number says so in one line.
+     */
+    @Test fun theLibraryUnderTestWasBuiltOptimised() {
+        assertTrue(
+            !debuggable,
+            "the app under test is debuggable, so its native library is -O0 and no latency number " +
+                "from this run is comparable to anything. Build the instrumentation against a " +
+                "non-debuggable variant (testBuildType in app/build.gradle.kts).",
+        )
+    }
+
     @Test fun latencyPerGestureWithBothLocalesLive() {
         val f = fixtures() ?: return
         assertTrue(f.dictionaries.size >= 2, "only ${f.dictionaries.size} dictionary installed; this phone runs two")
@@ -100,17 +116,36 @@ class GesturePolicyAbTest {
         NativeGesturePolicyRunner(f.context, f.dictionaries).use { policy ->
             f.records.take(WARMUP).forEach { policy.decode(it) }
             val measured = f.records.drop(WARMUP)
+            val perDictionary = List(f.dictionaries.size) { ArrayList<Long>() }
             val micros = measured.map { record ->
                 val started = System.nanoTime()
                 policy.decode(record)
-                (System.nanoTime() - started) / 1_000
+                val total = (System.nanoTime() - started) / 1_000
+                policy.lastDecodeNanos.forEachIndexed { i, nanos -> perDictionary[i].add(nanos / 1_000) }
+                total
             }.sorted()
 
             val p50 = micros[micros.size / 2]
             val p95 = micros[(micros.size * 95) / 100]
             report.appendLine("gestures: ${micros.size}, dictionaries live: ${f.dictionaries.size}")
-            report.appendLine("decode us: p50 $p50, p95 $p95, max ${micros.last()}")
+            report.appendLine("decode us, every dictionary summed: p50 $p50, p95 $p95, max ${micros.last()}")
             report.appendLine("spec budget: p95 < ${BUDGET_MICROS / 1000} ms")
+
+            // The sum above is what a swipe on this phone really waits for, so it is what the budget
+            // is held against. It is the wrong figure for comparing one beam against another: it
+            // hides which dictionary is slow, and a change to the decoder arrives smeared across the
+            // total instead of in the row that owns it. Both are printed; only the sum is asserted.
+            report.appendLine("decode us per dictionary:")
+            val beams = f.dictionaries.mapIndexed { i, file ->
+                val sorted = perDictionary[i].sorted()
+                val beamP95 = sorted[(sorted.size * 95) / 100]
+                report.appendLine(
+                    "  %-24s p50 %6d  p95 %6d".format(file.name, sorted[sorted.size / 2], beamP95)
+                )
+                file.name to beamP95
+            }
+            val slowest = beams.maxByOrNull { it.second }
+            report.appendLine("slowest single beam: ${slowest?.first} at p95 ${slowest?.second} us")
             report.appendLine(if (debuggable) "native: -O0 (debuggable build); budget not applied" else "native: optimised")
             write(f.dir, report)
 
@@ -361,10 +396,9 @@ class GesturePolicyAbTest {
 
     private fun fixtures(): Fixtures? {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val dir = File(context.filesDir, "swipe")
+        val dir = fixtureDir(context) ?: return null
         val gestures = File(dir, "gestures.json")
         val indexFile = File(dir, "index.bin")
-        if (!gestures.isFile || !indexFile.isFile) return null
 
         // The dictionaries the keyboard itself has installed, not a pushed copy: the policy's
         // vocabulary should be the one a swipe on this phone really meets.
@@ -386,6 +420,20 @@ class GesturePolicyAbTest {
         return Fixtures(context, dir, records, index, dictionaries)
     }
 
+    /**
+     * Where the pushed fixture is, and where the report goes back.
+     *
+     * The app's own files directory comes first, so every measurement taken before 2026-12-13
+     * replays from exactly where it did. It is also unreachable on the build whose latency is worth
+     * measuring: `run-as` refuses a package that is not debuggable, so nothing can write there. The
+     * external files directory takes a plain `adb push` whatever the build, which is why it is the
+     * second place looked in rather than the only one.
+     */
+    private fun fixtureDir(context: Context): File? = listOfNotNull(
+        File(context.filesDir, "swipe"),
+        context.getExternalFilesDir(null)?.let { File(it, "swipe") },
+    ).firstOrNull { File(it, "gestures.json").isFile && File(it, "index.bin").isFile }
+
     /** True when AGP built this variant debuggable, which here also means a -O0 native library. */
     private val debuggable: Boolean
         get() = (InstrumentationRegistry.getInstrumentation().targetContext.applicationInfo.flags
@@ -404,6 +452,11 @@ class GesturePolicyAbTest {
      * the number matters most.
      */
     private fun write(dir: File, report: StringBuilder) {
+        // Which of the two fixture directories this run used. On a non-debuggable build the internal
+        // one cannot be read back with `run-as`, so a reader who only has logcat still learns where
+        // the numbers came from -- and a run that quietly found no fixture at all cannot be mistaken
+        // for one that did.
+        report.appendLine("fixture: " + dir.absolutePath)
         File(dir, "ab-report.txt").appendText(report.toString() + "\n")
         report.toString().lineSequence().forEach { Log.i(TAG, it) }
     }

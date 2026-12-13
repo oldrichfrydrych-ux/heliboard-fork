@@ -57,6 +57,16 @@ class NativeGesturePolicyRunner(context: Context, dictionaries: List<File>) : Au
     /** The suggestion settings a swipe is decoded under; neither flag is about the spatial model. */
     private val settings = SettingsValuesForSuggestion(false, false)
 
+    /**
+     * Nanoseconds the most recent [decode] spent inside each dictionary's own beam, in the order the
+     * dictionaries were given. A swipe on this phone pays the sum of these, but the figure that says
+     * whether the decoder itself is fast is the slowest single beam -- the sum hides which one is
+     * slow, and a change to the beam shows up in one entry rather than smeared across the total.
+     */
+    val lastDecodeNanos: List<Long> get() = perDictionaryNanos
+
+    private val perDictionaryNanos = ArrayList<Long>()
+
     fun decode(record: RecordedGesture, max: Int = 3): List<String> {
         val points = record.gesture
         if (points.isEmpty()) return emptyList()
@@ -70,8 +80,12 @@ class NativeGesturePolicyRunner(context: Context, dictionaries: List<File>) : Au
         // Every installed dictionary answers, and the merge is by the score the native side
         // returned -- the same thing DictionaryFacilitator does when two locales are live.
         val answers = ArrayList<Pair<String, Int>>()
+        perDictionaryNanos.clear()
         for (dictionary in dictionaries) {
             val weight = floatArrayOf(Dictionary.NOT_A_WEIGHT_OF_LANG_MODEL_VS_SPATIAL_MODEL)
+            // Timed around this call and nothing else, and recorded before the null check, so the
+            // entries stay aligned with the dictionary order even when one of them answers nothing.
+            val started = System.nanoTime()
             val suggestions = dictionary.getSuggestions(
                 composed,
                 NgramContext.EMPTY_PREV_WORDS_INFO,
@@ -80,7 +94,9 @@ class NativeGesturePolicyRunner(context: Context, dictionaries: List<File>) : Au
                 /* sessionId = */ 0,
                 /* weightForLocale = */ 1.0f,
                 weight,
-            ) ?: continue
+            )
+            perDictionaryNanos.add(System.nanoTime() - started)
+            if (suggestions == null) continue
             suggestions.forEach { answers.add(it.word to it.score) }
         }
         return answers.sortedByDescending { it.second }.map { it.first }.distinct().take(max)
