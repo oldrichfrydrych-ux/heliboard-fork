@@ -68,6 +68,14 @@ float GestureWeighting::getMatchedCost(const DicTraverseSession *const traverseS
     // The original code point, not the folded one: this is what the word is spelled with.
     inputStateG->mPrevCodePoint = dicNode->getNodeCodePoint();
     inputStateG->mTerminalDiffCost = placed.terminalDiffCost;
+    // Whether the finger lingered here, which is the only evidence a stroke carries about a
+    // repeated letter -- "hello" and "helo" draw the same path, and the difference is that one
+    // slows down on the l. refreshBeelineSpeedRates already computed this for every sampled frame
+    // during the geometric pipeline; nothing in this fork read it until now. Passing it through
+    // inputStateG is what gets it onto the node, via DicNode::updateInputIndexG, where
+    // GestureScoring::getDoubleLetterDemotionDistanceCost can act on it. That prices it at zero
+    // for now, on purpose: see the comment there.
+    inputStateG->mDoubleLetterLevel = pInfoState->getDoubleLetterLevel(placed.frame);
     // How much stroke this letter accounted for. Only the debug dump reads it --
     // DicNodeStateInput::updateInputIndexG takes the parameter and discards it, and the copy in
     // DicNodeStateScoring is read by nothing but DUMP_WORD. Filled in honestly anyway: it costs a
