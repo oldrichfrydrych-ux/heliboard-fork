@@ -28,6 +28,7 @@
 #include "suggest/core/policy/weighting.h"
 #include "suggest/core/result/suggestions_output_utils.h"
 #include "suggest/core/session/dic_traverse_session.h"
+#include "suggest/policyimpl/gesture/gesture_dominance.h"
 #include "suggest/core/suggest_options.h"
 #include "utils/profiler.h"
 
@@ -108,6 +109,10 @@ void Suggest::expandCurrentDicNodes(DicTraverseSession *traverseSession) const {
     const int inputSize = traverseSession->getInputSize();
     DicNodeVector childDicNodes(TRAVERSAL->getDefaultExpandDicNodeSize());
     DicNode correctionDicNode;
+    // Which (prefix, input index) pairs are already live. Empty and untouched unless the traversal
+    // fans a match out, so tap typing neither clears it nor consults it. Scoped to this call
+    // because the beam advances one letter per call: every twin of a prefix is produced here.
+    GestureDominance dominance;
 
     // TODO: Find more efficient caching
     const bool shouldDepthLevelCache = TRAVERSAL->shouldDepthLevelCache(traverseSession);
@@ -215,7 +220,19 @@ void Suggest::expandCurrentDicNodes(DicTraverseSession *traverseSession) const {
                         }
                         for (int branch = 0; branch < branches; ++branch) {
                             correctionDicNode.initByCopy(childDicNode);
-                            processDicNodeAsMatch(traverseSession, &correctionDicNode, branch);
+                            // Weighted here rather than in processDicNodeAsMatch, because dominance
+                            // needs the cost this placement earned and has to answer before the
+                            // node is pushed. A refused node is a duplicate state reached by a
+                            // costlier route, and dropping it is the point: left in, the live nodes
+                            // for an L-letter prefix grow as K^L and crowd out whole words.
+                            weightChildNode(traverseSession, &correctionDicNode, branch);
+                            if (!dominance.admit(correctionDicNode.getOutputWordBuf(),
+                                    correctionDicNode.getNodeCodePointCount(),
+                                    correctionDicNode.getInputIndex(0),
+                                    correctionDicNode.getNormalizedCompoundDistance())) {
+                                continue;
+                            }
+                            processExpandedDicNode(traverseSession, &correctionDicNode);
                         }
                         break;
                     }
