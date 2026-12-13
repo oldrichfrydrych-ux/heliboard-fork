@@ -234,5 +234,165 @@ TEST(GestureAlignmentTest, aFrameTheFingerRacedThroughIsCheapToCrossAndOneItPaus
     EXPECT_EQ(1, GestureAlignment::alignLetter(raced, 2, 0, KEY).frame);
     EXPECT_EQ(0, GestureAlignment::alignLetter(paused, 2, 0, KEY).frame);
 }
+
+// ---------------------------------------------------------------------------------------------
+// alignLetterCandidates: the same search, asked for several placements instead of the argmin.
+// alignLetter is the maxCandidates == 1 case of it, so every test above still constrains this code.
+// ---------------------------------------------------------------------------------------------
+
+// Fills an array with values no real placement can produce, so a test can tell "written" from
+// "left alone" -- which is how padding past the found count becomes visible.
+void poison(GestureAlignment::Alignment *const out, const int count) {
+    for (int i = 0; i < count; ++i) {
+        out[i].frame = -99;
+        out[i].cost = -1.0f;
+        out[i].terminalDiffCost = -1.0f;
+    }
+}
+
+TEST(GestureAlignmentTest, oneCandidateIsTheOldAnswer) {
+    TableSource source = strokeWithSkipCost(6, 0.2f);
+    source.frames[1][KEY] = 0.4f;
+    source.frames[4][KEY] = 0.1f;
+
+    GestureAlignment::Alignment out[1];
+    const int found = GestureAlignment::alignLetterCandidates(source, 6, 0, KEY, out, 1);
+    const GestureAlignment::Alignment best = GestureAlignment::alignLetter(source, 6, 0, KEY);
+
+    ASSERT_EQ(1, found);
+    EXPECT_EQ(best.frame, out[0].frame);
+    EXPECT_FLOAT_EQ(best.cost, out[0].cost);
+    EXPECT_FLOAT_EQ(best.terminalDiffCost, out[0].terminalDiffCost);
+}
+
+TEST(GestureAlignmentTest, candidatesComeBackCheapestFirst) {
+    TableSource source = emptyFrames(6);
+    source.frames[0][KEY] = 0.5f;
+    source.frames[2][KEY] = 0.1f;
+    source.frames[4][KEY] = 0.3f;
+
+    GestureAlignment::Alignment out[4];
+    const int found = GestureAlignment::alignLetterCandidates(source, 6, 0, KEY, out, 4);
+
+    ASSERT_EQ(3, found);
+    EXPECT_EQ(2, out[0].frame);
+    for (int i = 1; i < found; ++i) {
+        EXPECT_LE(out[i - 1].cost, out[i].cost);
+    }
+}
+
+TEST(GestureAlignmentTest, candidatesSitAtDistinctFrames) {
+    TableSource source = emptyFrames(6);
+    source.frames[0][KEY] = 0.5f;
+    source.frames[2][KEY] = 0.1f;
+    source.frames[4][KEY] = 0.3f;
+
+    GestureAlignment::Alignment out[4];
+    const int found = GestureAlignment::alignLetterCandidates(source, 6, 0, KEY, out, 4);
+
+    ASSERT_EQ(3, found);
+    for (int i = 0; i < found; ++i) {
+        for (int j = i + 1; j < found; ++j) {
+            EXPECT_NE(out[i].frame, out[j].frame);
+        }
+    }
+}
+
+// A tap routed to the gesture policy: one frame, and the caller may still ask for several.
+TEST(GestureAlignmentTest, aTapYieldsAtMostOneCandidate) {
+    TableSource source = emptyFrames(1);
+    source.frames[0][KEY] = 0.3f;
+
+    GestureAlignment::Alignment out[4];
+    const int found = GestureAlignment::alignLetterCandidates(source, 1, 0, KEY, out, 4);
+
+    EXPECT_EQ(1, found);
+    ASSERT_FALSE(source.queriedFrames.empty());
+    for (const int frame : source.queriedFrames) {
+        EXPECT_EQ(0, frame);
+    }
+}
+
+TEST(GestureAlignmentTest, aLetterOffTheLayoutYieldsNone) {
+    NeverCalledSource source;
+
+    GestureAlignment::Alignment out[4];
+    poison(out, 4);
+    const int found = GestureAlignment::alignLetterCandidates(source, 6, 0, NOT_AN_INDEX, out, 4);
+
+    EXPECT_EQ(0, found);
+    EXPECT_FALSE(source.called);
+    EXPECT_EQ(-99, out[0].frame);
+}
+
+TEST(GestureAlignmentTest, fewerReachableFramesThanAskedFor) {
+    TableSource source = emptyFrames(6);
+    source.frames[1][KEY] = 0.4f;
+    source.frames[3][KEY] = 0.2f;
+
+    GestureAlignment::Alignment out[5];
+    poison(out, 5);
+    const int found = GestureAlignment::alignLetterCandidates(source, 6, 0, KEY, out, 5);
+
+    ASSERT_EQ(2, found);
+    EXPECT_EQ(-99, out[2].frame); // nothing padded past what the stroke really supports
+}
+
+// Deterministic order matters beyond tidiness: without it the beam's output would differ between
+// builds, and no measurement could attribute the difference to anything.
+TEST(GestureAlignmentTest, equalCostsAreOrderedByFrame) {
+    TableSource source = emptyFrames(6); // no skip cost, so cost is the probability alone
+    source.frames[1][KEY] = 0.4f;
+    source.frames[3][KEY] = 0.4f;
+    source.frames[5][KEY] = 0.4f;
+
+    GestureAlignment::Alignment out[3];
+    const int found = GestureAlignment::alignLetterCandidates(source, 6, 0, KEY, out, 3);
+
+    ASSERT_EQ(3, found);
+    EXPECT_EQ(1, out[0].frame);
+    EXPECT_EQ(3, out[1].frame);
+    EXPECT_EQ(5, out[2].frame);
+}
+
+TEST(GestureAlignmentTest, everyFrameUnreachableYieldsNone) {
+    TableSource source = strokeWithSkipCost(6, 0.2f); // skip costs only; KEY is nowhere
+
+    GestureAlignment::Alignment out[4];
+    poison(out, 4);
+    const int found = GestureAlignment::alignLetterCandidates(source, 6, 0, KEY, out, 4);
+
+    EXPECT_EQ(0, found);
+    EXPECT_EQ(-99, out[0].frame);
+}
+
+// The window bounds the placements, not the lookups: terminalDiffCost legitimately reads every
+// frame to the end of the stroke, so the invariant worth asserting is where candidates may sit.
+TEST(GestureAlignmentTest, candidatesStayInsideTheWindow) {
+    TableSource source = emptyFrames(40);
+    const int window = GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES;
+    source.frames[1][KEY] = 0.40f;
+    source.frames[window][KEY] = 0.01f;     // cheaper, and one frame past the window
+    source.frames[window + 5][KEY] = 0.01f; // cheaper still, further out
+
+    GestureAlignment::Alignment out[4];
+    const int found = GestureAlignment::alignLetterCandidates(source, 40, 0, KEY, out, 4);
+
+    ASSERT_EQ(1, found);
+    EXPECT_EQ(1, out[0].frame);
+}
+
+// A caller with no room for an answer must not be given one, and must not pay for the search.
+TEST(GestureAlignmentTest, askingForNoCandidatesWritesNothing) {
+    NeverCalledSource source;
+
+    GestureAlignment::Alignment out[1];
+    poison(out, 1);
+    const int found = GestureAlignment::alignLetterCandidates(source, 6, 0, KEY, out, 0);
+
+    EXPECT_EQ(0, found);
+    EXPECT_FALSE(source.called);
+    EXPECT_EQ(-99, out[0].frame);
+}
 } // namespace
 } // namespace latinime

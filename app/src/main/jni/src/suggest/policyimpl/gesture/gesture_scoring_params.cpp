@@ -65,6 +65,17 @@ const float GestureScoringParams::DISTANCE_WEIGHT_LANGUAGE = 1.1214f;
 // replace the greedy placement.
 const int GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES = 8;
 
+// How many placements the alignment hands back per letter, and so how many children the beam may
+// emit for one matched character. One is the greedy argmin the decoder shipped with: the alignment
+// returns its single cheapest frame and the beam takes it, which is the behaviour every measurement
+// before 2026-12-13 describes.
+//
+// Raising it is the point of the placement search, and the value is not set from these 850 gestures:
+// it comes from the keyboard's geometry and the latency budget, measured. Left at one until that
+// measurement exists, so the change that introduced the fan-out changed no behaviour on its own and
+// the step that raises it is the step whose number can be read.
+const int GestureScoringParams::MAX_ALIGNMENT_CANDIDATES = 1;
+
 // COST_SKIPPED_FRAME and COST_UNCONSUMED_FRAME were here, at 0.01f and 0.05f, and they are gone
 // rather than retuned. Both priced a frame the word did not explain, against per-letter costs that
 // the phone measured between 0.1 and about 12 -- negative log probabilities, because that is what

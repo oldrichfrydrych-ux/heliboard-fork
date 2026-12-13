@@ -36,6 +36,7 @@ class GestureScoringParams {
 
     // The alignment search
     static const int ALIGNMENT_LOOKAHEAD_FRAMES;
+    static const int MAX_ALIGNMENT_CANDIDATES;
 
     // What a word that does not fit the stroke costs
     static const float COST_COMPLETION_PER_CHAR;

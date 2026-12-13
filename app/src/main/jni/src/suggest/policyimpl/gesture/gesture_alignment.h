@@ -103,22 +103,64 @@ class GestureAlignment {
     template <typename ProbabilitySource>
     static Alignment alignLetter(const ProbabilitySource &probabilityAt,
             const int sampledInputSize, const int fromFrame, const int keyIndex) {
-        const float unreachable = static_cast<float>(MAX_VALUE_FOR_WEIGHTING);
-        const Alignment miss = { NOT_AN_INDEX, unreachable, unreachable };
-
-        // A letter that is not a key on this layout. Never looked up: see above.
-        if (keyIndex == NOT_AN_INDEX) {
+        Alignment best;
+        const int found = alignLetterCandidates(
+                probabilityAt, sampledInputSize, fromFrame, keyIndex, &best, 1);
+        if (found == 0) {
+            const float unreachable = static_cast<float>(MAX_VALUE_FOR_WEIGHTING);
+            const Alignment miss = { NOT_AN_INDEX, unreachable, unreachable };
             return miss;
+        }
+        return best;
+    }
+
+    /**
+     * Place one letter, keeping the `maxCandidates` cheapest placements instead of only the best.
+     *
+     * Fills `out[0 .. n)` in increasing cost order and returns `n`, which is between zero and
+     * `maxCandidates`. Nothing past `n` is written: a stroke that supports fewer placements than
+     * were asked for returns what it has rather than padding the array with a placement that was
+     * never found.
+     *
+     * Why several, when the beam only ever walks forward: because the cheapest frame for *this*
+     * letter is not the frame that leaves the following letters anywhere to go. Taking the argmin
+     * commits to an overshoot that no later letter can undo, and that is the one failure whose
+     * damage grows with word length -- a twelve-letter word has eleven chances to make it. Handing
+     * the beam several placements lets it keep a node per (prefix, frame) and decide which
+     * placement was right once the rest of the word has been seen. `alignLetter` above is this
+     * function at `maxCandidates == 1`, which is why every test written against the argmin still
+     * holds this code to account.
+     *
+     * The candidates sit at **distinct frames**, one per frame the stroke supports, rather than
+     * being the n cheapest costs. That is what a search over placements wants: two entries for one
+     * frame are the same state twice, and would crowd out the alternative the search exists to
+     * consider.
+     *
+     * Ties go to the earlier frame. Not tidiness -- without a rule the beam's output would vary
+     * between builds, and no measurement could attribute the difference to anything.
+     */
+    template <typename ProbabilitySource>
+    static int alignLetterCandidates(const ProbabilitySource &probabilityAt,
+            const int sampledInputSize, const int fromFrame, const int keyIndex,
+            Alignment *const out, const int maxCandidates) {
+        const float unreachable = static_cast<float>(MAX_VALUE_FOR_WEIGHTING);
+
+        // A caller with no room for an answer is not given one, and does not pay for the search.
+        if (maxCandidates <= 0) {
+            return 0;
+        }
+        // A letter that is not a key on this layout. Never looked up: see alignLetter's comment.
+        if (keyIndex == NOT_AN_INDEX) {
+            return 0;
         }
         // A tap, a stroke already fully consumed, or a caller that lost its place.
         if (fromFrame < 0 || fromFrame >= sampledInputSize) {
-            return miss;
+            return 0;
         }
 
         const int endFrame = std::min(sampledInputSize,
                 fromFrame + GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES);
-        int bestFrame = NOT_AN_INDEX;
-        float bestCost = unreachable;
+        int count = 0;
         // What the stroke has already charged for the frames passed over to get here. Accumulated
         // in frame order, so at the top of each iteration it holds the cost of frames
         // [fromFrame, frame) and nothing else.
@@ -127,9 +169,24 @@ class GestureAlignment {
             const float probability = probabilityAt(frame, keyIndex);
             if (probability < unreachable) { // otherwise the frame does not support this key at all
                 const float cost = probability + skippedSoFar;
-                if (cost < bestCost && cost < unreachable) {
-                    bestCost = cost;
-                    bestFrame = frame;
+                if (cost < unreachable) {
+                    // A bounded insertion sort over at most maxCandidates entries. Frames arrive in
+                    // increasing order and each offers at most one placement, so the strict `<`
+                    // below is what keeps an earlier frame ahead of a later one of equal cost.
+                    int at = count < maxCandidates ? count : maxCandidates - 1;
+                    if (count < maxCandidates || cost < out[at].cost) {
+                        while (at > 0 && cost < out[at - 1].cost) {
+                            out[at] = out[at - 1];
+                            --at;
+                        }
+                        out[at].frame = frame;
+                        out[at].cost = cost;
+                        out[at].terminalDiffCost = terminalCostForUnconsumedFrames(
+                                probabilityAt, frame, sampledInputSize);
+                        if (count < maxCandidates) {
+                            ++count;
+                        }
+                    }
                 }
             }
             // Charged whether or not the frame could hold the letter: either way the search is
@@ -139,16 +196,7 @@ class GestureAlignment {
                 skippedSoFar += skip;
             }
         }
-        if (bestFrame == NOT_AN_INDEX) {
-            return miss;
-        }
-
-        Alignment placed;
-        placed.frame = bestFrame;
-        placed.cost = bestCost;
-        placed.terminalDiffCost =
-                terminalCostForUnconsumedFrames(probabilityAt, bestFrame, sampledInputSize);
-        return placed;
+        return count;
     }
 
  private:
