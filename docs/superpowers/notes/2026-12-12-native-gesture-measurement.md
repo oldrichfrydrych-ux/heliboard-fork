@@ -1,9 +1,9 @@
 # Native gesture policy — measured against the engine that ships
 
 **2026-12-13. The policy is fast, bounded, and less accurate than the Kotlin engine it would
-replace.** Over 850 of Olda's own swipes, recorded on this phone, top-1 is 0.378 ± 0.033 against
-the Kotlin engine's 0.481 ± 0.034, and top-3 is 0.500 ± 0.034 against 0.824 ± 0.026. The top-3
-intervals are nowhere near touching. Latency is not the problem: p95 is 6.8 ms against a 50 ms
+replace.** Over 850 of Olda's own swipes, recorded on this phone, top-1 is 0.388 ± 0.033 against
+the Kotlin engine's 0.481 ± 0.034, and top-3 is 0.519 ± 0.034 against 0.824 ± 0.026. The top-3
+intervals are nowhere near touching. Latency is not the problem: p95 is 7.8 ms against a 50 ms
 budget.
 
 **The two engines did not search the same vocabulary, and the asymmetry favours the Kotlin one.**
@@ -39,7 +39,7 @@ was never drawn on, and would have made the comparison two different questions.
 
 | engine | top-1 | top-3 | answered |
 |---|---|---|---|
-| native policy | 0.378 ± 0.033 | 0.500 ± 0.034 | 850 / 850 |
+| native policy | 0.388 ± 0.033 | 0.519 ± 0.034 | 850 / 850 |
 | Kotlin engine | 0.481 ± 0.034 | 0.824 ± 0.026 | 847 / 850 |
 
 The policy answers everything and is right less often. The shape of the gap matters: top-1 is
@@ -48,13 +48,44 @@ has a ranking problem; this one often does not have the word at all within three
 recall — the beam dropping the right candidate — rather than at the final score ordering a good
 set badly.
 
+### What the review fixes moved: almost nothing, and that is the finding
+
+A fresh-context review of the branch found two scoring defects that both pushed the same way, and
+argued they were a credible mechanical explanation for the gap. They were real:
+
+- `calculateFinalScore` was handed the **raw** compound distance, not the normalised one. The beam
+  prunes and ranks by `mNormalizedCompoundDistance`; `SuggestionsOutputUtils` passes
+  `getCompoundDistance(weight)`, which is the running sum. So the strip was reordering the beam in
+  favour of shorter words — the exact failure normalisation exists to prevent, reintroduced at the
+  output stage.
+- `getTerminalSpatialCost` charged the unexplained tail **twice** on every terminal reached from a
+  matched letter, and once on terminals reached through completions. The doubling fell on precisely
+  the words that fit the stroke and spared the ones that ran past it.
+
+Both were fixed and the A/B re-run over the same 850 gestures, same build configuration:
+
+| | top-1 | top-3 |
+|---|---|---|
+| before the fixes | 0.378 | 0.500 |
+| after | 0.388 | 0.519 |
+
+**+0.010 and +0.019.** The marginal interval on each estimate is ±0.033, and no paired test was run,
+so this is not a difference this measurement can distinguish from none. Two real ranking defects,
+corrected, and the gap to the Kotlin engine is where it was.
+
+That is worth more than the fixes themselves: it is evidence against the mis-ranking hypothesis. If
+the policy were finding the right word and ordering it badly, repairing the two places it ordered
+badly should have shown up here. It did not, which points back at recall — the beam not having the
+word at all — and says the next investigation should be where the correct candidate leaves the
+search, not how survivors are scored.
+
 ## Latency, and a trap worth naming
 
 Both dictionaries live, the same 850 gestures, decode only.
 
 | native build | p50 | p95 | max |
 |---|---|---|---|
-| `-O2` (what ships) | **4.2 ms** | **6.8 ms** | 10.0 ms |
+| `-O2` (what ships) | **4.4 ms** | **7.8 ms** | 15.9 ms |
 | `-O0` (`NDK_DEBUG=1`) | 61.9 ms | 106.8 ms | 183.2 ms |
 
 The first row meets the spec's 50 ms budget with room to spare. The second row is what the first
@@ -102,8 +133,9 @@ word less often, and the top-3 gap says the beam is losing candidates rather tha
 them.
 
 The honest next question is recall, not score: where in the search the correct word leaves the
-beam. The vocabulary asymmetry has to be closed first, or any recall number will be measuring the
-dictionary size instead.
+beam. That was a hypothesis when this note was first written; repairing both scoring defects and
+seeing the gap stay put is the first evidence for it. The vocabulary asymmetry has to be closed
+first, or any recall number will be measuring the dictionary size instead.
 
 ## What is not measured
 

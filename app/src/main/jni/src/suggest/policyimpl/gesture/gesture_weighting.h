@@ -21,17 +21,30 @@ struct DicNode_InputStateG;
 class MultiBigramMap;
 
 /**
- * What a word pays for the letters it has beyond the stroke.
+ * What ONE letter beyond the stroke costs, given how far past the end it is.
  *
  * The companion to terminalCostForUnconsumedFrames in gesture_alignment.h, and between them they are
  * the whole answer to "does this word explain this gesture". One charges a word for stopping early,
  * this one charges it for running long. With needsToTraverseAllUserInput false nothing else prices
  * either direction, so without both the beam has no reason to prefer a word that fits.
  *
+ * **This is a per-character charge, not a word total, and the two are not proportional.** The beam
+ * calls getCompletionCost once per completed character and the count it passes grows by one each
+ * time, so a word k characters too long pays the triangular sum, COST_COMPLETION_PER_CHAR * k(k+1)/2
+ * -- three times the flat product at k = 5. That is the shape worth having: one character past the
+ * stroke is a near miss, five is a different word. The name says "for character" so that nobody
+ * reads a total here and folds the loop into a multiplication.
+ *
+ * The constant itself is weak: at 0.02 it is two orders of magnitude below the per-letter costs it
+ * competes with, which the device measured between 0.1 and 12. What actually keeps an over-extended
+ * word out of the beam today is DicNode::compare promoting exact matches over completions, not this
+ * number. Raising it is a tuning decision and tuning belongs to a sweep on a held-out split, not to
+ * a review of the set the A/B already ran on.
+ *
  * Clamped at zero for the same reason as its companion: a word needing no completion must cost
  * nothing extra, never less than nothing.
  */
-inline float completionCost(const int charsBeyondStroke) {
+inline float completionCostForCharacter(const int charsBeyondStroke) {
     if (charsBeyondStroke <= 0) {
         return 0.0f;
     }

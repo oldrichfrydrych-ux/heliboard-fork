@@ -76,16 +76,17 @@ TEST(GestureWeightingTest, anEmptyStrokeCostsNothingRatherThanSomethingNegative)
     EXPECT_GE(terminalCostForUnconsumedFrames(evenStroke(0, 0.4f), -1, 0), 0.0f);
 }
 
-TEST(GestureWeightingTest, completionCostsPerCharacterBeyondTheStroke) {
-    EXPECT_FLOAT_EQ(3.0f * GestureScoringParams::COST_COMPLETION_PER_CHAR, completionCost(3));
-    EXPECT_GT(completionCost(3), completionCost(1));
+TEST(GestureWeightingTest, aCharacterFurtherPastTheStrokeCostsMoreThanTheOneBeforeIt) {
+    EXPECT_FLOAT_EQ(3.0f * GestureScoringParams::COST_COMPLETION_PER_CHAR,
+            completionCostForCharacter(3));
+    EXPECT_GT(completionCostForCharacter(3), completionCostForCharacter(1));
 }
 
 TEST(GestureWeightingTest, aWordThatNeedsNoCompletionCostsNothing) {
     // Review Focus 3, the long-word direction: the per-character charge is what stops the beam from
     // extending a word past the stroke for free.
-    EXPECT_FLOAT_EQ(0.0f, completionCost(0));
-    EXPECT_FLOAT_EQ(0.0f, completionCost(-2));
+    EXPECT_FLOAT_EQ(0.0f, completionCostForCharacter(0));
+    EXPECT_FLOAT_EQ(0.0f, completionCostForCharacter(-2));
 }
 
 TEST(GestureWeightingTest, neitherCostCanReachTheUnreachableValue) {
@@ -94,8 +95,22 @@ TEST(GestureWeightingTest, neitherCostCanReachTheUnreachableValue) {
     const float unreachable = static_cast<float>(MAX_VALUE_FOR_WEIGHTING);
     EXPECT_LT(terminalCostForUnconsumedFrames(evenStroke(MAX_WORD_LENGTH, 12.0f), 0, MAX_WORD_LENGTH),
             unreachable);
-    EXPECT_LT(completionCost(MAX_WORD_LENGTH), unreachable);
+    EXPECT_LT(completionCostForCharacter(MAX_WORD_LENGTH), unreachable);
 }
 
 } // namespace
+TEST(GestureWeightingTest, runningPastTheStrokeCostsMoreThanOncePerCharacter) {
+    // GestureWeighting::getCompletionCost is called once per completed character, and the count it
+    // passes grows by one each time, so what a word actually pays is the triangular sum -- not the
+    // product the name "cost per char" suggests. Five characters past the stroke cost three times
+    // what five flat charges would. That shape is wanted (one character past is a near miss, five
+    // is a different word); this test exists so nobody "simplifies" it back to a product.
+    float total = 0.0f;
+    for (int charsBeyondStroke = 1; charsBeyondStroke <= 5; ++charsBeyondStroke) {
+        total += completionCostForCharacter(charsBeyondStroke);
+    }
+    EXPECT_FLOAT_EQ(15.0f * GestureScoringParams::COST_COMPLETION_PER_CHAR, total);
+    EXPECT_GT(total, 5.0f * GestureScoringParams::COST_COMPLETION_PER_CHAR);
+}
+
 } // namespace latinime

@@ -41,6 +41,38 @@ inline float langModelVsSpatialModelWeight() {
 }
 
 /**
+ * What must be added to a raw compound distance to turn it into the normalised one.
+ *
+ * The beam and the suggestion strip were ranking candidates by two different numbers, and this is
+ * the seam where they are made to agree.
+ *
+ * DicNodeStateScoring keeps both: mSpatialDistance + mLanguageDistance is the running sum, and
+ * mNormalizedCompoundDistance is that sum divided by the frames the candidate has consumed.
+ * GestureWeighting::needsToNormalizeCompoundDistance is true, so the beam ranks and prunes by the
+ * normalised one -- DicNode::compare reads it, and so does every DicNodePriorityQueue including the
+ * terminal queue. Without that, the shortest candidate wins every search.
+ *
+ * SuggestionsOutputUtils then hands the scoring policy getCompoundDistance(weight), which is the
+ * RAW sum; the normalised field is never passed. So the strip was ordering by a number the beam had
+ * deliberately rejected, and raw always favours the shorter word: a three-letter candidate stopping
+ * at frame 5 beats a five-letter candidate explaining ten frames on raw distance while losing to it
+ * on normalised. The beam kept the longer word and the strip put the shorter one first, which is
+ * also the one that gets auto-committed. That is the shortest-candidate-wins failure normalisation
+ * exists to prevent, reintroduced at the output stage.
+ *
+ * The fix has to ride on the terminal node, because calculateFinalScore never sees one -- its
+ * signature is floats, an int and bools. getDoubleLetterDemotionDistanceCost does see it, and
+ * upstream adds whatever it returns straight onto the compound distance before scoring, so it is
+ * already a per-terminal distance adjustment. Returning the difference between the two fields there
+ * makes the value that reaches gestureFinalScore the normalised distance exactly, with no formula
+ * duplicated from DicNodeStateScoring and nothing upstream changed.
+ */
+inline float normalisationCorrection(const float rawCompoundDistance,
+        const float normalisedCompoundDistance) {
+    return normalisedCompoundDistance - rawCompoundDistance;
+}
+
+/**
  * What a surviving candidate is worth to the suggestion strip.
  *
  * Typing's shape -- a base score less the distance as a fraction of the worst plausible distance,
@@ -51,10 +83,13 @@ inline float langModelVsSpatialModelWeight() {
  * DISTANCE_WEIGHT_LANGUAGE + inputSize * MAX_OUTPUT_SCORE_PER_INPUT, which is how typing turns a
  * running sum of per-letter costs into something comparable between a three-letter word and a
  * ten-letter one. Typing can do that because TypingWeighting::needsToNormalizeCompoundDistance is
- * false, so what arrives here really is a raw sum. Ours is true -- the beam needs it, or the
- * shortest candidate wins every search -- so the distance arriving here has already been divided by
- * the input index. Dividing again by an input-size term would normalise twice, and the same
- * candidate would score quite differently on a short stroke and a long one.
+ * false, so what arrives there really is a raw sum, and inputSize is the right divisor for it.
+ *
+ * Ours is normalised before it arrives, by normalisationCorrection above, and per candidate rather
+ * than per decode -- divided by the frames that candidate consumed, which is the quantity the beam
+ * used. inputSize is a property of the stroke, identical for every candidate in the decode, so
+ * dividing by it again would not reorder anything within a decode; it would only make the same
+ * candidate score differently on a short stroke and a long one.
  *
  * That is not merely untidy. The two locale groups of a bilingual layout are separate beams merged
  * by score, so an input-size artefact in here reorders Czech against English rather than reordering
@@ -67,8 +102,14 @@ inline float langModelVsSpatialModelWeight() {
  * each promotion would add the SAME constant to every candidate in the beam. That cannot reorder
  * anything within a gesture decode; all it does is move gesture results as a block against the
  * other sources Suggest.kt mixes into the strip. Whether they should be moved, and by how much, is
- * a measurement (Task 7), not a guess -- and the scale is already matched to typing's through
+ * a measurement, not a guess -- and the scale is already matched to typing's through
  * FINAL_SCORE_BASE and DISTANCE_WEIGHT_LANGUAGE.
+ *
+ * One promotion is NOT the same constant for every candidate and still does not reach here:
+ * DicNode::compare keeps a non-completed word strictly ahead of a completed one in every queue, so
+ * the beam protects against over-extended completions in a way the output score does not. Pricing
+ * that properly is completionCostForCharacter's job, and that constant is known weak; see its
+ * comment.
  */
 inline int gestureFinalScore(const float compoundDistance, const int /* inputSize */) {
     const float maxDistance = GestureScoringParams::DISTANCE_WEIGHT_LANGUAGE

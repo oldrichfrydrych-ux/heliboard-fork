@@ -91,23 +91,29 @@ float GestureWeighting::getTerminalSpatialCost(const DicTraverseSession *const t
     // needsToTraverseAllUserInput is false, so nothing stops the beam from calling a word finished
     // halfway along the stroke.
     //
-    // Two terms. mTerminalDiffCost is what the last placed letter recorded at alignment time, read
-    // back through the node. The second term re-derives the same rule from the node's current input
-    // index, because a terminal can be reached by paths that never went through getMatchedCost --
-    // and a terminal with no recorded diff cost would otherwise end the stroke for free.
-    const float recorded = dicNode->getTerminalDiffCostG(0);
+    // ONE term, re-derived from the node, and deliberately not added to the one the alignment
+    // recorded. mTerminalDiffCost on the node is terminalCostForUnconsumedFrames taken from the
+    // frame the last letter landed on; getInputIndex(0) is that same frame plus one, because that
+    // is what getMatchedCost stored and CT_TERMINAL forwards the index by zero. So the recorded
+    // value and the re-derived one are the same sum bit for bit on every terminal reached from a
+    // match, and adding them charged the unexplained tail twice.
+    //
+    // Not uniformly, which is what made it harmful rather than merely untidy: a terminal reached
+    // after completion steps has an input index at or past the end, so its tail is empty and it
+    // paid once. The doubling therefore fell on exactly the words that fit the stroke and spared
+    // the ones that ran past it.
+    //
+    // The re-derived term alone is right in both cases, and it reads nothing that had to be
+    // recorded, so a terminal reached by a path that never called getMatchedCost is priced too --
+    // which is what the recorded term was there for.
     const int lastConsumedFrame = dicNode->getInputIndex(0) - 1;
     const ProximityInfoState *const pInfoState = traverseSession->getProximityInfoState(0);
     const int sampledInputSize = pInfoState->size();
-    const float unexplained = terminalCostForUnconsumedFrames(
+    return terminalCostForUnconsumedFrames(
             [pInfoState](const int frame, const int key) {
                 return pInfoState->getProbability(frame, key);
             },
             lastConsumedFrame, sampledInputSize);
-    if (recorded >= static_cast<float>(MAX_VALUE_FOR_WEIGHTING)) {
-        return unexplained;
-    }
-    return recorded + unexplained;
 }
 
 float GestureWeighting::getCompletionCost(const DicTraverseSession *const traverseSession,
@@ -122,7 +128,7 @@ float GestureWeighting::getCompletionCost(const DicTraverseSession *const traver
     // would tie with the word that fits.
     const int charsBeyondStroke =
             dicNode->getInputIndex(0) - traverseSession->getInputSize() + 1;
-    return completionCost(charsBeyondStroke);
+    return completionCostForCharacter(charsBeyondStroke);
 }
 
 float GestureWeighting::getTerminalLanguageCost(const DicTraverseSession *const,

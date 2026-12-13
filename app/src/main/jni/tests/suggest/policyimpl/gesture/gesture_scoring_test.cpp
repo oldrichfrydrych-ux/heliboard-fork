@@ -64,4 +64,34 @@ TEST(GestureScoringTest, theScoreFallsSteadilyWithDistance) {
 }
 
 } // namespace
+TEST(GestureScoringTest, theCorrectionTurnsARawDistanceIntoTheNormalisedOne) {
+    const float raw = 7.5f;
+    const float normalised = 1.5f;
+    EXPECT_FLOAT_EQ(normalised, raw + normalisationCorrection(raw, normalised));
+}
+
+TEST(GestureScoringTest, theStripRanksTwoCandidatesTheWayTheBeamRankedThem) {
+    // The beam keeps whichever candidate has the smaller NORMALISED distance: DicNode::compare
+    // reads mNormalizedCompoundDistance, which DicNodeStateScoring divides by the frames the node
+    // has consumed. SuggestionsOutputUtils then hands the scoring policy the RAW sum instead, and
+    // raw always favours the shorter word -- so without a correction the strip reverses the beam
+    // on exactly the comparison gestures turn on, and the word the beam rejected is the one that
+    // gets auto-committed.
+    //
+    // Numbers in the measured per-letter range (0.1 to 12): three letters stopping at frame 5
+    // against five letters explaining ten frames.
+    const float shortRaw = 6.6f;
+    const float shortNormalised = shortRaw / 5.0f;
+    const float longRaw = 11.0f;
+    const float longNormalised = longRaw / 10.0f;
+    ASSERT_LT(longNormalised, shortNormalised) << "the beam prefers the longer candidate";
+    ASSERT_LT(shortRaw, longRaw) << "and raw distance alone would prefer the shorter one";
+
+    const int shortScore = gestureFinalScore(
+            shortRaw + normalisationCorrection(shortRaw, shortNormalised), 11);
+    const int longScore = gestureFinalScore(
+            longRaw + normalisationCorrection(longRaw, longNormalised), 11);
+    EXPECT_GT(longScore, shortScore);
+}
+
 } // namespace latinime
