@@ -46,6 +46,12 @@ class GestureScoringParams {
     static const float FINAL_SCORE_BASE;
     static const float FINAL_SCORE_PER_INPUT;
 
+    // Continuing into a second word. Unreachable while both space-terminal methods are false, which
+    // is v1; implemented so that enabling multi-word gestures is one flag and not a new rule.
+    static const int THRESHOLD_NEXT_WORD_PROBABILITY;
+    static const int THRESHOLD_NEXT_WORD_PROBABILITY_FOR_CAPPED;
+    static const int THRESHOLD_SHORT_WORD_LENGTH;
+
  private:
     DISALLOW_IMPLICIT_CONSTRUCTORS(GestureScoringParams);
 };

@@ -50,7 +50,17 @@ add_executable(gesture_host_tests
     "${JNI_ROOT}/src/suggest/policyimpl/gesture/gesture_scoring_params.cpp"
     "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_scoring_params_test.cpp"
     "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_alignment_test.cpp"
+    "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_traversal_test.cpp"
 )
 target_include_directories(gesture_host_tests PRIVATE "${JNI_ROOT}/src")
-target_compile_options(gesture_host_tests PRIVATE -Wall -Wextra -Werror)
+# -Werror on OUR sources, but gesture_traversal.cpp reaches dic_node.h and with it a pile of
+# upstream AOSP headers that do not build warning-clean (unused parameters, a deprecated implicit
+# copy constructor). Those are not ours to fix -- editing them would break the upstream merge this
+# fork is built to keep. --system-header-prefix marks the upstream subtrees as system headers, so
+# their warnings are silent while every warning in suggest/policyimpl/gesture/ is still an error.
+# Blanket SYSTEM on the whole include path would have covered our own headers too, and
+# gesture_alignment.h is header-only: its warnings are exactly the ones worth keeping.
+target_compile_options(gesture_host_tests PRIVATE -Wall -Wextra -Werror
+    --system-header-prefix=suggest/core/
+    --system-header-prefix=utils/)
 target_link_libraries(gesture_host_tests gtest_ndk)

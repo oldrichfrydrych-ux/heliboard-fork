@@ -61,4 +61,17 @@ const float GestureScoringParams::COST_COMPLETION_PER_CHAR = 0.02f;
 const float GestureScoringParams::FINAL_SCORE_BASE = 1.0f;
 const float GestureScoringParams::FINAL_SCORE_PER_INPUT = 0.1f;
 
+// Typing's three values, deliberately unchanged. Every other constant here was reasoned about from
+// what a gesture is; these were not, because the question they answer is not a spatial one. "Is this
+// word probable enough to keep going past" is a language-model question, and the language model is
+// the same one tap typing reads. Picking different numbers would be inventing a difference I cannot
+// defend and cannot measure -- multi-word gestures are off in v1, so no harness can reach these.
+// When multi-word is enabled they are the first thing to measure, not the first thing to trust.
+const int GestureScoringParams::THRESHOLD_NEXT_WORD_PROBABILITY = 40;
+const int GestureScoringParams::THRESHOLD_NEXT_WORD_PROBABILITY_FOR_CAPPED = 120;
+
+// Four characters. A short word that is also capitalised is usually a name the user meant to stop
+// at rather than the opening of a phrase, so continuing past it clears the higher bar above.
+const int GestureScoringParams::THRESHOLD_SHORT_WORD_LENGTH = 4;
+
 } // namespace latinime

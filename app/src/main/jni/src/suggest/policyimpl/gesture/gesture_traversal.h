@@ -26,50 +26,51 @@ class DicTraverseSession;
 namespace latinime {
 
 /**
- * How the beam walks the trie for a gesture.
+ * The dials: every Traversal answer that depends on nothing but its arguments and the scoring
+ * params.
  *
- * **This is the spike's version: it expands nothing.** Every permission is refused and every
- * proximity is unrelated, so a gesture reaches this code, the beam starts at the root, and no word
- * ever comes out. That is the deliverable on purpose — the question it answers is whether a
- * decade-dormant geometric path still runs at all, and a decoder that also returns words would not
- * tell us which half worked.
+ * Separate from GestureTraversal, and the reason is the test harness. Constructing a
+ * GestureTraversal means linking DicNode, ProximityInfoState, ProximityInfoStateUtils,
+ * ProximityInfo, AdditionalProximityChars and CharUtils -- a large slice of the native decoder
+ * dragged in so that a singleton can exist, for six functions that return constants. Measured, not
+ * assumed: adding gesture_traversal.cpp to the host build produced twenty undefined symbols across
+ * six translation units. So the values live here, where a test reaches them with no linking at all,
+ * and GestureTraversal delegates.
  *
- * Two values are real rather than refused, and they have to be. `getMaxPointerCount` returning
- * MAX_POINTER_COUNT_G is what makes the session treat the input as a gesture and compute per-frame
- * key probabilities; `getMaxSpatialDistance` is handed to the same
- * `initializeProximityInfoStates` call and bounds that computation. Zero either of them and the
- * spike would survive by never doing the work it exists to try.
- *
- * The cache sizes are real too, for a different reason: `DicNodePriorityQueue::copyPush` with a max
- * size of zero falls through to `betterThanWorstDicNode`, which calls `top()` on an empty
- * `std::priority_queue`. That is undefined behaviour, and a crash from it would read exactly like
- * the crash this spike is looking for.
+ * The same shape as GestureAlignment in Task 2, for the same reason: the part worth testing is the
+ * part that is pure.
  */
-class GestureTraversal : public Traversal {
+class GestureTraversalDials {
  public:
-    static const GestureTraversal *getInstance() { return &sInstance; }
-
-    // Real: this is what makes the session sample the stroke and build per-frame key
-    // probabilities. ASSERT(1 <= maxPointerCount && maxPointerCount <= MAX_POINTER_COUNT_G).
-    AK_FORCE_INLINE int getMaxPointerCount() const {
+    // THE switch. initializeProximityInfoStates passes isGeometric = (maxPointerCount > 1), and
+    // isGeometric is what computes per-frame key probabilities at all. At 1 the decoder silently
+    // becomes a tap decoder being fed gesture coordinates.
+    // ASSERT(1 <= maxPointerCount && maxPointerCount <= MAX_POINTER_COUNT_G) in the session.
+    static int maxPointerCount() {
         return MAX_POINTER_COUNT_G;
     }
 
-    // False, and it stays false in the real policy: a gesture's letters are placed by the
-    // alignment search, which may leave the tail of the stroke unexplained. The price of that is
-    // COST_UNCONSUMED_FRAME, not a refusal to finish.
-    AK_FORCE_INLINE bool needsToTraverseAllUserInput() const {
+    // Typing returns true here, which forbids a terminal before every input point is consumed. A
+    // gesture's last letter lands near the end of the stroke, not on its final frame, so true would
+    // reject almost every correct word. The unexplained tail is priced instead, by
+    // COST_UNCONSUMED_FRAME in the weighting.
+    static bool needsToTraverseAllUserInput() {
         return false;
     }
 
-    // Real: bounds the probability computation in initializeProximityInfoStates.
-    AK_FORCE_INLINE float getMaxSpatialDistance() const {
+    // Bounds the probability computation in initializeProximityInfoStates. Looser than the tap
+    // value because gesture frames sit between keys far more than taps do.
+    static float maxSpatialDistance() {
         return GestureScoringParams::MAX_SPATIAL_DISTANCE;
     }
 
-    // Real: see the class comment on why zero is not safe here.
-    AK_FORCE_INLINE int getMaxCacheSize(const int inputSize, const float weightForLocale) const {
+    // The single biggest latency dial, and the one the 50 ms budget will be met or missed on. Note
+    // that none of these may be zero: DicNodePriorityQueue::copyPush falls through to
+    // betterThanWorstDicNode once the queue is full, and that calls top() on the underlying
+    // std::priority_queue -- undefined behaviour for a queue that can never hold anything.
+    static int maxCacheSize(const int inputSize, const float weightForLocale) {
         if (inputSize <= 1) {
+            // A tap routed here has one sampled frame and nothing to expand into.
             return GestureScoringParams::MAX_CACHE_DIC_NODE_SIZE_FOR_LOW_PROBABILITY_LOCALE;
         }
         if (weightForLocale < GestureScoringParams::LOCALE_WEIGHT_THRESHOLD_FOR_SMALL_CACHE_SIZE) {
@@ -78,12 +79,54 @@ class GestureTraversal : public Traversal {
         return GestureScoringParams::MAX_CACHE_DIC_NODE_SIZE;
     }
 
-    AK_FORCE_INLINE int getTerminalCacheSize() const {
+    // The strip shows three; the surplus is what lets scoring reorder rather than truncate.
+    static int terminalCacheSize() {
         return MAX_RESULTS;
     }
 
-    // Everything below refuses. Parameters are unnamed because a stub reads honestly that way; the
-    // real policy in a later task names them.
+ private:
+    DISALLOW_IMPLICIT_CONSTRUCTORS(GestureTraversalDials);
+};
+
+/**
+ * How the beam walks the trie for a gesture.
+ *
+ * The dials above, plus the three answers that need a live session: which children of a node the
+ * stroke relates to, whether a beam may be continued at the next sampled batch, and whether a word
+ * is probable enough to continue past. Those three are in the .cpp, and they are why this class
+ * cannot be reached from the unit tests.
+ *
+ * Error correction is off in all its forms, multi-word is off in v1, and both kinds of caching are
+ * off -- each for a reason written beside it in gesture_traversal.cpp. What is left is a beam that
+ * walks the real .dict trie scored by where the finger actually went.
+ */
+class GestureTraversal : public Traversal {
+ public:
+    static const GestureTraversal *getInstance() { return &sInstance; }
+
+    // All five delegate: the reasoning lives on the dials, and keeping it in one place is what
+    // lets the tests check the values a wrong edit would silently change.
+    AK_FORCE_INLINE int getMaxPointerCount() const {
+        return GestureTraversalDials::maxPointerCount();
+    }
+
+    AK_FORCE_INLINE bool needsToTraverseAllUserInput() const {
+        return GestureTraversalDials::needsToTraverseAllUserInput();
+    }
+
+    AK_FORCE_INLINE float getMaxSpatialDistance() const {
+        return GestureTraversalDials::maxSpatialDistance();
+    }
+
+    AK_FORCE_INLINE int getMaxCacheSize(const int inputSize, const float weightForLocale) const {
+        return GestureTraversalDials::maxCacheSize(inputSize, weightForLocale);
+    }
+
+    AK_FORCE_INLINE int getTerminalCacheSize() const {
+        return GestureTraversalDials::terminalCacheSize();
+    }
+
+    // The rest are out of line, each with its reasoning beside it in the .cpp.
     bool allowsErrorCorrections(const DicNode *const) const;
     bool isOmission(const DicTraverseSession *const, const DicNode *const, const DicNode *const,
             const bool) const;
