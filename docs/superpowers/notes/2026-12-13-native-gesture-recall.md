@@ -74,9 +74,10 @@ rule out.
   decimals. Reading `proximity_info_state_utils.cpp:608` afterwards says why —
   `maxPointToKeyLength` **clamps** a point-to-key distance (`std::min`), it does not decide which
   keys are admitted. So this probe eliminated a dial, not a mechanism. The question it looked like
-  it was asking — whether the right keys are reachable from the stroke at all — is still open.
-- **The unexplained-frame price.** Its own section below: the shape of its refutation is the most
-  informative result here.
+  it was asking — whether the right keys are reachable from the stroke at all — is answered below,
+  by the horizon probe, and the answer is yes: they are.
+- **The unexplained-frame price**, and **the reachability horizon**. Each has its own section below:
+  the shape of their refutations is the most informative result here.
 
 ## The unexplained-frame price: refuted, and informatively
 
@@ -119,6 +120,49 @@ construction, so the multiplier multiplied zero for exactly the words the probe 
 Running out of stroke is cheap and survivable: it costs `COST_COMPLETION_PER_CHAR`, 0.02 a
 character.
 
+## There is a second gate, above the alignment
+
+Looking for where to put a search over placements turned up something the plan never knew: **a
+letter passes two gates, and the first one is not ours.** For each trie child `suggest.cpp` asks
+`TRAVERSAL->getProximityType`, which for us is `ProximityInfoState::getProximityTypeG`. That reads
+`mSampledSearchKeyVectors[frame]` — the keys reachable from this frame — and answers `MATCH_CHAR`
+only if the letter is in it. Otherwise `UNRELATED_CHAR`, and the loop's own comment says what
+happens: "Just drop this dicNode and do nothing." No cost, no alignment, no trace, and
+`getMatchedCost` is never called. Had this been what kills long words, every conclusion in this note
+about what the alignment charges would have been about a function the dying letter never reaches.
+
+That set has a horizon. `updateSampledSearchKeySets` fills it forward from frame `i` until the
+stroke has travelled `readForwordLength` — the keyboard diagonal times
+`ProximityInfoParams::SEARCH_KEY_RADIUS_RATIO`, 0.95 — then breaks. At the measured frame spacing
+that is about 6.65 frames against the alignment's own `ALIGNMENT_LOOKAHEAD_FRAMES` of 8: two
+windows of different sizes, and the narrower one decides, invisibly to our layer. It also runs only
+for geometric input, and nothing but `getProximityTypeG` reads the result
+(`isKeyInSerchKeysAfterIndex` is dead code) — so the ratio is a clean single variable for gestures
+alone.
+
+### The horizon is live, and it is not the constraint
+
+| `SEARCH_KEY_RADIUS_RATIO` | anywhere | top-1 | top-3 | 10+ | run |
+|---|---|---|---|---|---|
+| 0.95 (shipped) | 0.609 | 0.388 | 0.519 | 0.434 | 96 s |
+| 2.0 | 0.609 | 0.388 | 0.519 | 0.434 | 93 s |
+| 8.0 | 0.609 | 0.388 | 0.519 | 0.434 | 93 s |
+| **0.05 (negative control)** | **0.001** | 0.001 | 0.001 | 0.000 | 21 s |
+
+Three values, every figure identical to three decimals — which is the exact shape of the inert dial
+that `MAX_SPATIAL_DISTANCE` turned out to be, so this one carries a negative control. Strangling
+the horizon to 0.05 collapses recall to 0.001, cuts the run to a fifth, and brings back candidates
+of median length 3. The constant unmistakably reaches the gesture path. The gate is real; widening
+it does nothing.
+
+In hindsight the reason is plain, and it is worth stating because it is also the reason the fix has
+to be what it is. **The gate is only ever asked about the immediately next letter**, and two
+consecutive letters of a word are always within a keyboard diagonal of travel, so at 0.95 the
+`break` almost never fires for a real word. The horizon's *length* was never the constraint. Its
+*direction* is: `j` starts at `i`, so the set looks forward only, and a letter the frame index has
+already passed is unreachable at any radius. Widening a forward-only window cannot recover
+something behind you.
+
 ## How to read the 0.215
 
 The native side returns 18 words per dictionary because `GestureTraversalDials::terminalCacheSize()`
@@ -134,18 +178,28 @@ rivals were taxed 32-fold, and at 10+ characters not one did.
 
 ## What is left
 
-Three dials are eliminated — beam width, the spatial clamp, the unexplained-frame price — and each
-elimination points at the same remaining thing: **the alignment is greedy.** `alignLetter` places
-each letter at its own cheapest frame within an eight-frame window with no regard for what the
-letters after it will need, and `gesture_scoring_params.cpp` says so already, in the comment on
-`ALIGNMENT_LOOKAHEAD_FRAMES`: "no window size makes it right."
+Four dials are eliminated — beam width, the spatial clamp, the unexplained-frame price, the
+reachability horizon — and every one of them narrows to the same remaining thing: **the stroke
+position only ever moves forward, and what moves it is a greedy choice.** `alignLetter` places each
+letter at its own cheapest frame within an eight-frame window with no regard for what the letters
+after it will need, and `gesture_scoring_params.cpp` says so already, in the comment on
+`ALIGNMENT_LOOKAHEAD_FRAMES`: "no window size makes it right." The horizon probe says the other
+half: nothing behind the frame index can be recovered, by any constant, in either gate.
 
-It is the one mechanism whose damage grows with word length, which is the signature the measurement
-keeps producing. A two-letter word has one placement that can go wrong; a twelve-letter word has
-eleven, and one letter taking a frame too far along starves every letter after it, with no
-backtracking. It is also the one remaining candidate no constant can test: replacing greedy
-placement with a search over placements — a Viterbi pass over frames × letters — is a change to
-the alignment, not a value in a file.
+The two compound. A greedy placement overshoots — a letter takes a frame seven ahead because that
+frame is cheapest for *it* — and from there both the search-key set and the alignment look only
+forward, so every letter the overshoot skipped past is gone. That is the one mechanism whose damage
+grows with word length, which is the signature the measurement keeps producing: a two-letter word
+has one placement that can go wrong, a twelve-letter word has eleven, and there is no backtracking.
+
+It is also the one remaining candidate no constant can test. Replacing greedy placement with a
+search over placements — a Viterbi pass over frames × letters — is a change to the alignment, not
+value in a file. Two routes were checked against the code and both are open: run the pass at
+`CT_TERMINAL`, where the node already carries its whole word (`getOutputWordBuf` is public) and the
+terminal cost is additive, so a correction term can replace the accumulated greedy sum from inside
+our own weighting; or let the beam itself be the table, one node per (prefix, frame), which is
+cleaner and needs `suggest.cpp` to let a traversal emit several children per letter — an upstream
+file this fork does not change without asking.
 
 Still not measured, and still cheap: **how many words each vocabulary holds.** The engine searched
 21 034. The policy searched two roughly one-megabyte tries whose word count this measurement never
