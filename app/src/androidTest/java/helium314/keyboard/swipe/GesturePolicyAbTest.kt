@@ -176,6 +176,160 @@ class GesturePolicyAbTest {
         return points
     }
 
+    /**
+     * How much of the answer each engine's vocabulary could hold at all.
+     *
+     * The A/B's two engines never searched the same word list, and this measures that gap rather
+     * than noting it. The Kotlin engine's index comes from `SwipeHarness.indexFrom`, which puts
+     * *every record's own target word* into it — so its vocabulary contains the answer to every
+     * gesture in this set by construction, which the assertion at the end pins. The policy walks
+     * the phone's real `.dict` tries, built from a corpus that never saw this recording.
+     *
+     * A target the trie does not hold cannot come back at any beam width, so the policy's figure
+     * here is a **ceiling** on its top-k, not a prediction of it: holding a word does not make it
+     * reachable from the stroke. Case is folded because the A/B compares with `ignoreCase`;
+     * diacritics are not, because the A/B demands them in the answer.
+     */
+    @Test fun theTwoEnginesDidNotSearchTheSameVocabulary() {
+        val f = fixtures() ?: return
+        val report = StringBuilder(header("What each vocabulary could hold"))
+
+        // The same set the A/B scores, so the two reports are about one population.
+        val measured = f.records.drop(WARMUP).filter { it.activeMode && !it.targetWord.isNullOrEmpty() }
+        assertTrue(measured.size > 50, "only ${measured.size} labelled gestures after warm-up")
+        val targets = measured.mapNotNull { it.targetWord }
+        val distinct = targets.distinct()
+
+        val indexed = f.index.words.mapTo(HashSet()) { it.word.lowercase(Locale.ROOT) }
+        val indexHits = targets.count { it.lowercase(Locale.ROOT) in indexed }
+
+        NativeGesturePolicyRunner(f.context, f.dictionaries).use { policy ->
+            val exact = targets.count { policy.holdsWordExactly(it) }
+            val anyCase = targets.count { policy.holdsWord(it) }
+            val missing = distinct.filterNot { policy.holdsWord(it) }
+
+            report.appendLine("targets: ${targets.size}, of which ${distinct.size} distinct")
+            report.appendLine("dictionaries: ${f.dictionaries.joinToString { "${it.parentFile?.name}/${it.name}" }}")
+            report.appendLine()
+            // A perfect score is a reason to doubt the instrument before believing it. None of
+            // these is a word in any language this phone holds; if the trie claims them,
+            // isInDictionary is not answering the question this test reads it as answering.
+            val nonsense = listOf("qzxwvkj", "zzzzzzzz", "xkcdqq", "ňňňňňň", "ŧŧŧŧŧ", "aaaaaaaaaaa")
+            val claimed = nonsense.filter { policy.holdsWord(it) }
+            report.appendLine("negative control: ${nonsense.size - claimed.size} of ${nonsense.size} nonsense strings absent, as they should be")
+            if (claimed.isNotEmpty()) report.appendLine("  WRONGLY CLAIMED: ${claimed.joinToString(", ")}")
+            report.appendLine()
+            report.appendLine("vocabulary                          holds the target (95% CI)")
+            report.appendLine("engine index, ${f.index.words.size} words".padEnd(36) + interval(indexHits, targets.size))
+            report.appendLine("policy .dict, exact spelling".padEnd(36) + interval(exact, targets.size))
+            report.appendLine("policy .dict, any case form".padEnd(36) + interval(anyCase, targets.size))
+            report.appendLine()
+            report.appendLine("The policy line is a ceiling on its top-k: a word the trie does not")
+            report.appendLine("hold cannot come back, and one it holds need not be reachable.")
+            report.appendLine()
+            report.appendLine("beyond the policy's vocabulary: ${missing.size} of ${distinct.size} distinct targets")
+            report.appendLine(missing.take(40).joinToString(", "))
+
+            write(f.dir, report)
+
+            assertTrue(
+                claimed.isEmpty(),
+                "isInDictionary claims nonsense is in the dictionary, so the coverage figure means nothing: $claimed",
+            )
+            // Not a tuned threshold: indexFrom() inserts every record's target, so anything less
+            // than all of them means the fixture is not what the A/B was read as measuring.
+            assertTrue(
+                indexHits == targets.size,
+                "the engine's index was built from these records, yet holds only $indexHits of ${targets.size} targets",
+            )
+        }
+    }
+
+    /**
+     * Where the right word sits in the policy's own list, and how that depends on the word.
+     *
+     * The vocabulary measurement above closed the cheap explanation: every target is in the
+     * phone's tries, so nothing is missing before the search starts. That leaves two places the
+     * answer can be lost, and they call for different work. Either the beam reaches the word and
+     * the strip cuts it off below rank three — a ranking problem, which more candidates would
+     * expose — or the beam never reaches it, and no amount of list is going to help.
+     *
+     * `max` only truncates after the native side has answered, so asking for a thousand asks for
+     * everything it was willing to return. How long those lists actually are is reported too: a
+     * decoder that hands back three candidates makes "top-3" and "everything it found" the same
+     * measurement, and the distinction this test rests on would be empty.
+     *
+     * The table by target length is the signature. A beam that is not walking deep enough loses
+     * long words and keeps short ones, and a flat column would rule that out — neither of which a
+     * single recall figure can show.
+     */
+    @Test fun howDeepTheAnswerSitsWhenItComesBackAtAll() {
+        val f = fixtures() ?: return
+        val report = StringBuilder(header("Where the answer sits in the policy's list"))
+
+        val measured = f.records.drop(WARMUP).filter { it.activeMode && !it.targetWord.isNullOrEmpty() }
+        assertTrue(measured.size > 50, "only ${measured.size} labelled gestures after warm-up")
+
+        NativeGesturePolicyRunner(f.context, f.dictionaries).use { policy ->
+            f.records.take(WARMUP).forEach { policy.decode(it) }
+
+            val lengths = ArrayList<Int>(measured.size)
+            val ranks = ArrayList<Int>(measured.size)
+            val targetLengths = ArrayList<Int>(measured.size)
+            // The candidates a missed gesture came back with, so the shape of a miss is visible
+            // and not only its count.
+            val missCandidateLengths = ArrayList<Int>()
+            val missTargetLengths = ArrayList<Int>()
+            for (record in measured) {
+                val target = record.targetWord ?: continue
+                val answer = policy.decode(record, max = 1000)
+                lengths.add(answer.size)
+                targetLengths.add(target.length)
+                val at = answer.indexOfFirst { it.equals(target, ignoreCase = true) }
+                ranks.add(at)
+                if (at < 0) {
+                    missTargetLengths.add(target.length)
+                    answer.forEach { missCandidateLengths.add(it.length) }
+                }
+            }
+
+            val n = ranks.size
+            fun within(k: Int) = ranks.count { it in 0 until k }
+            report.appendLine("gestures scored: $n (labelled, after $WARMUP warm-up)")
+            report.appendLine("candidates returned per gesture: median ${median(lengths)}, max ${lengths.max()}")
+            report.appendLine()
+            report.appendLine("the target is somewhere in the first   hits (95% CI)")
+            for (k in listOf(1, 3, 10, 30)) {
+                report.appendLine("  $k".padEnd(38) + interval(within(k), n))
+            }
+            report.appendLine("  anywhere in the list".padEnd(38) + interval(ranks.count { it >= 0 }, n))
+            report.appendLine()
+            report.appendLine("If the last line sits near top-3, the beam is not holding the word and")
+            report.appendLine("a longer list cannot help. If it sits well above, the strip is cutting")
+            report.appendLine("off an answer the beam already had.")
+            report.appendLine()
+
+            report.appendLine("target length   gestures   anywhere in the list        top-3")
+            for (bucket in listOf(2..3, 4..5, 6..7, 8..9, 10..40)) {
+                val inBucket = targetLengths.indices.filter { targetLengths[it] in bucket }
+                if (inBucket.isEmpty()) continue
+                val any = inBucket.count { ranks[it] >= 0 }
+                val three = inBucket.count { ranks[it] in 0..2 }
+                val label = if (bucket.last > 20) "${bucket.first}+" else "${bucket.first}-${bucket.last}"
+                report.appendLine(
+                    label.padEnd(16) + inBucket.size.toString().padEnd(11) +
+                        interval(any, inBucket.size).padEnd(28) + interval(three, inBucket.size)
+                )
+            }
+            report.appendLine()
+            report.appendLine("a miss: target length median ${if (missTargetLengths.isEmpty()) 0 else median(missTargetLengths)}, " +
+                "the candidates it got back median ${if (missCandidateLengths.isEmpty()) 0 else median(missCandidateLengths)}")
+            report.appendLine("everything: target length median ${median(targetLengths)}")
+
+            write(f.dir, report)
+        }
+    }
+
     private fun score(records: List<RecordedGesture>, decode: (RecordedGesture) -> List<String>): Score {
         var top1 = 0
         var top3 = 0
@@ -192,13 +346,6 @@ class GesturePolicyAbTest {
 
     private data class Score(val n: Int, val top1: Int, val top3: Int, val answered: Int) {
         fun line(): String = "%s  %s".format(interval(top1, n), interval(top3, n))
-
-        /** Wald, which is what a reader expects and is honest enough at these sample sizes. */
-        private fun interval(hits: Int, n: Int): String {
-            val p = hits.toFloat() / n
-            val half = 1.96f * sqrt(p * (1 - p) / n)
-            return "%.3f +- %.3f".format(p, half)
-        }
     }
 
     private class Fixtures(
@@ -273,3 +420,13 @@ class GesturePolicyAbTest {
         const val SCRIBBLE_BOUND_MILLIS = 500L
     }
 }
+
+/** Wald, which is what a reader expects and is honest enough at these sample sizes. */
+private fun interval(hits: Int, n: Int): String {
+    val p = hits.toFloat() / n
+    val half = 1.96f * sqrt(p * (1 - p) / n)
+    return "%.3f +- %.3f".format(p, half)
+}
+
+/** The middle value, which for an even count is the lower of the two: no interpolation on ranks. */
+private fun median(values: List<Int>): Int = values.sorted()[values.size / 2]

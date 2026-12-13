@@ -119,6 +119,30 @@ class NativeGesturePolicyRunner(context: Context, dictionaries: List<File>) : Au
     private fun localeOf(dictionary: File): Locale =
         Locale.forLanguageTag(dictionary.parentFile?.name.orEmpty())
 
+    /**
+     * Whether any live dictionary holds this word, counted the way the A/B counts a hit.
+     *
+     * The A/B compares a suggestion to the target with `ignoreCase`, so a target the trie holds
+     * only in another case form is still reachable and has to count as covered. `isInDictionary`
+     * is an exact lookup, so the folding happens here, in the dictionary's own locale.
+     *
+     * Diacritics are deliberately NOT folded. The A/B demands them in the answer, so a word the
+     * trie holds only undecorated is not a word the A/B would ever score as a hit.
+     */
+    fun holdsWord(word: String): Boolean = dictionaries.any { dictionary ->
+        caseFormsOf(word, dictionary.mLocale).any(dictionary::isInDictionary)
+    }
+
+    /** Whether a dictionary holds this word exactly as the recording spells it. */
+    fun holdsWordExactly(word: String): Boolean = dictionaries.any { it.isInDictionary(word) }
+
+    /** The spellings a case-insensitive comparison would accept. */
+    private fun caseFormsOf(word: String, locale: Locale?): List<String> {
+        val l = locale ?: Locale.ROOT
+        val lower = word.lowercase(l)
+        return listOf(word, lower, lower.replaceFirstChar { it.titlecase(l) }).distinct()
+    }
+
     override fun close() {
         dictionaries.forEach { it.close() }
         // ProximityInfo frees its native side in finalize() and exposes no release; the test
