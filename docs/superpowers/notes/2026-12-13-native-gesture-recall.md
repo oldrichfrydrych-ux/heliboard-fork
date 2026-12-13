@@ -176,6 +176,45 @@ change reaches, but on its own it does not distinguish a path that died from one
 nineteenth. The price probe settles that: a word terminating nineteenth would have risen when its
 rivals were taxed 32-fold, and at 10+ characters not one did.
 
+## The divisor is load-bearing, and not the lever
+
+One thing had to be ruled out before building the placement search, because it would have made the
+search pointless. `DicNodeStateScoring::addDistance` divides the accumulated cost by
+`getTotalInputIndex()`, and `weighting.cpp` advances that index *before* charging the cost, so a
+letter placed later in the stroke divides by a larger number. A node that ran further ahead can
+outrank a cheaper node that stayed put — the comparison rule rewards overshoot, as arithmetic rather
+than as a suspicion. If that bias were doing the decoder's work, no improvement in how candidate
+placements are generated could ever prefer the conservative one.
+
+The probe turned the divisor off: `needsToNormalizeCompoundDistance()` returning false, nothing else
+touched, reverted before this note was committed.
+
+| | normalised (shipped) | unnormalised |
+|---|---|---|
+| top-1 | 0.388 | **0.231** ± 0.028 |
+| top-3 | 0.519 | **0.326** ± 0.032 |
+| anywhere | 0.609 | **0.458** ± 0.033 |
+| 2–3 | 0.895 | 0.789 |
+| 4–5 | 0.718 | 0.607 |
+| 6–7 | 0.655 | 0.506 |
+| 8–9 | 0.622 | 0.452 |
+| 10+ | **0.434** | **0.275** |
+
+`OK (1 test)`, 850 gestures, the same fixture as every row above. Every figure falls, each past its
+interval, and the long words fall hardest: the 10+ bucket loses a third of what it had. The comment
+in `gesture_weighting.h` had already said why, so the probe confirms it rather than discovering it —
+without the divisor the cost is a running sum, the shortest candidate wins every decode, and the
+words this project cares about are the long ones.
+
+The divisor stays, and the question it was probed for gets a sharper answer than yes or no: **the
+overshoot bias is real, and the divisor is not the place to fix it.** Removing it costs far more
+than the bias can be worth. What the result settles is where a fix has to live. The bias distorts
+comparisons between nodes at *different* input indices — which is what the priority queue does, and
+what this work does not touch. It cannot distort a comparison between two nodes at the *same* input
+index, because they divide by the same number, and that is exactly the comparison dominance makes.
+The placement search is therefore built on the one comparison the divisor leaves undistorted, and
+nothing in it needs the envelope widened to `dic_node_state_scoring.h`.
+
 ## What is left
 
 Four dials are eliminated — beam width, the spatial clamp, the unexplained-frame price, the
@@ -184,7 +223,10 @@ position only ever moves forward, and what moves it is a greedy choice.** `align
 letter at its own cheapest frame within an eight-frame window with no regard for what the letters
 after it will need, and `gesture_scoring_params.cpp` says so already, in the comment on
 `ALIGNMENT_LOOKAHEAD_FRAMES`: "no window size makes it right." The horizon probe says the other
-half: nothing behind the frame index can be recovered, by any constant, in either gate.
+half: nothing behind the frame index can be recovered, by any constant, in either gate. The divisor
+probe above rules out the one remaining shortcut: the normalisation is load-bearing and removing it
+is far worse, so the placement search has to live with the overshoot bias rather than legislate it
+away.
 
 The two compound. A greedy placement overshoots — a letter takes a frame seven ahead because that
 frame is cheapest for *it* — and from there both the search-key set and the alignment look only
@@ -198,8 +240,8 @@ value in a file. Two routes were checked against the code and both are open: run
 `CT_TERMINAL`, where the node already carries its whole word (`getOutputWordBuf` is public) and the
 terminal cost is additive, so a correction term can replace the accumulated greedy sum from inside
 our own weighting; or let the beam itself be the table, one node per (prefix, frame), which is
-cleaner and needs `suggest.cpp` to let a traversal emit several children per letter — an upstream
-file this fork does not change without asking.
+cleaner and needs `suggest.cpp` to let a traversal emit several children per letter. **Olda chose
+that second route on 2026-12-13**, and widened the upstream envelope to the six files it needs.
 
 Still not measured, and still cheap: **how many words each vocabulary holds.** The engine searched
 21 034. The policy searched two roughly one-megabyte tries whose word count this measurement never
