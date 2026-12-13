@@ -11,8 +11,8 @@ work:
 
 | | |
 |---|---|
-| 0.824 → 0.609 | **0.215** — the beam never holds the word. No ranking change can reach this. |
-| 0.609 → 0.519 | **0.090** — the beam holds it and the strip cuts it off below rank three. |
+| 0.824 → 0.609 | **0.215** — the answer never arrives at all. No ranking change touches it. |
+| 0.609 → 0.519 | **0.090** — the answer carries it and the strip cuts it off below rank three. |
 
 The ranking term is the smaller one, which is consistent with the two ranking defects fixed in
 `6a13709b` moving top-3 by only +0.019.
@@ -61,7 +61,7 @@ median target of 8.
 
 ## What the probes eliminated
 
-Each was one variable, reverted afterwards; neither is a value anyone should ship, and tuning them
+Each was one variable, reverted afterwards; none is a value anyone should ship, and tuning them
 against the only gesture set available is what [the rulings](2026-12-12-native-gesture-rulings.md)
 rule out.
 
@@ -75,23 +75,82 @@ rule out.
   `maxPointToKeyLength` **clamps** a point-to-key distance (`std::min`), it does not decide which
   keys are admitted. So this probe eliminated a dial, not a mechanism. The question it looked like
   it was asking — whether the right keys are reachable from the stroke at all — is still open.
+- **The unexplained-frame price.** Its own section below: the shape of its refutation is the most
+  informative result here.
 
-## What this means, and what it does not
+## The unexplained-frame price: refuted, and informatively
 
-The beam has every answer available to it and does not reach the long ones. Width is not the
-limit and the distance clamp is not the limit, which leaves the cost model and the expansion rules.
-The hypothesis worth testing next, because `needsToTraverseAllUserInput()` is false and a terminal
-is therefore allowed before the stroke is consumed: **the unexplained-frame price is too cheap, so
-short complete words terminate at a better price than the deeper path that would reach the long
-word.** That price is the one `6447d242` changed, and the length signature is exactly what an
-under-priced leftover would produce. Testing it is one constant and one run — and whatever it
-shows, the value itself cannot be settled on this gesture set.
+`needsToTraverseAllUserInput()` is false, so a word may end before the stroke does, and
+`terminalCostForUnconsumedFrames` is the only thing that charges it for the difference. If that
+price were too low, short complete words would terminate more cheaply than the deeper path to a long
+word — which is what the length signature looks like. It was tested by scaling that one term, at two
+levels, each its own rebuild and run, both reverted.
 
-Not measured, and worth one cheap run before the above: **how many words each vocabulary holds.**
-The engine searched 21 034. The policy searched two roughly one-megabyte tries whose word count
-this measurement never counted — likely an order of magnitude more, which would mean far more
-wrong words fitting any given stroke. Coverage is equal; density is not, and density is not a
-defect in the policy.
+| unexplained-frame price | anywhere | top-3 | 2–3 | 4–5 | 6–7 | 8–9 | **10+** |
+|---|---|---|---|---|---|---|---|
+| ×1 (shipped) | 0.609 | 0.519 | 0.895 | 0.718 | 0.655 | 0.622 | **0.434** |
+| ×4 | 0.605 | 0.516 | 0.789 | 0.709 | 0.651 | 0.622 | **0.434** |
+| ×32 | 0.574 | 0.472 | 0.632 | 0.650 | 0.592 | 0.619 | **0.434** |
+
+Same 850 gestures and the same buckets each time, so the intervals are the ones in the table above:
+±0.033 on the two overall columns, ±0.071 at 10+, ±0.18 at 2–3 where n is 19. The ×32 drop in
+the overall columns is the only move that clears its interval; every per-bucket move except 2–3
+sits inside one.
+
+**The hypothesis is refuted, and the way it fails says more than a null result would.** The dial is
+live: raise the price 32-fold and the overall figures fall past their interval, carried by the short
+buckets — which is the predicted direction, since short words are the ones leaving stroke
+unexplained. But the long words the price was supposed to promote do not move at all. At 10+
+characters the figure is 0.434 at every level, identical to three decimals, which at n = 189 is the
+same count of 82 coming back across a 32× range of a cost they were meant to compete against. The
+measurement records counts, not identities, so "the same 82 words" is an inference; "no long word
+the price lifted into the answer" is what it shows.
+
+A word that is not in the competition cannot win it by having its rivals taxed. Long words are not
+sitting just behind short ones in the terminal set; they are not reaching it.
+
+### Why the price cannot touch them
+
+Reading the routing afterwards says why, and it is not a defect. `DicNode::isCompletion` is
+`getInputIndex(0) >= inputSize`, and `Suggest::weightChildNode` (`suggest.cpp:400`) sends such a
+node to `CT_COMPLETION` rather than `CT_MATCH`. A word whose letters outrun the stroke therefore
+never calls `alignLetter` again and never accrues an unexplained tail — its tail is empty by
+construction, so the multiplier multiplied zero for exactly the words the probe was aimed at.
+Running out of stroke is cheap and survivable: it costs `COST_COMPLETION_PER_CHAR`, 0.02 a
+character.
+
+## How to read the 0.215
+
+The native side returns 18 words per dictionary because `GestureTraversalDials::terminalCacheSize()`
+is `MAX_RESULTS` and `DicTraverseSession` allocates its output arrays at that size — a cap in the
+JNI contract, not a beam dial. "Anywhere in the list" therefore means *among the 18 best-scoring
+terminals of at least one dictionary*, and widening the search queue does not widen it. That is why
+probe 1 could raise the beam 5.9× and move nothing: the queue was never the binding cap.
+
+So 0.215 is exactly "the word was not among the 18 best terminals". It is still the term no ranking
+change reaches, but on its own it does not distinguish a path that died from one that terminated
+nineteenth. The price probe settles that: a word terminating nineteenth would have risen when its
+rivals were taxed 32-fold, and at 10+ characters not one did.
+
+## What is left
+
+Three dials are eliminated — beam width, the spatial clamp, the unexplained-frame price — and each
+elimination points at the same remaining thing: **the alignment is greedy.** `alignLetter` places
+each letter at its own cheapest frame within an eight-frame window with no regard for what the
+letters after it will need, and `gesture_scoring_params.cpp` says so already, in the comment on
+`ALIGNMENT_LOOKAHEAD_FRAMES`: "no window size makes it right."
+
+It is the one mechanism whose damage grows with word length, which is the signature the measurement
+keeps producing. A two-letter word has one placement that can go wrong; a twelve-letter word has
+eleven, and one letter taking a frame too far along starves every letter after it, with no
+backtracking. It is also the one remaining candidate no constant can test: replacing greedy
+placement with a search over placements — a Viterbi pass over frames × letters — is a change to
+the alignment, not a value in a file.
+
+Still not measured, and still cheap: **how many words each vocabulary holds.** The engine searched
+21 034. The policy searched two roughly one-megabyte tries whose word count this measurement never
+counted — likely an order of magnitude more, which would mean far more wrong words fitting any given
+stroke. Coverage is equal; density is not, and density is not a defect in the policy.
 
 ## A correction to the measurement note
 
