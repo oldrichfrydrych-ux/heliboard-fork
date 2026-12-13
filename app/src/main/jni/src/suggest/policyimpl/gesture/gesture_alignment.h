@@ -40,6 +40,28 @@ namespace latinime {
  * frame costs (COST_SKIPPED_FRAME, charged per frame between the start and the chosen one, so that
  * two frames of equal probability are broken in favour of the nearer).
  */
+/**
+ * What a word pays for not reaching the end of the stroke.
+ *
+ * It lives here rather than in gesture_weighting.h, where the plan put it, because the alignment
+ * search computes exactly this number when it places a letter and the weighting charges it again at
+ * the terminal. Two copies of one rule drift apart on the first edit; this way the rule has one
+ * home, and the weighting includes this header anyway for alignLetter.
+ *
+ * Clamped at zero, and that clamp is the whole reason this is a function. The obvious arithmetic,
+ * sampledInputSize - 1 - lastAlignedFrame, goes negative as soon as the last letter lands at or past
+ * the final frame -- and a negative terminal cost does not merely fail to charge a word for ignoring
+ * the stroke, it pays the word a refund for doing so.
+ */
+inline float terminalCostForUnconsumedFrames(const int lastAlignedFrame,
+        const int sampledInputSize) {
+    const int unconsumed = sampledInputSize - 1 - lastAlignedFrame;
+    if (unconsumed <= 0) {
+        return 0.0f;
+    }
+    return static_cast<float>(unconsumed) * GestureScoringParams::COST_UNCONSUMED_FRAME;
+}
+
 class GestureAlignment {
  public:
     struct Alignment {
@@ -104,8 +126,7 @@ class GestureAlignment {
         Alignment placed;
         placed.frame = bestFrame;
         placed.cost = bestCost;
-        placed.terminalDiffCost = static_cast<float>(sampledInputSize - 1 - bestFrame)
-                * GestureScoringParams::COST_UNCONSUMED_FRAME;
+        placed.terminalDiffCost = terminalCostForUnconsumedFrames(bestFrame, sampledInputSize);
         return placed;
     }
 

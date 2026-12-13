@@ -22,9 +22,9 @@ namespace {
 
 TEST(GestureTraversalTest, asksForTwoPointersWhichIsWhatTurnsTheGeometricPipelineOn) {
     // The single most load-bearing value in the policy. initializeProximityInfoStates passes
-    // isGeometric = (maxPointerCount > 1), and isGeometric is what computes per-frame key
-    // probabilities at all. Drop this to 1 and the decoder silently becomes a tap decoder fed
-    // gesture coordinates.
+    // isGeometric = (maxPointerCount == MAX_POINTER_COUNT_G) -- an equality, not a threshold -- and
+    // isGeometric is what computes per-frame key probabilities at all. Drop this to 1 and the
+    // decoder silently becomes a tap decoder being fed gesture coordinates.
     EXPECT_EQ(MAX_POINTER_COUNT_G, GestureTraversalDials::maxPointerCount());
     EXPECT_GT(GestureTraversalDials::maxPointerCount(), 1);
 }

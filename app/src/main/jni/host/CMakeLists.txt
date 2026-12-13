@@ -51,6 +51,7 @@ add_executable(gesture_host_tests
     "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_scoring_params_test.cpp"
     "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_alignment_test.cpp"
     "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_traversal_test.cpp"
+    "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_weighting_test.cpp"
 )
 target_include_directories(gesture_host_tests PRIVATE "${JNI_ROOT}/src")
 # -Werror on OUR sources, but gesture_traversal.cpp reaches dic_node.h and with it a pile of
