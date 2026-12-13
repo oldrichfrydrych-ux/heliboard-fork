@@ -1,10 +1,20 @@
 # Native gesture policy — measured against the engine that ships
 
 **2026-12-13. The policy is fast, bounded, and less accurate than the Kotlin engine it would
-replace.** Over 850 of Olda's own swipes, recorded on this phone, top-1 is 0.388 ± 0.033 against
-the Kotlin engine's 0.481 ± 0.034, and top-3 is 0.519 ± 0.034 against 0.824 ± 0.026. The top-3
-intervals are nowhere near touching. Latency is not the problem: p95 is 7.8 ms against a 50 ms
-budget.
+replace.** Over 850 recorded gestures from the HeliBoard Gesture Data Project's Czech batches,
+top-1 is 0.388 ± 0.033 against the Kotlin engine's 0.481 ± 0.034, and top-3 is 0.519 ± 0.034
+against 0.824 ± 0.026. The top-3 intervals are nowhere near touching. Latency is not the problem:
+p95 is 7.8 ms against a 50 ms budget.
+
+> **Two corrections, 2026-12-13**, both from
+> [the recall measurement](2026-12-13-native-gesture-recall.md). This note first said the gestures
+> were Olda's own swipes recorded on this phone. They are not: `DeviceFixtureWriterTest` builds the
+> fixture from the three Czech batches of the **HeliBoard Gesture Data Project**, recorded by other
+> people on other devices, and the attribution is theirs. Nothing measured changes — both engines
+> replayed the same strokes against the same recorded geometry — but these numbers say nothing yet
+> about how the decoder handles Olda's own hand. Second, the vocabulary asymmetry below is **not**
+> about coverage: every one of the 847 distinct targets is in the phone's dictionaries, exactly as
+> spelled, measured at 1.000 with a negative control. What differs is density, not coverage.
 
 **The two engines did not search the same vocabulary, and the asymmetry favours the Kotlin one.**
 It searched a 21 034-word index built for this fixture; the policy walked the two full
