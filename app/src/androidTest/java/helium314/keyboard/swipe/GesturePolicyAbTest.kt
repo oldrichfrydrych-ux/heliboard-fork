@@ -35,10 +35,13 @@ import kotlin.test.assertTrue
  * `.dict` trie and the Kotlin engine walks a `WordIndex` -- and the report says so, because it is
  * the one asymmetry a reader has to hold in mind.
  *
- * **These gestures are Olda's own, recorded on this phone**, which is what makes the comparison
- * worth anything; the third-party batches are a different and much weaker instrument. They are
- * also finite and cannot be re-recorded, so nothing here tunes a constant: a number that comes out
- * badly is a finding, not a target.
+ * **These gestures are the HeliBoard Gesture Data Project's Czech batches**, recorded by other
+ * people on other devices -- `DeviceFixtureWriterTest` parses those batches and slices the first
+ * thousand labelled records from them. They are not Olda's own swipes, as this comment claimed
+ * until 2026-12-13, so no number here says anything yet about how either decoder handles his hand.
+ * What they do support is the comparison, because both engines replay the same strokes against the
+ * same recorded geometry. They are also the only labelled set there is, and they are the test set,
+ * so nothing here tunes a constant: a number that comes out badly is a finding, not a target.
  *
  * Off unless the fixtures have been pushed, so a run on a bare device passes without them.
  *
