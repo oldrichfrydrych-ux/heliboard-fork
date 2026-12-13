@@ -65,17 +65,20 @@ const float GestureScoringParams::DISTANCE_WEIGHT_LANGUAGE = 1.1214f;
 // replace the greedy placement.
 const int GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES = 8;
 
-// Skipping frames between letters is the normal case, not an error -- most frames belong to the
-// travel between keys. So this must be nearly free. Typing's cheapest per-unit cost, COST_COMPLETION
-// at 0.00624f, is the scale to sit near.
-const float GestureScoringParams::COST_SKIPPED_FRAME = 0.01f;
-
-// Five times a skipped frame. Leaving the tail of the stroke unexplained is a real error: the finger
-// went somewhere and the word does not account for it. With needsToTraverseAllUserInput false,
-// nothing else prices that at all, so this cost is what keeps a three-letter word from winning a
-// stroke that drew eight letters.
-const float GestureScoringParams::COST_UNCONSUMED_FRAME = 0.05f;
-
+// COST_SKIPPED_FRAME and COST_UNCONSUMED_FRAME were here, at 0.01f and 0.05f, and they are gone
+// rather than retuned. Both priced a frame the word did not explain, against per-letter costs that
+// the phone measured between 0.1 and about 12 -- negative log probabilities, because that is what
+// ProximityInfoStateUtils leaves in mCharProbabilities. Walking away from nine frames of an
+// eleven-frame stroke therefore cost 0.45, less than one mediocre letter, and the decoder answered
+// a five-key stroke with two-letter words because abandoning a gesture was cheaper than explaining
+// it.
+//
+// The replacement is not a bigger constant. mCharProbabilities[frame][NOT_AN_INDEX] already holds,
+// per frame, the -log probability that this frame belongs to no key, derived from the speed and the
+// straightness of the stroke right there; ProximityInfoStateUtils fills it for every sampled frame
+// and nothing in this fork read it. It is the same quantity, on the same scale, measured from the
+// gesture instead of guessed about it -- and it distinguishes a frame the finger raced through,
+// which is nearly free to skip, from one it paused on, which is not. A single constant cannot.
 // Between the two, because both readings are true: a letter the finger never drew is a guess, but
 // under-drawing the end of a word is something people do constantly. Typing charges 0.00624f per
 // completed character; a gesture should charge more than that and less than ignoring the stroke end.

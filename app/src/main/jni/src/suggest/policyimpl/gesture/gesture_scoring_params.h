@@ -36,10 +36,8 @@ class GestureScoringParams {
 
     // The alignment search
     static const int ALIGNMENT_LOOKAHEAD_FRAMES;
-    static const float COST_SKIPPED_FRAME;
 
     // What a word that does not fit the stroke costs
-    static const float COST_UNCONSUMED_FRAME;
     static const float COST_COMPLETION_PER_CHAR;
 
     // The final score handed to the suggestion strip

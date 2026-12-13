@@ -97,8 +97,13 @@ float GestureWeighting::getTerminalSpatialCost(const DicTraverseSession *const t
     // and a terminal with no recorded diff cost would otherwise end the stroke for free.
     const float recorded = dicNode->getTerminalDiffCostG(0);
     const int lastConsumedFrame = dicNode->getInputIndex(0) - 1;
-    const int sampledInputSize = traverseSession->getProximityInfoState(0)->size();
-    const float unexplained = terminalCostForUnconsumedFrames(lastConsumedFrame, sampledInputSize);
+    const ProximityInfoState *const pInfoState = traverseSession->getProximityInfoState(0);
+    const int sampledInputSize = pInfoState->size();
+    const float unexplained = terminalCostForUnconsumedFrames(
+            [pInfoState](const int frame, const int key) {
+                return pInfoState->getProbability(frame, key);
+            },
+            lastConsumedFrame, sampledInputSize);
     if (recorded >= static_cast<float>(MAX_VALUE_FOR_WEIGHTING)) {
         return unexplained;
     }

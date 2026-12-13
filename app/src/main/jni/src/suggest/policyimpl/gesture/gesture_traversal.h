@@ -53,7 +53,8 @@ class GestureTraversalDials {
     // Typing returns true here, which forbids a terminal before every input point is consumed. A
     // gesture's last letter lands near the end of the stroke, not on its final frame, so true would
     // reject almost every correct word. The unexplained tail is priced instead, by
-    // COST_UNCONSUMED_FRAME in the weighting.
+    // terminalCostForUnconsumedFrames, which charges the stroke's own per-frame skip cost for
+    // every frame after the last letter.
     static bool needsToTraverseAllUserInput() {
         return false;
     }

@@ -50,6 +50,18 @@ TableSource emptyFrames(const int count) {
     return source;
 }
 
+// Production always has a skip cost for every sampled frame: ProximityInfoStateUtils writes
+// mCharProbabilities[frame][NOT_AN_INDEX] for each one, and the alignment now charges it for every
+// frame it steps past. A table that leaves it out is a table, not a stroke; most tests here do not
+// care, but any test about what skipping or abandoning frames costs has to supply it.
+TableSource strokeWithSkipCost(const int count, const float skipCost) {
+    TableSource source = emptyFrames(count);
+    for (int frame = 0; frame < count; ++frame) {
+        source.frames[frame][NOT_AN_INDEX] = skipCost;
+    }
+    return source;
+}
+
 TEST(GestureAlignmentTest, picksTheCheapestFrameAtOrAfterTheStart) {
     TableSource source = emptyFrames(3);
     source.frames[0][KEY] = 0.9f;
@@ -132,9 +144,9 @@ TEST(GestureAlignmentTest, aNegativeStartingFrameYieldsNoPlacement) {
 }
 
 TEST(GestureAlignmentTest, terminalDiffCostRisesWithFramesLeftUnconsumed) {
-    TableSource shortStroke = emptyFrames(4);
+    TableSource shortStroke = strokeWithSkipCost(4, 0.3f);
     shortStroke.frames[2][KEY] = 0.2f;
-    TableSource longStroke = emptyFrames(20);
+    TableSource longStroke = strokeWithSkipCost(20, 0.3f);
     longStroke.frames[2][KEY] = 0.2f;
 
     const GestureAlignment::Alignment endsNearTheEnd =
@@ -187,5 +199,40 @@ TEST(GestureAlignmentTest, aNearerFrameWinsWhenTheProbabilitiesAreEqual) {
     EXPECT_EQ(1, result.frame);
 }
 
+
+TEST(GestureAlignmentTest, passingOverAFrameCostsWhatThePipelineChargesForSkippingIt) {
+    // The stroke says what skipping a frame is worth: mCharProbabilities[frame][NOT_AN_INDEX] is
+    // the -log probability that this frame belongs to no key at all, computed from the speed and
+    // the straightness at that point. Frame 2 holds the letter more cheaply than frame 0, but
+    // reaching it means passing over two frames the stroke says are expensive to pass over.
+    TableSource source = emptyFrames(3);
+    source.frames[0][KEY] = 1.0f;
+    source.frames[0][NOT_AN_INDEX] = 2.0f;
+    source.frames[1][NOT_AN_INDEX] = 2.0f;
+    source.frames[2][KEY] = 0.5f;
+    source.frames[2][NOT_AN_INDEX] = 2.0f;
+
+    const GestureAlignment::Alignment result =
+            GestureAlignment::alignLetter(source, 3, 0, KEY);
+
+    EXPECT_EQ(0, result.frame);
+    EXPECT_FLOAT_EQ(1.0f, result.cost);
+}
+
+TEST(GestureAlignmentTest, aFrameTheFingerRacedThroughIsCheapToCrossAndOneItPausedOnIsNot) {
+    // Two strokes identical in every way except what the pipeline charges for skipping frame 0.
+    // A flat per-frame constant cannot tell these apart; that is the reason for the change.
+    TableSource raced = emptyFrames(2);
+    raced.frames[0][KEY] = 1.0f;
+    raced.frames[0][NOT_AN_INDEX] = 0.1f;
+    raced.frames[1][KEY] = 0.5f;
+    raced.frames[1][NOT_AN_INDEX] = 0.1f;
+
+    TableSource paused = raced;
+    paused.frames[0][NOT_AN_INDEX] = 5.0f;
+
+    EXPECT_EQ(1, GestureAlignment::alignLetter(raced, 2, 0, KEY).frame);
+    EXPECT_EQ(0, GestureAlignment::alignLetter(paused, 2, 0, KEY).frame);
+}
 } // namespace
 } // namespace latinime

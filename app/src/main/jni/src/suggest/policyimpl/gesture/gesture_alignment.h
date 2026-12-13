@@ -37,8 +37,11 @@ namespace latinime {
  * further away than that cannot be placed at all, which bounds the search to linear in frames
  * rather than quadratic). Whether frame advance is monotonic (it is: the search never looks before
  * the frame it was handed, so a word's letters are placed in stroke order). And what a skipped
- * frame costs (COST_SKIPPED_FRAME, charged per frame between the start and the chosen one, so that
- * two frames of equal probability are broken in favour of the nearer).
+ * frame costs -- which, since 2026-12-13, is not a decision here at all: it is
+ * probabilityAt(frame, NOT_AN_INDEX), the -log probability the pipeline already computed that this
+ * frame belongs to no key, from the speed and the straightness of the stroke at that point. It had
+ * been a flat constant two orders of magnitude below the per-letter costs it was compared against,
+ * which made abandoning a stroke cheaper than explaining it.
  */
 /**
  * What a word pays for not reaching the end of the stroke.
@@ -53,13 +56,22 @@ namespace latinime {
  * the final frame -- and a negative terminal cost does not merely fail to charge a word for ignoring
  * the stroke, it pays the word a refund for doing so.
  */
-inline float terminalCostForUnconsumedFrames(const int lastAlignedFrame,
-        const int sampledInputSize) {
-    const int unconsumed = sampledInputSize - 1 - lastAlignedFrame;
-    if (unconsumed <= 0) {
-        return 0.0f;
+template <typename ProbabilitySource>
+inline float terminalCostForUnconsumedFrames(const ProbabilitySource &probabilityAt,
+        const int lastAlignedFrame, const int sampledInputSize) {
+    const float unreachable = static_cast<float>(MAX_VALUE_FOR_WEIGHTING);
+    float total = 0.0f;
+    for (int frame = lastAlignedFrame + 1; frame < sampledInputSize; ++frame) {
+        if (frame < 0) {
+            continue;
+        }
+        const float skip = probabilityAt(frame, NOT_AN_INDEX);
+        if (skip >= unreachable) {
+            continue;
+        }
+        total += skip;
     }
-    return static_cast<float>(unconsumed) * GestureScoringParams::COST_UNCONSUMED_FRAME;
+    return total;
 }
 
 class GestureAlignment {
@@ -107,16 +119,24 @@ class GestureAlignment {
                 fromFrame + GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES);
         int bestFrame = NOT_AN_INDEX;
         float bestCost = unreachable;
+        // What the stroke has already charged for the frames passed over to get here. Accumulated
+        // in frame order, so at the top of each iteration it holds the cost of frames
+        // [fromFrame, frame) and nothing else.
+        float skippedSoFar = 0.0f;
         for (int frame = fromFrame; frame < endFrame; ++frame) {
             const float probability = probabilityAt(frame, keyIndex);
-            if (probability >= unreachable) {
-                continue; // this frame does not support this key at all
+            if (probability < unreachable) { // otherwise the frame does not support this key at all
+                const float cost = probability + skippedSoFar;
+                if (cost < bestCost && cost < unreachable) {
+                    bestCost = cost;
+                    bestFrame = frame;
+                }
             }
-            const float cost = probability + static_cast<float>(frame - fromFrame)
-                    * GestureScoringParams::COST_SKIPPED_FRAME;
-            if (cost < bestCost) {
-                bestCost = cost;
-                bestFrame = frame;
+            // Charged whether or not the frame could hold the letter: either way the search is
+            // about to step past it.
+            const float skip = probabilityAt(frame, NOT_AN_INDEX);
+            if (skip < unreachable) {
+                skippedSoFar += skip;
             }
         }
         if (bestFrame == NOT_AN_INDEX) {
@@ -126,7 +146,8 @@ class GestureAlignment {
         Alignment placed;
         placed.frame = bestFrame;
         placed.cost = bestCost;
-        placed.terminalDiffCost = terminalCostForUnconsumedFrames(bestFrame, sampledInputSize);
+        placed.terminalDiffCost =
+                terminalCostForUnconsumedFrames(probabilityAt, bestFrame, sampledInputSize);
         return placed;
     }
 

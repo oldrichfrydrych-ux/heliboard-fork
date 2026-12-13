@@ -125,9 +125,46 @@ the right scale, and nothing in the fork reads it. Replacing a flat constant wit
 change with a test of its own, and the design spec deliberately marked that lookup a trap for
 letters, so using it for frames needs to be argued rather than slipped in.
 
+## The fix, and what the phone said after it
+
+Both flat constants are gone, not retuned. `COST_SKIPPED_FRAME` and `COST_UNCONSUMED_FRAME` are
+replaced by `probabilityAt(frame, NOT_AN_INDEX)` -- the same lambda the alignment already receives,
+asked a different question. `ProximityInfoStateUtils` writes that entry for every sampled frame as
+`-logf` of the skip probability, derived from the speed and the straightness of the stroke at that
+point, and nothing in this fork had ever read it.
+
+It is the same quantity on the same scale as the per-letter costs, measured from the gesture rather
+than guessed at, and it tells apart two things a single constant cannot: a frame the finger raced
+through, which is nearly free to skip, and one it paused on, which is not.
+
+The alignment accumulates it in frame order while it searches, so what a letter pays for landing at
+a later frame is exactly what the stroke says those frames were worth. The terminal charges the same
+thing for every frame after the last letter. Two tests pin the distinction -- two strokes identical
+except in what skipping frame 0 costs, placing the letter differently.
+
+On the phone, same adb-driven strokes as before:
+
+| stroke | before | after |
+|---|---|---|
+| `h-e-l-l-o` | committed `Lo`, offered Go \| Hl \| He | committed **`Hello`**, offers Hero \| Jelo \| Jello |
+| `c-e-s-k-y` | committed `Sy`, offered Esy \| S \| Sky | committed **`Český`**, offers Češky \| Česky \| Čejky |
+
+The Czech line is the one worth pausing on. The stroke crossed the plain keys `c e s k y`; the
+decoder answered with words carrying a háček and a čárka that the finger never drew. That is
+`CharUtils::toBaseLowerCase` folding the node's code point before the key lookup, which is the
+single thing that makes a Latin-key gesture decoder usable for Czech at all, and this is the first
+evidence it works end to end.
+
+Still not a measurement. Two strokes, machine-driven, no sample size, no interval. What it shows is
+that the decoder now answers with whole words rather than fragments -- which is the precondition for
+measuring anything.
+
 ## What this means for the plan
 
-Task 8's A/B is worth running, but not yet: it would measure a decoder whose length preference is
-known to be wrong by two orders of magnitude, and the number would say more about
-`COST_UNCONSUMED_FRAME` than about the policy. The frame-skip cost comes first; the A/B the day
-after.
+Task 8's A/B can run now. It could not before: a decoder that answered a five-key stroke with two
+letters would have produced a real number about `COST_UNCONSUMED_FRAME` rather than about the
+policy.
+
+What has not been measured at all: latency (the skip cost adds one lookup per frame stepped over, in
+the innermost loop of the decoder), accuracy against the Kotlin engine, and anything from a human
+finger. Those are Task 8 and the spec's run 3, in that order.

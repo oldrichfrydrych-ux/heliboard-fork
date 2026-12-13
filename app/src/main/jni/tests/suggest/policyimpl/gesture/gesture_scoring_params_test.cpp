@@ -23,32 +23,23 @@ TEST(GestureScoringParamsTest, constantsHaveTheirChosenValues) {
     EXPECT_FLOAT_EQ(1.1214f, GestureScoringParams::DISTANCE_WEIGHT_LANGUAGE);
     EXPECT_FLOAT_EQ(0.99f, GestureScoringParams::LOCALE_WEIGHT_THRESHOLD_FOR_SMALL_CACHE_SIZE);
     EXPECT_EQ(8, GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES);
-    EXPECT_FLOAT_EQ(0.01f, GestureScoringParams::COST_SKIPPED_FRAME);
-    EXPECT_FLOAT_EQ(0.05f, GestureScoringParams::COST_UNCONSUMED_FRAME);
     EXPECT_FLOAT_EQ(0.02f, GestureScoringParams::COST_COMPLETION_PER_CHAR);
     EXPECT_FLOAT_EQ(1.0f, GestureScoringParams::FINAL_SCORE_BASE);
     EXPECT_FLOAT_EQ(0.1f, GestureScoringParams::FINAL_SCORE_PER_INPUT);
 }
 
 TEST(GestureScoringParamsTest, costsAreFiniteAndNonNegative) {
-    for (const float cost : { GestureScoringParams::COST_SKIPPED_FRAME,
-                              GestureScoringParams::COST_UNCONSUMED_FRAME,
-                              GestureScoringParams::COST_COMPLETION_PER_CHAR }) {
-        EXPECT_TRUE(std::isfinite(cost));
-        EXPECT_LE(0.0f, cost);
-    }
+    EXPECT_TRUE(std::isfinite(GestureScoringParams::COST_COMPLETION_PER_CHAR));
+    EXPECT_LE(0.0f, GestureScoringParams::COST_COMPLETION_PER_CHAR);
 }
 
-// The ordering is the reasoning, so it is worth a test of its own: skipping a frame in the middle of
-// a word is the normal case and must be nearly free; a letter the finger never drew is a guess; and
-// leaving the tail of the stroke unexplained is the real error, because with
-// needsToTraverseAllUserInput false this cost is the only thing that prices it at all.
-TEST(GestureScoringParamsTest, skippingAFrameIsCheaperThanGuessingALetterIsCheaperThanIgnoringTheStrokeEnd) {
-    EXPECT_LT(GestureScoringParams::COST_SKIPPED_FRAME,
-              GestureScoringParams::COST_COMPLETION_PER_CHAR);
-    EXPECT_LT(GestureScoringParams::COST_COMPLETION_PER_CHAR,
-              GestureScoringParams::COST_UNCONSUMED_FRAME);
-}
+// COST_SKIPPED_FRAME and COST_UNCONSUMED_FRAME used to be pinned here, and a third test ordered the
+// three costs against each other: skipping a frame cheapest, guessing a letter next, ignoring the
+// stroke's tail dearest. The ordering was sound and the scale was not -- both frame costs sat two
+// orders of magnitude below the per-letter costs they were weighed against, so "dearest" was still
+// too cheap to matter. They are gone rather than retuned; the stroke's own per-frame skip cost
+// replaces them, and it is exercised where it is now computed, in the alignment and weighting
+// tests, against a table rather than against a number pinned here.
 
 // A gesture frame sits between keys far more often than a tap does, so the beam has to tolerate more
 // distance before it prunes. If this ever drops to typing's 1.0f, that is a decision, not a tidy-up.
