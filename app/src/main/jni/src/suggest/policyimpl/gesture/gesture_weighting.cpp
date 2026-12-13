@@ -44,11 +44,15 @@ float GestureWeighting::getMatchedCost(const DicTraverseSession *const traverseS
     // defensive programming: mCharProbabilities[frame][NOT_AN_INDEX] is a real entry -- the
     // probability of SKIPPING that frame. A letter the layout does not have would therefore come
     // back with a cheap, entirely plausible number instead of a miss. Do not route around the guard.
-    const GestureAlignment::Alignment placed = GestureAlignment::alignLetter(
+    // Which placement to charge, when the beam asked for more than the cheapest. mBranchIndex is
+    // zero on every path that did not fan out, including all of tap typing, so this is the old
+    // argmin unless suggest.cpp set it. A branch the stroke cannot offer comes back a miss rather
+    // than the last placement again -- see alignLetterAt.
+    const GestureAlignment::Alignment placed = GestureAlignment::alignLetterAt(
             [pInfoState](const int frame, const int key) {
                 return pInfoState->getProbability(frame, key);
             },
-            sampledInputSize, fromFrame, keyIndex);
+            sampledInputSize, fromFrame, keyIndex, inputStateG->mBranchIndex);
     if (placed.frame == NOT_AN_INDEX) {
         // Leave mNeedsToUpdateInputStateG false, so the caller advances the frame index by one as
         // usual rather than jumping to a frame that was never chosen.

@@ -394,5 +394,76 @@ TEST(GestureAlignmentTest, askingForNoCandidatesWritesNothing) {
     EXPECT_FALSE(source.called);
     EXPECT_EQ(-99, out[0].frame);
 }
+
+// ---------------------------------------------------------------------------------------------
+// alignLetterAt: the one placement an ordinal names. This is what the beam's fan-out charges, and
+// it is here rather than in gesture_weighting_test.cpp because getMatchedCost needs a
+// DicTraverseSession and a ProximityInfo, neither of which can be built off a device.
+// ---------------------------------------------------------------------------------------------
+
+TEST(GestureAlignmentTest, theBranchIndexSelectsWhichPlacementIsCharged) {
+    TableSource source = emptyFrames(6);
+    source.frames[0][KEY] = 0.5f;
+    source.frames[2][KEY] = 0.1f;
+    source.frames[4][KEY] = 0.3f;
+
+    GestureAlignment::Alignment ranked[3];
+    const int found = GestureAlignment::alignLetterCandidates(source, 6, 0, KEY, ranked, 3);
+    const GestureAlignment::Alignment first =
+            GestureAlignment::alignLetterAt(source, 6, 0, KEY, 0);
+    const GestureAlignment::Alignment second =
+            GestureAlignment::alignLetterAt(source, 6, 0, KEY, 1);
+
+    ASSERT_EQ(3, found);
+    EXPECT_EQ(ranked[0].frame, first.frame);
+    EXPECT_FLOAT_EQ(ranked[0].cost, first.cost);
+    EXPECT_EQ(ranked[1].frame, second.frame);
+    EXPECT_FLOAT_EQ(ranked[1].cost, second.cost);
+    EXPECT_NE(first.frame, second.frame);
+    EXPECT_LT(first.cost, second.cost);
+}
+
+TEST(GestureAlignmentTest, theZerothBranchIsWhatAlignLetterAlreadyAnswered) {
+    TableSource source = strokeWithSkipCost(6, 0.2f);
+    source.frames[1][KEY] = 0.4f;
+    source.frames[4][KEY] = 0.1f;
+
+    const GestureAlignment::Alignment best = GestureAlignment::alignLetter(source, 6, 0, KEY);
+    const GestureAlignment::Alignment zeroth =
+            GestureAlignment::alignLetterAt(source, 6, 0, KEY, 0);
+
+    EXPECT_EQ(best.frame, zeroth.frame);
+    EXPECT_FLOAT_EQ(best.cost, zeroth.cost);
+    EXPECT_FLOAT_EQ(best.terminalDiffCost, zeroth.terminalDiffCost);
+}
+
+// The beam may ask for a branch the stroke cannot offer -- a letter with two possible frames and a
+// fan-out of three. That branch has to be a miss, not the last placement served twice, or the beam
+// would carry the same state several times and call it alternatives.
+TEST(GestureAlignmentTest, aBranchPastWhatTheStrokeSupportsIsAMiss) {
+    TableSource source = emptyFrames(6);
+    source.frames[1][KEY] = 0.4f;
+    source.frames[3][KEY] = 0.2f;
+
+    EXPECT_NE(NOT_AN_INDEX, GestureAlignment::alignLetterAt(source, 6, 0, KEY, 1).frame);
+    EXPECT_EQ(NOT_AN_INDEX, GestureAlignment::alignLetterAt(source, 6, 0, KEY, 2).frame);
+}
+
+TEST(GestureAlignmentTest, aBranchPastTheCompileTimeCapIsAMissAndIsNeverLookedUp) {
+    NeverCalledSource source;
+
+    const GestureAlignment::Alignment result = GestureAlignment::alignLetterAt(
+            source, 6, 0, KEY, GestureAlignment::MAX_CANDIDATES);
+
+    EXPECT_EQ(NOT_AN_INDEX, result.frame);
+    EXPECT_FALSE(source.called);
+}
+
+TEST(GestureAlignmentTest, aNegativeBranchIsAMiss) {
+    NeverCalledSource source;
+
+    EXPECT_EQ(NOT_AN_INDEX, GestureAlignment::alignLetterAt(source, 6, 0, KEY, -1).frame);
+    EXPECT_FALSE(source.called);
+}
 } // namespace
 } // namespace latinime

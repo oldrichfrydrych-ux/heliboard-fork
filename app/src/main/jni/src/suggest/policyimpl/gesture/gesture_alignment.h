@@ -76,6 +76,15 @@ inline float terminalCostForUnconsumedFrames(const ProbabilitySource &probabilit
 
 class GestureAlignment {
  public:
+    /**
+     * The most placements one call will ever return, as a compile-time bound so the candidate array
+     * can live on the stack. GestureScoringParams::MAX_ALIGNMENT_CANDIDATES is a runtime constant
+     * and cannot size an array; it is the dial, this is the ceiling. A branch past this ceiling is
+     * a miss rather than a silent truncation, so raising the dial beyond it loses placements
+     * visibly -- see alignLetterAt.
+     */
+    static const int MAX_CANDIDATES = 8;
+
     struct Alignment {
         // The chosen frame, or NOT_AN_INDEX when this letter cannot be placed in this stroke.
         int frame;
@@ -103,15 +112,7 @@ class GestureAlignment {
     template <typename ProbabilitySource>
     static Alignment alignLetter(const ProbabilitySource &probabilityAt,
             const int sampledInputSize, const int fromFrame, const int keyIndex) {
-        Alignment best;
-        const int found = alignLetterCandidates(
-                probabilityAt, sampledInputSize, fromFrame, keyIndex, &best, 1);
-        if (found == 0) {
-            const float unreachable = static_cast<float>(MAX_VALUE_FOR_WEIGHTING);
-            const Alignment miss = { NOT_AN_INDEX, unreachable, unreachable };
-            return miss;
-        }
-        return best;
+        return alignLetterAt(probabilityAt, sampledInputSize, fromFrame, keyIndex, 0);
     }
 
     /**
@@ -197,6 +198,39 @@ class GestureAlignment {
             }
         }
         return count;
+    }
+
+    /**
+     * The one placement an ordinal names: the `branchIndex`-th cheapest, or a miss.
+     *
+     * This is what the beam's fan-out charges. `suggest.cpp` emits one child per placement and the
+     * ordinal rides to the weighting in the `DicNode_InputStateG` that `getMatchedCost` already
+     * receives, so the weighting itself holds no new logic -- it asks this, and the selection stays
+     * in the pure layer where it can be tested without a device.
+     *
+     * A branch the stroke cannot offer is a **miss, not the last placement served again**. Serving
+     * it again would hand the beam the same state several times and call them alternatives, which
+     * is the one thing the fan-out must not do: the duplicates would crowd out the real options and
+     * fill the eighteen terminal slots with one word.
+     */
+    template <typename ProbabilitySource>
+    static Alignment alignLetterAt(const ProbabilitySource &probabilityAt,
+            const int sampledInputSize, const int fromFrame, const int keyIndex,
+            const int branchIndex) {
+        const float unreachable = static_cast<float>(MAX_VALUE_FOR_WEIGHTING);
+        const Alignment miss = { NOT_AN_INDEX, unreachable, unreachable };
+
+        // Past the stack array's bound, or nonsense. Either way nothing is looked up.
+        if (branchIndex < 0 || branchIndex >= MAX_CANDIDATES) {
+            return miss;
+        }
+        Alignment candidates[MAX_CANDIDATES];
+        const int found = alignLetterCandidates(probabilityAt, sampledInputSize, fromFrame,
+                keyIndex, candidates, branchIndex + 1);
+        if (found <= branchIndex) {
+            return miss;
+        }
+        return candidates[branchIndex];
     }
 
  private:
