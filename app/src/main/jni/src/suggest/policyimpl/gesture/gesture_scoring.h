@@ -41,10 +41,11 @@ class GestureScoring : public Scoring {
         return 0;
     }
 
-    // Writes nothing. Called on every gesture regardless of what the beam produced.
-    void getMostProbableString(const DicTraverseSession *const, const float,
-            SuggestionResults *const) const {
-    }
+    // Writes nothing, and says so to the device log. Out of line in gesture_scoring.cpp because the
+    // log line needs <android/log.h>, which has no business in a header the unit tests include.
+    void getMostProbableString(const DicTraverseSession *const traverseSession,
+            const float weightOfLangModelVsSpatialModel,
+            SuggestionResults *const outSuggestionResults) const;
 
     // Typing's 1.0f: the language model and the spatial model are weighted equally until a
     // measurement says otherwise. The interface takes no weight to adjust, so there is nothing to

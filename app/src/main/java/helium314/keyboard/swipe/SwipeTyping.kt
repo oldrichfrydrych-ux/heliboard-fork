@@ -148,13 +148,32 @@ object SwipeTyping {
         nativeAnswered: Boolean,
     ): SuggestionResults? {
         if (!composedData.mIsBatchMode) return null
-        if (!choice().builtInAnswers(nativeAnswered)) return null
+        val choice = choice()
+        val builtInAnswers = choice.builtInAnswers(nativeAnswered)
+        // One line per gesture, because from outside the keyboard four quite different situations
+        // look identical -- the suggestion strip is empty in all of them. The engine was not asked;
+        // the engine was asked and found nothing; the vocabulary is still being built; the native
+        // policy answered with silence. Without this, telling them apart means guessing, and the
+        // spec's three measurement runs would have nothing to key on either.
+        //
+        // No decoded text here, ever: logcat is readable by anyone with adb, and what someone typed
+        // is theirs. Counts and states only.
+        SwipeLog.info(
+            TAG,
+            "gesture: engine=${choice.stored} nativeAnswered=$nativeAnswered" +
+                " builtInAnswers=$builtInAnswers state=${state()} locale=$locale",
+        )
+        if (!builtInAnswers) return null
         val pointers = composedData.mInputPointers
         val points = GesturePoints.pointsFrom(
             pointers.xCoordinates, pointers.yCoordinates, pointers.times,
             pointers.pointerIds, pointers.pointerSize,
         )
-        return resultsWith(builtIn, points, keyboard, ngramContext, locale)
+        val results = resultsWith(builtIn, points, keyboard, ngramContext, locale)
+        // How many candidates survived, not which: a count says whether the decoder had anything,
+        // and "nothing" is the answer we keep failing to distinguish from "never ran".
+        SwipeLog.info(TAG, "gesture: builtIn offered ${results?.size ?: 0} from ${points.size} points")
+        return results
     }
 
     /**

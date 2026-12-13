@@ -26,42 +26,76 @@ real use, with the policy engine selected.
 outcome, not a fault: selecting `POLICY` turns the Kotlin decoder off
 (`builtInAnswers(POLICY) = false`) and the stub returns nothing, so there is nothing left to offer.
 
-## Did the gesture actually reach our C++?
+## Did the gesture actually reach our C++? Yes, and here is the line
 
-**Not provable from the log, and worth saying plainly.** Our C++ logs nothing — `FLAG_DBG` and
-`FLAG_DO_PROFILE` are off in `Android.mk` — and R8 renames the Kotlin log tags in `optimized`, so
-`JniUtils` and friends cannot be found by tag either. An empty suggestion strip looks identical
-whether the native path ran or was never called.
+The first walk could not tell "ran and found nothing" from "never ran" — an empty suggestion strip
+looks the same either way, `AKLOGI` compiles to nothing without `FLAG_DBG`, and R8 renames the Kotlin
+tags in `optimized`. The inference available then was strong but circumstantial: the native call was
+provably made, the Kotlin decoder was off, and a null policy there is the documented SIGSEGV from
+this same phone. Absence of a known crash is not a trace.
 
-The inference is strong but it is an inference:
+So instrumentation went in — one line per decode from `GestureScoring::getMostProbableString`, which
+`SuggestionsOutputUtils` calls unconditionally after the terminals loop, so it fires once per decode
+and never per node. `Android.mk` now links `-llog` unconditionally rather than only in the debug
+variants. Rebuilt, reinstalled, one more walk, **2026-12-13 10:03**:
 
-- With `POLICY` selected and no sideloaded library on this phone,
-  `nativeMayBeCalled(policyPresent = true, libraryPresent = false)` is true, so
-  `getSuggestedWordsForBatchInput` **did** call into native with a batch input.
-- `builtInAnswers` is false for `POLICY`, so the Kotlin decoder did not answer and cannot explain the
-  silence.
-- Had the factory fallback not worked, the gesture `Suggest` would hold a null policy — which is the
-  documented SIGSEGV in `GestureAvailability.nativeCanDecodeGestures`, written from a real crash on
-  this same phone.
+```
+10:03:05.994 18082 18581 I TactusGesture: gesture policy ran: scoring reached
+                                          getMostProbableString, writing nothing
+10:03:05.995 18082 18581 I SwipeTyping:   gesture: engine=policy nativeAnswered=false
+                                          builtInAnswers=false state=READY locale=en_GB
+```
 
-No crash, with the native call provably made, therefore means the policy was registered and ran. But
-the evidence is the *absence* of a known crash, not a positive trace. **A single log line in
-`gesture_traversal.cpp` would settle it directly**, at the cost of one build and one reinstall. Six
-tasks rest on this answer, so that confirmation is worth taking.
+That settles it. **The geometric path runs.** A gesture reaches this fork's C++, our `Scoring` is
+invoked, and the process lives. The spike's question is answered positively, not by elimination.
+
+## What the same lines also settled
+
+**"Swipe does nothing" was the selected engine, not a fault.** `engine=policy` across every line:
+the policy engine was selected the whole time and was never switched back. `builtInAnswers=false` is
+why the Kotlin decoder stayed silent, and `nativeAnswered=false` is the stub returning nothing. Three
+separate reports of "swipe nic nedělá" were all this. Selecting **Automatic** restores engine 2.
+
+**The Kotlin vocabulary is built**: `state=READY`. So engine 2 has something to decode from, and a
+future comparison against it is possible on this phone.
+
+**The main locale is `en_GB`, on a layout that is meant to be Czech and English at once.** Not acted
+on here, but it is a loose thread for Phase 1: the measurement is specified per language, and a
+decode whose main locale is English on a bilingual layout is a thing to understand before any Czech
+number is quoted.
+
+## The decode runs continuously, and more often than expected
+
+Not what the spike was looking for, and the most useful thing it found. The timestamps:
+
+| gesture | ticks | interval between ticks | native decodes per tick |
+|---|---|---|---|
+| 10:03:05.994 – 06.597 | 6 | 91–149 ms | 6 |
+| 10:03:18.903 – 19.433 | 4 | 144–198 ms | 6 |
+
+So one gesture costs roughly **24 to 36 policy invocations**, not one. Two things cause it. The
+decode re-runs during the stroke rather than after the lift, which is what the spec asks for. And the
+six-per-tick comes from two threads (18252 and 18581) running decodes in parallel —
+`DictionaryFacilitatorImpl` launches one `getSuggestions` per dictionary group concurrently.
+
+This is direct evidence for the latency worry behind `MAX_CACHE_DIC_NODE_SIZE`, which was set to tap
+typing's 170 on the reasoning that "the real cost is this number times the number of locales". It is.
+The 50 ms p95 budget is per decode, and there are several decodes in flight per tick, several ticks
+per gesture.
 
 ## The four robustness cases
 
-The plan asked for four inputs. Two are confirmed, two are not, and this note will not pretend
-otherwise:
+Two confirmed, two not, and this note will not round up:
 
 | Case | Status |
 |---|---|
-| Swipe a short word | walked — no word offered, keyboard alive |
+| Swipe a short word | walked — policy ran, no word offered, keyboard alive |
 | A single tap | walked — tap typing works, suggestions appear while composing |
 | A scribble | **not confirmed** |
 | A swipe off the edge of the keyboard | **not confirmed** |
 
-All four are also Task 8's territory, where they become tests rather than a walk.
+All four are Task 8's territory, where they become tests rather than a walk, so they are left there
+rather than chased by hand.
 
 ## One thing that is not ours
 
@@ -84,6 +118,11 @@ is silent through a crash, and silence would have looked like success. The captu
 exit 4 when the phone dropped off wireless ADB — the port changes each time wireless debugging is
 restarted — but by then it had the whole window.
 
-Two caveats worth carrying forward. The walk cannot distinguish "ran and found nothing" from "never
-ran", as above. And it says nothing about latency or accuracy: a policy that expands nothing is
-trivially fast.
+The first walk's caveat — that it could not distinguish "ran and found nothing" from "never ran" —
+is what the instrumentation removed, and the cost of removing it was one build, one reinstall and
+`-llog` in every variant. Cheap, and the lines stay: the spec wants three measurement runs on this
+device, and all three need to see which engine answered.
+
+One caveat does carry forward. **None of this says anything about latency or accuracy.** A policy
+that expands nothing is trivially fast, and the tick counts above are the shape of the work, not its
+cost. The first real number comes when the traversal does something.
