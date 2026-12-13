@@ -70,13 +70,13 @@ the words simply are not arriving.
 
 - **`applicationId` stays `cz.olda.keyboard`; GPL-3.0 notices intact; no `INTERNET`.** Unchanged.
 - **Upstream native files.** `CLAUDE.md` allows changes only to `gesture_suggest_policy_factory.h`
-  and `NativeFileList.mk`. This design needs more, and **more than the one file Olda was told about
-  when he chose this route** — see "What the upstream patch actually costs", which corrects that
-  figure. What the rule is protecting is measurable: across this repo's whole history and upstream
+  and `NativeFileList.mk`. **Olda widened that envelope on 2026-12-13 to the five or six files the
+  ordinal route needs**, after being given the real figure — the first draft had said one, and that
+  was wrong. What the rule protects is measurable: across this repo's whole history and upstream
   HeliBoard's, `app/src/main/jni/src/suggest/core/` has been touched by exactly **two** commits, a
   package rename and a folder move. Upstream has never changed the decoder core's behaviour, so the
-  merge cost of a surgical patch there is close to nothing — but the number of files is Olda's call
-  to make again with the real figure in front of him.
+  merge cost of a surgical patch there is close to nothing. The files are named in "What the
+  upstream patch actually costs"; nothing outside that list changes without asking again.
 - **The 50 ms p95 budget** is per decode, and the facilitator runs one beam per dictionary group
   concurrently, so the real cost is the slowest beam, not the sum. See "What one decode means".
 
@@ -92,10 +92,10 @@ Three were put up, after the four eliminations above pointed at the alignment. O
    at `CT_TERMINAL` run the DP over the word's letters × frames and replace the accumulated greedy
    sum with a correction term. Mechanically confirmed: the node carries its whole word
    (`getOutputWordBuf` is public) and the terminal cost is additive. Not chosen — but it is the
-   fallback if the upstream envelope below is refused, because it needs no upstream file at all.
+   fallback if the latency budget turns out unreachable, because it needs no upstream file at all.
 3. **The beam as the table.** Chosen. One node per (prefix, frame), with the existing priority queue
-   as the pruning. Needs `suggest.cpp` patched so a traversal may emit several children per letter,
-   and two files beyond it.
+   as the pruning. Needs `suggest.cpp` patched so a traversal may emit several children per letter
+   and four or five files beyond it, which Olda approved on 2026-12-13.
 
 ## The design
 
@@ -212,8 +212,9 @@ So the ordinal is the cleaner route after all, and the first draft recommended t
 honest envelope is **three files at best, five or six for the shape that does not weaken
 encapsulation** — against the one the rule permits. Dominance and any divisor change are on top.
 
-That is a decision for Olda, not for the builder, and it has a real fallback: approach 2, the pass
-at `CT_TERMINAL`, needs **no upstream file at all**.
+Olda approved the five-or-six-file ordinal route on 2026-12-13, with that figure in front of him.
+Approach 2 stays on the shelf as the fallback if latency turns out unreachable; it needs no upstream
+file at all.
 
 ## The harness cannot measure latency today, and that is a prerequisite
 
@@ -240,6 +241,24 @@ roughly twice the app's wall clock, so the same `K` can pass one reading and fai
 **The figure to defend is the app's: the slowest single beam, not the sum.** That is what a person
 waits for. The harness should therefore report per-dictionary timings rather than a per-gesture
 total, which is a small change and belongs with the variant fix.
+
+## When the work is done
+
+Put to Olda on 2026-12-13 as a proposal and not contested, so it stands as my call rather than his
+decision. It exists because without it the plan cannot tell whether it is one pass or a loop, and
+because the instrumentation that answers it — a per-length recall breakdown and a duplicate-rate
+line — is cheap up front and expensive to retrofit after a run.
+
+- **Recall at 10+ moves and top-3 reaches engine 2's 0.824**: the approach has done its job.
+- **Recall at 10+ moves and top-3 still lags**: an iteration, not an ending. The `CT_OMISSION`
+  escape hatch is the next lever, and it needs no upstream file.
+- **Recall at 10+ does not move**, with dominance in place and the normalization probe already run:
+  the diagnosis was wrong, and that is a finding to write down rather than a dial to turn.
+- **Latency fails at every workable `K`**: approach 2, not tuning.
+
+None of this changes anyone's keyboard while it happens. `SwipeEngineChoice.AUTO` deliberately does
+not route to `POLICY`, so the policy stays off unless it is selected by hand — Olda's decision of
+2026-12-12, and the reason this work can be measured honestly instead of defended.
 
 ## What is left to the builder
 
