@@ -96,6 +96,18 @@ one CI should hand you, and the name is upstream's. `build-test-auto.yml` runs t
 `-PtestBuildType=runTests -PskipNetworkTests`; a green run there is four known failures, the
 Robolectric-asset `ParserTest` cases, not zero.
 
+**On-device (`androidTest`) tests go through `tools/run-device-tests.sh`, never through
+`./gradlew connectedInstrumentedAndroidTest`.** AGP's connected-test task uninstalls the app when it
+finishes, and the uninstall takes the app's data with it — keyboard settings, every text-expander
+snippet, any hand-added dictionary. It cost exactly that on 2026-11-29 and again on 2026-12-14, and
+the second time it also destroyed the report the run had just produced, because reports are written
+under `getExternalFilesDir()`, inside the directory the uninstall removes. The script installs with
+`adb install -r`, runs the suite with `am instrument`, captures logcat to a local file for the whole
+run, and pulls the on-device reports off the phone afterwards. The instrumented variant still
+installs *over* the keyboard in daily use — the tests read the app's own dictionaries, so they have
+to run as the app — so the script backs the installed APK up first and puts it back when the run
+ends; `--keep` leaves the test build in place, `--restore` reinstates the backup on its own.
+
 ## Remotes
 
 - `origin` → this private repo.

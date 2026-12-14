@@ -31,3 +31,7 @@ tools/*.txt
 # landed with the commit that added it: README.md told a fresh clone to run a file the clone
 # did not have, and that harness is this work's main verification artefact.
 !app/src/main/jni/host/run-tests.sh
+
+# The on-device androidTest wrapper, for the same reason: without this line the blanket *.sh
+# above drops it silently, and CLAUDE.md would be pointing at a script a fresh clone lacks.
+!tools/run-device-tests.sh
