@@ -20,6 +20,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # versionCode counts commits since an anchor, which the default
+          # one-commit-deep checkout cannot see. See app/build.gradle.kts.
+          fetch-depth: 0
 
       - name: Set up JDK
         uses: actions/setup-java@v5
