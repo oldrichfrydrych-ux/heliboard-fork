@@ -159,6 +159,15 @@ ErrorTypeUtils::ErrorType GestureWeighting::getErrorType(const CorrectionType co
             // Honest about what it is. A completed word really is partly a guess, and
             // ErrorTypeUtils::isCompletion is what increments the node's completion count.
             return ErrorTypeUtils::COMPLETION;
+        case CT_OMISSION:
+            // Spelled out rather than left to the default below, which returns the same value: this
+            // one is now reached on purpose, and it is load-bearing twice over. It keeps a word that
+            // skipped a letter out of isExactMatch and so away from the auto-correct threshold --
+            // the decoder is genuinely less sure of it. And ErrorTypeUtils::isEditCorrectionError
+            // accepts it, which is what increments getEditCorrectionCount and so what enforces
+            // GestureOmission::isWithinBudget. Change this to NOT_AN_ERROR and the budget silently
+            // becomes unlimited.
+            return ErrorTypeUtils::EDIT_CORRECTION;
         default:
             // Every remaining correction type is unreachable: error correction and multi-word are
             // off in the traversal, and each of their costs here returns MAX_VALUE_FOR_WEIGHTING

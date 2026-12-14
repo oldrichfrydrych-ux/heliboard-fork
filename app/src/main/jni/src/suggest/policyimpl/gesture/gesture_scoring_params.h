@@ -41,6 +41,10 @@ class GestureScoringParams {
     // What a word that does not fit the stroke costs
     static const float COST_COMPLETION_PER_CHAR;
 
+    // Skipping a letter the stroke never passes near
+    static const int MAX_OMISSIONS_PER_WORD;
+    static const float COST_OMISSION;
+
     // The final score handed to the suggestion strip
     static const float FINAL_SCORE_BASE;
     static const float FINAL_SCORE_PER_INPUT;

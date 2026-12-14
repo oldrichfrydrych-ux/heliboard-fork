@@ -51,6 +51,7 @@ add_executable(gesture_host_tests
     "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_scoring_params_test.cpp"
     "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_alignment_test.cpp"
     "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_dominance_test.cpp"
+    "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_omission_test.cpp"
     "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_traversal_test.cpp"
     "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_weighting_test.cpp"
     "${JNI_ROOT}/tests/suggest/policyimpl/gesture/gesture_scoring_test.cpp"

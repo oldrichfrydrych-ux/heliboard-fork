@@ -8,33 +8,77 @@
 
 #include "suggest/core/dicnode/dic_node.h"
 #include "suggest/core/dicnode/dic_node_vector.h"
+#include "suggest/core/layout/proximity_info.h"
+#include "suggest/core/layout/proximity_info_state.h"
 #include "suggest/core/session/dic_traverse_session.h"
+#include "suggest/policyimpl/gesture/gesture_omission.h"
+#include "utils/char_utils.h"
 
 namespace latinime {
 
 const GestureTraversal GestureTraversal::sInstance;
 
-// Error correction, all of it, is off. A gesture has no typos to correct: the finger did pass over
-// those keys, and how well it did is already a number -- the per-frame key probability. Omission,
-// insertion, transposition, substitution and look-ahead all exist to repair a discrete key sequence
-// that a human got wrong. A stroke is not a key sequence, so there is nothing for them to repair,
-// and switching them on would widen the beam to pay for corrections to an error model that is not
-// how this decoder is wrong.
+// Error correction, as suggest.cpp means it, is off. A gesture has no typos to correct: the finger
+// did pass over those keys, and how well it did is already a number -- the per-frame key
+// probability. Insertion, transposition, substitution and look-ahead all exist to repair a discrete
+// key sequence that a human got wrong. A stroke is not a key sequence, so there is nothing for them
+// to repair, and switching them on would widen the beam to pay for corrections to an error model
+// that is not how this decoder is wrong.
+//
+// Omission is the exception, and it is NOT reached through the flag below -- see isOmission. It is
+// not repairing a typo either; it is the hatch for a letter the stroke never passes near, which is
+// this decoder's measured failure mode rather than a borrowed one. gesture_omission.h holds the
+// whole argument, including why the flag stays false.
 
 bool GestureTraversal::allowsErrorCorrections(const DicNode *const) const {
     return false;
 }
 
-bool GestureTraversal::isOmission(const DicTraverseSession *const, const DicNode *const,
-        const DicNode *const, const bool) const {
-    return false;
+// The caller passes allowsErrorCorrections and this ignores it, which is the one surprise here:
+// that flag is false for gesture and should stay false, because it also gates transposition and
+// insertion, whose gesture costs are MAX_VALUE_FOR_WEIGHTING. Reaching the hatch through it would
+// buy one correction and pay for two dead expansions per node. gesture_omission.h spells this out.
+bool GestureTraversal::isOmission(const DicTraverseSession *const traverseSession,
+        const DicNode *const dicNode, const DicNode *const childDicNode, const bool) const {
+    // The cheap predicates first: the alignment query below is bounded but not free, and a node
+    // that has spent its budget cannot use the answer whatever it is.
+    if (!GestureOmission::isWithinBudget(dicNode->getEditCorrectionCount())) {
+        return false;
+    }
+    // Past the end of the stroke there is no placement for ANY letter, so the query below would say
+    // "skip it" for every remaining character and the hatch would quietly become a second, much
+    // cheaper completion path. CT_COMPLETION already prices running long, per character and
+    // triangularly; this must not undercut it.
+    if (dicNode->isCompletion(traverseSession->getInputSize())) {
+        return false;
+    }
+
+    const ProximityInfoState *const pInfoState = traverseSession->getProximityInfoState(0);
+    // Folded to a base lowercase letter for the same reason getMatchedCost folds: the trie offers
+    // "cesky" and "ceský" alike, and an accented form looks up a key no keyboard has. Without the
+    // fold every diacritic in the dictionary would look unplaceable, and the hatch -- which fires
+    // precisely on unplaceable letters -- would open on all of them at once.
+    const int codePoint = CharUtils::toBaseLowerCase(childDicNode->getNodeCodePoint());
+    const int keyIndex = traverseSession->getProximityInfo()->getKeyIndexOf(codePoint);
+    return !GestureOmission::strokeSupportsLetter(
+            [pInfoState](const int frame, const int key) {
+                return pInfoState->getProbability(frame, key);
+            },
+            pInfoState->size(), dicNode->getInputIndex(0), keyIndex);
 }
 
 bool GestureTraversal::isPossibleOmissionChildNode(const DicTraverseSession *const,
         const DicNode *const, const DicNode *const) const {
-    // Unreachable with isOmission false. Spelled out rather than left to the base class so that
-    // turning omission on cannot quietly make this reachable with an answer nobody chose.
-    return false;
+    // True, where typing checks that the letter after the omission matches the input: that check is
+    // typing's way of not flooding the cache, and here the flooding is already answered upstream by
+    // isOmission, which fires only on a letter with no placement at all and only within a budget.
+    //
+    // What this would otherwise re-ask is whether the NEXT letter has a placement -- and by the time
+    // suggest.cpp calls this, weightChildNode has already charged that letter CT_MATCH, so a letter
+    // with none is sitting at MAX_VALUE_FOR_WEIGHTING and DicNodePriorityQueue drops it on its own.
+    // Asking again would mean a second alignment search per grandchild to reach a verdict the beam
+    // reaches for free, and against a frame index the match has already moved.
+    return true;
 }
 
 bool GestureTraversal::canDoLookAheadCorrection(const DicTraverseSession *const,

@@ -111,12 +111,21 @@ class GestureWeighting : public Weighting {
             const DicTraverseSession *const traverseSession, const DicNode *const parentDicNode,
             const DicNode *const dicNode) const;
 
+    // What skipping a letter the stroke never passes near costs. Reachable -- the one correction
+    // this policy does make -- through GestureTraversal::isOmission rather than through
+    // allowsErrorCorrections; gesture_omission.h holds the argument for both the hatch and its gate.
+    //
+    // A flat constant, and it has to be: this signature carries no session, so there is no stroke
+    // here to price the skip against. That is a real limit rather than a simplification -- skipping
+    // the letter under a frame the finger paused on is worse evidence than skipping one it raced
+    // through, and nothing here can tell those apart. Pricing it properly would mean reaching the
+    // per-frame skip probability the alignment already reads, through a signature change upstream.
+    float getOmissionCost(const DicNode *const, const DicNode *const) const {
+        return GestureScoringParams::COST_OMISSION;
+    }
+
     // Everything below is unreachable with error correction and multi-word off. Parameters are
     // unnamed because these genuinely ignore them.
-
-    float getOmissionCost(const DicNode *const, const DicNode *const) const {
-        return static_cast<float>(MAX_VALUE_FOR_WEIGHTING);
-    }
 
     float getTranspositionCost(const DicTraverseSession *const, const DicNode *const,
             const DicNode *const) const {

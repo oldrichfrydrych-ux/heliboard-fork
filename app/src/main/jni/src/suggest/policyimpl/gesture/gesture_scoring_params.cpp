@@ -124,6 +124,35 @@ const int GestureScoringParams::MAX_ALIGNMENT_CANDIDATES = 3;
 // completed character; a gesture should charge more than that and less than ignoring the stroke end.
 const float GestureScoringParams::COST_COMPLETION_PER_CHAR = 0.02f;
 
+// How many letters of one word the stroke may fail to support at all. See gesture_omission.h for
+// what the hatch is for and why its gate is narrower than typing's.
+//
+// One, and the reason is the flood rather than taste. The hatch fires only where the stroke offers a
+// letter no placement, but "no placement" is a property of the stroke, not of the word: on a short
+// or scribbled stroke many letters have none, and a budget of two lets a word reach every other word
+// sharing a four-letter prefix. The beam then fills with words the stroke says almost nothing about,
+// which is the failure AOSP's own processDicNodeAsOmission comment warns of. One keeps the hatch to
+// what it was diagnosed for -- the single cut corner in a long word -- and makes the budget itself
+// the thing a sweep can move, rather than the thing that has to be right first time.
+const int GestureScoringParams::MAX_OMISSIONS_PER_WORD = 1;
+
+// What skipping such a letter costs, on the scale everything else here is on: negative log
+// probabilities, which the phone measured between 0.1 and about 12 per letter.
+//
+// 4.0 sits deliberately high in that band. The hatch has to lose to any word that explains the whole
+// stroke -- a skipped letter is real evidence against a word -- while still beating the alternative,
+// which is not a worse word but no word at all, since without the hatch the whole branch dies. Below
+// about 1.0 it is cheaper than a mediocre matched letter, so the decoder would prefer skipping a
+// letter to placing it badly, and start answering long strokes with words that ignore their middles.
+// Above about 12 it never wins and the hatch is decoration.
+//
+// Charged once per skipped letter, and it does NOT earn a larger divisor: CT_OMISSION forwards the
+// input index by zero, so DicNodeStateScoring::addDistance adds this to the numerator with the
+// denominator unchanged. A word that skips a letter is therefore penalised more than the raw number
+// suggests, which is the shape worth having and the reason this is not tuned against the per-letter
+// range directly. An untuned starting value, not a measured one: the sweep is its own task.
+const float GestureScoringParams::COST_OMISSION = 4.0f;
+
 // Typing's TYPING_BASE_OUTPUT_SCORE and TYPING_MAX_OUTPUT_SCORE_PER_INPUT, for the same reason as
 // DISTANCE_WEIGHT_LANGUAGE: the strip mixes these results with other sources, so the scale has to
 // match what is already there.
