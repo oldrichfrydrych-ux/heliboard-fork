@@ -137,24 +137,59 @@ class GesturePolicyAbTest {
             f.records.take(WARMUP).forEach { policy.decode(it) }
             val measured = f.records.drop(WARMUP)
             val perDictionary = List(f.dictionaries.size) { ArrayList<Long>() }
-            val micros = measured.map { record ->
+
+            // What a swipe waits for is the slowest LOCALE, not the sum of every dictionary.
+            // DictionaryFacilitatorImpl.getSuggestionResults hands each locale's DictionaryGroup to
+            // its own thread and joins them on a CountDownLatch, and the gesture decoder lives
+            // inside each Dictionary -- dictionary.cpp builds mGestureSuggest per dictionary -- so
+            // cs and en-US decode concurrently on this phone. Dictionary types *within* one locale
+            // still run in sequence, which is why this sums inside a group and takes the maximum
+            // across groups rather than assuming one dictionary per group.
+            //
+            // Until 2026-12-14 this asserted the plain sum, and said in a comment that the sum was
+            // what the phone waits for. It is not: over the 2026-11-29 set the sum reads p95 39.6 ms
+            // while the two beams are 21.5 and 18.1, so the budget was held against a figure nearly
+            // twice the real wait. Every latency decision taken against it was correspondingly
+            // pessimistic.
+            val localeOfDictionary = f.dictionaries.map { it.parentFile?.name ?: "?" }
+            val localeGroups = localeOfDictionary.indices.groupBy { localeOfDictionary[it] }
+
+            val waited = ArrayList<Long>(measured.size)
+            val sequential = ArrayList<Long>(measured.size)
+            measured.forEach { record ->
                 val started = System.nanoTime()
                 policy.decode(record)
-                val total = (System.nanoTime() - started) / 1_000
-                policy.lastDecodeNanos.forEachIndexed { i, nanos -> perDictionary[i].add(nanos / 1_000) }
-                total
-            }.sorted()
+                sequential.add((System.nanoTime() - started) / 1_000)
+                val perDict = policy.lastDecodeNanos.map { it / 1_000 }
+                assertTrue(
+                    perDict.size == f.dictionaries.size,
+                    "got ${perDict.size} timings for ${f.dictionaries.size} dictionaries",
+                )
+                perDict.forEachIndexed { i, us -> perDictionary[i].add(us) }
+                waited.add(localeGroups.values.maxOf { group -> group.sumOf { perDict[it] } })
+            }
+            val micros = waited.sorted()
+            val sequentialSorted = sequential.sorted()
 
             val p50 = micros[micros.size / 2]
             val p95 = micros[(micros.size * 95) / 100]
             report.appendLine("gestures: ${micros.size}, dictionaries live: ${f.dictionaries.size}")
-            report.appendLine("decode us, every dictionary summed: p50 $p50, p95 $p95, max ${micros.last()}")
+            report.appendLine(
+                "locale groups, decoded concurrently: " +
+                    localeGroups.entries.joinToString { (locale, idx) -> "$locale(${idx.size})" }
+            )
+            report.appendLine("decode us, slowest locale group, which is the wait: p50 $p50, p95 $p95, max ${micros.last()}")
             report.appendLine("spec budget: p95 < ${BUDGET_MICROS / 1000} ms")
+            // Reported, not asserted: it is what this harness measures end to end, and the gap
+            // between the two says how much the locales overlap. It is not what a swipe waits for.
+            report.appendLine(
+                "decode us, every dictionary summed in sequence (harness, not the wait): " +
+                    "p50 ${sequentialSorted[sequentialSorted.size / 2]}, " +
+                    "p95 ${sequentialSorted[(sequentialSorted.size * 95) / 100]}"
+            )
 
-            // The sum above is what a swipe on this phone really waits for, so it is what the budget
-            // is held against. It is the wrong figure for comparing one beam against another: it
-            // hides which dictionary is slow, and a change to the decoder arrives smeared across the
-            // total instead of in the row that owns it. Both are printed; only the sum is asserted.
+            // Per dictionary, because both figures above hide which beam is slow: a change to the
+            // decoder would arrive smeared across the total instead of in the row that owns it.
             report.appendLine("decode us per dictionary:")
             val beams = f.dictionaries.mapIndexed { i, file ->
                 val sorted = perDictionary[i].sorted()
