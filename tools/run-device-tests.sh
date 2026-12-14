@@ -9,7 +9,7 @@
 #   tools/run-device-tests.sh                                   # the whole androidTest suite
 #   tools/run-device-tests.sh helium314.keyboard.swipe.GesturePolicyAbTest
 #   tools/run-device-tests.sh --keep ...GesturePolicyAbTest     # leave the test build installed
-#   tools/run-device-tests.sh --restore                         # put the backed-up APK back
+#   tools/run-device-tests.sh --restore                         # reinstall the daily build
 #
 # WHY THIS EXISTS, and why `./gradlew connectedInstrumentedAndroidTest` must not be used here:
 # AGP's connected-test task uninstalls the app when it finishes. The uninstall takes the app's data
@@ -26,9 +26,10 @@
 # to a local file for the whole run rather than read back afterwards.
 #
 # One thing it cannot avoid: the instrumented variant installs *over* the keyboard you actually
-# use, because the tests read the app's own dictionaries and so must run as the app. By default the
-# previously installed APK is pulled off the phone first and put back when the run finishes; pass
-# --keep to skip that and leave the test build in place for repeated runs.
+# use, because the tests read the app's own dictionaries and so must run as the app. So when the run
+# finishes this builds and installs `optimized` -- the variant CLAUDE.md says belongs on the phone --
+# and re-selects the IME. Pass --keep to skip that and leave the test build in place for repeated
+# runs, then --restore when you are done.
 
 set -euo pipefail
 
@@ -41,7 +42,6 @@ NOCONV=(env MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL=*)
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$here/.." && pwd)"
 out_dir="$repo_root/build/device-tests"
-backup_dir="$out_dir/installed-apk-backup"
 
 keep=0
 restore_only=0
@@ -81,15 +81,23 @@ test_pkg="$pkg.test"
 runner="androidx.test.runner.AndroidJUnitRunner"
 ime="$pkg/helium314.keyboard.latin.LatinIME"
 
-restore_backup() {
-    local apks=("$backup_dir"/*.apk)
-    [ -e "${apks[0]}" ] || { echo "No backed-up APK in $backup_dir -- nothing to restore." >&2; return 1; }
-    echo "Restoring the APK that was installed before the run..."
-    local win=()
-    for a in "${apks[@]}"; do win+=("$(cygpath -w "$a" 2>/dev/null || echo "$a")"); done
-    # install-multiple covers a split install; for the single universal APK this project builds it
-    # behaves the same as install -r.
-    "${dev[@]}" install-multiple -r "${win[@]}" >/dev/null
+# Put the build that belongs on this phone back by building `optimized` at the current commit,
+# rather than reinstalling the APK that was there before the run.
+#
+# The older APK cannot be put back at all. versionCode is derived from the commit count, so a build
+# made now is numbered higher than anything installed earlier, and Android rejects the downgrade;
+# `install -d` waives that only for a debuggable package, and no installable variant of this fork is
+# debuggable. The first end-to-end run, on 2026-12-14, died exactly there --
+# INSTALL_FAILED_VERSION_DOWNGRADE, 4303 against 4308 -- and left the unminified test build as the
+# keyboard. Building `optimized` from the same commit sidesteps it, because both variants derive the
+# same versionCode and an equal one is not a downgrade.
+restore_daily_build() {
+    echo "Building and installing the optimized build..."
+    (cd "$repo_root" && ./gradlew :app:assembleOptimized) || return 1
+    local apk
+    apk="$(ls -t "$repo_root"/app/build/outputs/apk/optimized/*.apk 2>/dev/null | head -1)"
+    [ -f "$apk" ] || { echo "No optimized APK built." >&2; return 1; }
+    "${dev[@]}" install -r "$(cygpath -w "$apk" 2>/dev/null || echo "$apk")" >/dev/null || return 1
     # Installing over the IME can leave it deselected -- a restore from the Android backup set did
     # exactly that on 2026-12-14 -- so put it back explicitly and say what the phone ended up with.
     "${dev[@]}" shell ime enable "$ime" >/dev/null 2>&1 || true
@@ -98,29 +106,11 @@ restore_backup() {
 }
 
 if [ "$restore_only" = 1 ]; then
-    restore_backup
+    restore_daily_build
     exit $?
 fi
 
-mkdir -p "$out_dir" "$backup_dir"
-
-# Back the installed APK up before replacing it, so the daily-driver build can be put back without
-# a download or a rebuild. pm path can list several paths for a split install; take them all.
-if [ "$keep" = 0 ]; then
-    paths="$("${dev[@]}" shell pm path "$pkg" 2>/dev/null | sed 's/^package://' | tr -d '\r' || true)"
-    if [ -n "$paths" ]; then
-        rm -f "$backup_dir"/*.apk
-        backup_win="$(cygpath -w "$backup_dir" 2>/dev/null || echo "$backup_dir")"
-        while read -r p; do
-            [ -n "$p" ] || continue
-            "${dev[@]}" pull "$p" "$backup_win" >/dev/null
-        done <<< "$paths"
-        echo "Backed up the installed APK to $backup_dir"
-    else
-        echo "warning: $pkg is not installed, so there is nothing to restore afterwards." >&2
-        keep=1
-    fi
-fi
+mkdir -p "$out_dir"
 
 if [ "$build" = 1 ]; then
     echo "Building the instrumented app and test APKs..."
@@ -183,7 +173,14 @@ if "${dev[@]}" shell "test -d $reports" 2>/dev/null; then
 fi
 
 if [ "$keep" = 0 ]; then
-    restore_backup || true
+    # A failed restore leaves the unminified test build installed as the keyboard in daily use, so it
+    # is reported loudly and fails the run. Quietly swallowing it is how the first end-to-end run
+    # managed to finish with exit 0 while the phone was left on the test build.
+    if ! restore_daily_build; then
+        echo "ERROR: the restore failed -- the instrumented test build is still your keyboard." >&2
+        echo "       Retry with: tools/run-device-tests.sh --restore" >&2
+        status=1
+    fi
 else
     echo
     echo "The instrumented build is still installed as your keyboard. To put the normal one back:"

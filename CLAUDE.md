@@ -105,8 +105,13 @@ under `getExternalFilesDir()`, inside the directory the uninstall removes. The s
 `adb install -r`, runs the suite with `am instrument`, captures logcat to a local file for the whole
 run, and pulls the on-device reports off the phone afterwards. The instrumented variant still
 installs *over* the keyboard in daily use — the tests read the app's own dictionaries, so they have
-to run as the app — so the script backs the installed APK up first and puts it back when the run
-ends; `--keep` leaves the test build in place, `--restore` reinstates the backup on its own.
+to run as the app — so when the run ends the script builds and installs `optimized` and re-selects
+the IME; `--keep` leaves the test build in place for repeated runs, `--restore` does the reinstall
+on its own. It cannot put the previously installed APK back instead, and does not try: `versionCode`
+is derived from the commit count, so the test build always outnumbers it, Android rejects the
+downgrade, and `install -d` waives that only for a debuggable package — which no installable variant
+here is. Building `optimized` at the same commit avoids it, both variants deriving the same
+`versionCode`.
 
 ## Remotes
 
