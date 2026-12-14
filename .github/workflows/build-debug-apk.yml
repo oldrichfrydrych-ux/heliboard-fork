@@ -1,4 +1,4 @@
-name: Build debug APK
+name: Build APK
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ jobs:
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
 
       - uses: gradle/actions/setup-gradle@v3
@@ -22,14 +22,25 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      # assembleOptimized, not assembleDebug: optimized is the build meant to be installed (see
+      # CLAUDE.md), it starts about 2.8x faster, and at roughly 22.5 MB with every dictionary it is
+      # the smaller APK as well -- debug only fits under 25 MB by stripping main_ro.dict.
+      #
+      # IMPORTANT, and the reason this artifact is for checking rather than for installing: the
+      # optimized build type signs with signingConfigs["debug"], and on a runner that keystore does
+      # not exist, so AGP generates a fresh one. The APK below is therefore signed with a key that
+      # is not the one on the phone. Android refuses an update across a signature change, so
+      # installing it would mean uninstalling the keyboard first and losing its settings, snippets
+      # and learned dictionaries. To install over an existing Tactus build, use an APK built on the
+      # machine that holds the debug keystore, or attach that one to a release.
       - name: Build with Gradle
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleOptimized
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: HeliBoard-debug
-          path: app/build/outputs/apk/debug/*-debug*.apk
+          name: TactusKeyboard-optimized-unverified-signature
+          path: app/build/outputs/apk/optimized/*-optimized*.apk
 
       - name: Archive reports for failed job
         uses: actions/upload-artifact@v4

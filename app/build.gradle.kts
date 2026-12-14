@@ -46,7 +46,13 @@ android {
     // GitHub's 25 MB limit, which strips the test hooks, and "runTests" is unsigned and carries the
     // known-failure skips, so the host is a build type of its own -- unminified, not debuggable,
     // signed, and defined below.
-    testBuildType = "instrumented"
+    //
+    // Overridable so CI can ask for "runTests", whose BUILD_TYPE the known-failure skips in
+    // app/src/test are keyed to. Those skips have never fired in this fork -- main had
+    // testBuildType = "debugNoMinify" -- which is the whole reason a green local run here is eight
+    // failures rather than none. CI passes -PtestBuildType=runTests and gets the suite upstream
+    // meant it to run; everything else keeps the instrumentation host.
+    testBuildType = (findProperty("testBuildType") as String?) ?: "instrumented"
 
     sourceSets {
         getByName("test") {
