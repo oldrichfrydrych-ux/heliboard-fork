@@ -254,8 +254,12 @@ scratch and this file is not.
 - **The dominance table costs 32 KB of stack and a 32 KB `memset` per round** — roughly 2 MB of
   clearing per two-dictionary swipe. Both vanish with a per-entry round stamp instead of the
   `mReady` flag.
-- **CI names a task this AGP does not create.** `build-test-auto.yml` runs `testRunTestsUnitTest`,
-  and no such task is generated — `main` had this before this branch, so it is not a regression. The
-  corollary is that the `BUILD_TYPE == "runTests"` skips in `app/src/test` can never fire, which is
-  the whole source of the 8-versus-11 confusion. The workflow only runs on pull requests, of which
-  this private fork has none, so it is left for a deliberate decision rather than re-pointed here.
+- **CI named a task this AGP does not create** — fixed after this note was written, in `9b628bdc`.
+  `build-test-auto.yml` ran `testRunTestsUnitTest`, and no such task is generated, so the job failed
+  at task resolution without running a single test. `main` had this before this branch.
+  `testBuildType` is now overridable and CI passes `-PtestBuildType=runTests`, which also makes the
+  `BUILD_TYPE == "runTests"` skips in `app/src/test` fire for the first time — their never firing is
+  the whole source of the 8-versus-11 confusion. Six failures survive the skips and are not this
+  fork's code: four ParserTest cases where Robolectric does not see the layout assets (`qwerty` is
+  present, and this branch does not touch assets at all), and two XLinkTest cases that fetch Codeberg
+  and get 404. Those are their own task.
