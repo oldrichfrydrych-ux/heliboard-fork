@@ -18,7 +18,12 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 
 /**
- * The six presets the fork ships, as three light/dark pairs.
+ * The twelve presets the fork ships, as six light/dark pairs.
+ *
+ * The last six -- Mint, Caret and Depth -- are built from the five colours of the "Zkratka"
+ * launcher icon (mint ground #DFF0EA, white key, sage ellipsis #8CC4B5, deep green #0B7A67,
+ * caret amber #FFC56B). Each pair keeps those colours and only changes which one is the ground,
+ * which the keys and which the accent, so the keyboard reads as the icon's own.
  *
  * They are seeded as ordinary **user** colour themes rather than built-ins. A slot preference
  * accepts only a built-in name from `KeyboardTheme.getAvailableDefaultColors` or a user theme
@@ -29,13 +34,14 @@ import helium314.keyboard.latin.utils.prefs
  * read-only.
  *
  * Soft Lavender's values are not invented: they are pinned by the spec's `.kbtheme` example and
- * by the motion prototype, which agree. The other five are chosen to fit their stated character,
- * and every one of the six is held to 4.5:1 for both label and hint against its own key colour
+ * by the motion prototype, which agree. The others are chosen to fit their stated character,
+ * and every one of the twelve is held to 4.5:1 for both label and hint against its own key colour
  * by [ShippedThemesTest].
  */
 object ShippedThemes {
     val names: List<String> = listOf(
         "Soft Lavender", "Soft Night", "Paper", "Graphite", "High Contrast Light", "AMOLED Black",
+        "Mint", "Mint Dark", "Caret", "Caret Dark", "Depth", "Depth Dark",
     )
 
     /**
@@ -122,6 +128,61 @@ object ShippedThemes {
             ),
             KbTheme(shape = ShapeTokens(keyRadiusDp = 4f)),
         )
+        // Mint / Mint Dark -- the launcher icon's palette with its roles unchanged: mint ground,
+        // white keys, green ink, and the icon's amber caret kept for the gesture trail alone.
+        // The hints are darker than the icon's sage #8CC4B5, which only reaches 3.1:1 on a white
+        // key; these are the nearest tones in the same family that clear 4.5:1.
+        "Mint" -> Preset(
+            colors(
+                background = 0xFFDFF0EA, keys = 0xFFFFFFFF, functional = 0xFFBCDED1,
+                text = 0xFF0E2F2A, hint = 0xFF4A7A6E, accent = 0xFF0B7A67, gesture = 0xFFFFC56B,
+            ),
+            KbTheme(shape = ShapeTokens(keyRadiusDp = 12f, keyGapScale = 1.1f)),
+        )
+        "Mint Dark" -> Preset(
+            colors(
+                background = 0xFF0A1714, keys = 0xFF16302A, functional = 0xFF102420,
+                text = 0xFFDFF0EA, hint = 0xFF76A69A, accent = 0xFF2BAF93, gesture = 0xFFFFC56B,
+            ),
+            KbTheme(shape = ShapeTokens(keyRadiusDp = 12f, keyGapScale = 1.1f)),
+        )
+        // Caret / Caret Dark -- the board goes quiet and colour is left only where something
+        // happens. On the light one the icon's amber is darkened to #E8A33D, because the raw
+        // #FFC56B is lost against a near-white key; on dark it needs no help.
+        "Caret" -> Preset(
+            colors(
+                background = 0xFFEDEBE6, keys = 0xFFFDFCFA, functional = 0xFFDEDAD2,
+                text = 0xFF231F1A, hint = 0xFF7A7065, accent = 0xFFE8A33D, gesture = 0xFF0B7A67,
+            ),
+            KbTheme(shape = ShapeTokens(keyRadiusDp = 10f, keyGapScale = 1.05f)),
+        )
+        "Caret Dark" -> Preset(
+            colors(
+                background = 0xFF16140F, keys = 0xFF272420, functional = 0xFF1D1A16,
+                text = 0xFFF0EBE2, hint = 0xFF9C9287, accent = 0xFFFFC56B, gesture = 0xFF2BAF93,
+            ),
+            KbTheme(shape = ShapeTokens(keyRadiusDp = 10f, keyGapScale = 1.05f)),
+        )
+        // Depth / Depth Dark -- the green stops being ink and becomes the surface, as on the
+        // icon's expanded key. The only two presets whose spacebar is not the key colour, and
+        // the light one is the only one whose suggestion text is not the label colour: the strip
+        // sits on the background, where white label text would be unreadable.
+        "Depth" -> Preset(
+            colors(
+                background = 0xFFCFE6DC, keys = 0xFF0B7A67, functional = 0xFF095E50,
+                text = 0xFFFFFFFF, hint = 0xFFE2F4ED, accent = 0xFFFFC56B, gesture = 0xFFFFC56B,
+                spacebar = 0xFF095E50, suggestionText = 0xFF0B3B33,
+            ),
+            KbTheme(shape = ShapeTokens(keyRadiusDp = 12f, keyGapScale = 1.15f)),
+        )
+        "Depth Dark" -> Preset(
+            colors(
+                background = 0xFF06100E, keys = 0xFF0B4A40, functional = 0xFF07322C,
+                text = 0xFFE8F6F1, hint = 0xFF8ABFB2, accent = 0xFFFFC56B, gesture = 0xFFFFC56B,
+                spacebar = 0xFF07322C,
+            ),
+            KbTheme(shape = ShapeTokens(keyRadiusDp = 12f, keyGapScale = 1.15f)),
+        )
         else -> null
     }
 
@@ -129,22 +190,25 @@ object ShippedThemes {
      * The ten colours upstream stores per theme name. `auto = false` with an explicit colour is
      * what makes `determineUserColor` use it rather than deriving one.
      *
-     * The spec pins six of the ten. The remaining four follow from them: the spacebar matches the
-     * keys, suggestion text matches the label, spacebar text matches the hint, and the gesture
-     * trail is the one deliberately vivid colour, since it has to read against every key.
+     * The spec pins six of the ten. The remaining four follow from them by default: the spacebar
+     * matches the keys, suggestion text matches the label, spacebar text matches the hint, and
+     * the gesture trail is the one deliberately vivid colour, since it has to read against every
+     * key. Those three defaults can be overridden, because a theme whose keys are darker than its
+     * background breaks the assumption behind them -- see "Depth".
      */
     private fun colors(
         background: Long, keys: Long, functional: Long,
         text: Long, hint: Long, accent: Long, gesture: Long,
+        spacebar: Long = keys, suggestionText: Long = text, spacebarText: Long = hint,
     ): List<ColorSetting> = listOf(
         ColorSetting(COLOR_BACKGROUND, false, background.toInt()),
         ColorSetting(COLOR_KEYS, false, keys.toInt()),
         ColorSetting(COLOR_FUNCTIONAL_KEYS, false, functional.toInt()),
-        ColorSetting(COLOR_SPACEBAR, false, keys.toInt()),
+        ColorSetting(COLOR_SPACEBAR, false, spacebar.toInt()),
         ColorSetting(COLOR_TEXT, false, text.toInt()),
         ColorSetting(COLOR_HINT_TEXT, false, hint.toInt()),
-        ColorSetting(COLOR_SUGGESTION_TEXT, false, text.toInt()),
-        ColorSetting(COLOR_SPACEBAR_TEXT, false, hint.toInt()),
+        ColorSetting(COLOR_SUGGESTION_TEXT, false, suggestionText.toInt()),
+        ColorSetting(COLOR_SPACEBAR_TEXT, false, spacebarText.toInt()),
         ColorSetting(COLOR_ACCENT, false, accent.toInt()),
         ColorSetting(COLOR_GESTURE, false, gesture.toInt()),
     )
