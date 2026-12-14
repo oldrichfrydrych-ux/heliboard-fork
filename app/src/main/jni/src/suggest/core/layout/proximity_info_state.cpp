@@ -96,6 +96,8 @@ void ProximityInfoState::initInputParams(const int pointerId, const float maxPoi
         mSpeedRates.clear();
         mBeelineSpeedPercentiles.clear();
         mCharProbabilities.clear();
+        mCharProbabilityGrid.clear();
+        mCharProbabilityGridStride = 0;
         mDirections.clear();
     }
 
@@ -140,7 +142,10 @@ void ProximityInfoState::initInputParams(const int pointerId, const float maxPoi
                     &mSampledSearchKeyVectors);
             mMostProbableStringProbability = ProximityInfoStateUtils::getMostProbableString(
                     mProximityInfo, mSampledInputSize, &mCharProbabilities, mMostProbableString);
-
+            // Last, because it mirrors the maps and the calls above are what put them in their
+            // final shape: updateAlignPointProbabilities fills them, then rescales every entry
+            // through -logf and erases the ones below MIN_PROBABILITY.
+            buildCharProbabilityGrid(mProximityInfo->getKeyCount());
         }
     }
 
@@ -284,6 +289,19 @@ float ProximityInfoState::getDirection(const int index0, const int index1) const
             &mSampledInputXs, &mSampledInputYs, index0, index1);
 }
 
+// Reached for non-geometric input, where the grid is never built, and for a key index the grid has
+// no slot for. Behaviour here is the original getProbability, unchanged.
+float ProximityInfoState::getProbabilityFromMap(const int index, const int keyIndex) const {
+    if (static_cast<size_t>(index) >= mCharProbabilities.size()) {
+        return static_cast<float>(MAX_VALUE_FOR_WEIGHTING);
+    }
+    std::unordered_map<int, float>::const_iterator it = mCharProbabilities[index].find(keyIndex);
+    if (it != mCharProbabilities[index].end()) {
+        return it->second;
+    }
+    return static_cast<float>(MAX_VALUE_FOR_WEIGHTING);
+}
+
 float ProximityInfoState::getMostProbableString(int *const codePointBuf) const {
     memmove(codePointBuf, mMostProbableString, sizeof(mMostProbableString));
     return mMostProbableStringProbability;
@@ -295,12 +313,48 @@ bool ProximityInfoState::hasSpaceProximity(const int index) const {
 }
 
 // Returns a probability of mapping index to keyIndex.
-float ProximityInfoState::getProbability(const int index, const int keyIndex) const {
-    ASSERT(0 <= index && index < mSampledInputSize);
-    std::unordered_map<int, float>::const_iterator it = mCharProbabilities[index].find(keyIndex);
-    if (it != mCharProbabilities[index].end()) {
-        return it->second;
+// Builds the dense mirror of mCharProbabilities that getProbability reads.
+//
+// Why: profiled on the phone on 2026-12-14 with simpleperf, over a full run of the gesture A/B
+// suite on the optimised library, getProbability was 69.9% of libjni_latinime.so's cycles -- about
+// 59% of all CPU in the process -- and its whole body was one std::unordered_map<int, float>::find.
+// The beam probes it for every expanded node through GestureWeighting::getMatchedCost, which was
+// second at 7.8%. keyIndex is bounded by the layout's key count, a few dozen, so a flat array
+// indexed by it turns that probe into one load: no hashing, no pointer chase, one cache line.
+//
+// Why a mirror rather than a replacement: ProximityInfoStateUtils fills these maps, rescales every
+// entry and erases some across several passes, and a few of its loops iterate the present entries.
+// Rewriting all of that is a much larger change, in an upstream file, for no further gain -- the
+// hot path is the read, not the writes. Mirroring once the maps are final keeps the writes, and
+// this file's mergeability with upstream, intact. The maps stay authoritative; the grid is a cache.
+//
+// Layout: one row of (keyCount + 1) floats per sampled point. Slot k holds key k, the last slot
+// holds the NOT_AN_INDEX entry -- the probability of skipping that point, which
+// ProximityInfoStateUtils writes as a real entry -- and anything absent holds
+// MAX_VALUE_FOR_WEIGHTING, which is what getProbability already returned for a miss, so a miss
+// costs no branch of its own.
+void ProximityInfoState::buildCharProbabilityGrid(const int keyCount) {
+    if (keyCount <= 0 || mSampledInputSize <= 0) {
+        mCharProbabilityGrid.clear();
+        mCharProbabilityGridStride = 0;
+        return;
     }
-    return static_cast<float>(MAX_VALUE_FOR_WEIGHTING);
+    const int rows = std::min(mSampledInputSize, static_cast<int>(mCharProbabilities.size()));
+    mCharProbabilityGridStride = keyCount + 1;
+    mCharProbabilityGrid.assign(
+            static_cast<size_t>(rows) * static_cast<size_t>(mCharProbabilityGridStride),
+            static_cast<float>(MAX_VALUE_FOR_WEIGHTING));
+    for (int i = 0; i < rows; ++i) {
+        const size_t rowStart = static_cast<size_t>(i) * static_cast<size_t>(mCharProbabilityGridStride);
+        for (const auto &entry : mCharProbabilities[i]) {
+            if (entry.first == NOT_AN_INDEX) {
+                mCharProbabilityGrid[rowStart + static_cast<size_t>(keyCount)] = entry.second;
+            } else if (entry.first >= 0 && entry.first < keyCount) {
+                mCharProbabilityGrid[rowStart + static_cast<size_t>(entry.first)] = entry.second;
+            }
+            // A key index outside [0, keyCount) gets no slot, and getProbability falls back to the
+            // map for it rather than reporting a miss that is not one.
+        }
+    }
 }
 } // namespace latinime

@@ -173,3 +173,46 @@ handles this itself, check `dictionaries live: 2` in the report before believing
 
 Not verified, and worth verifying before it is relied on: no run has yet been made that starts the
 IME deliberately and then measures.
+
+## The dense probability grid
+
+Acting on the profile above. `ProximityInfoState::getProbability` was 69.9 % of the library's cycles
+and its whole body was `std::unordered_map<int, float>::find`.
+
+**A mirror, not a replacement.** `ProximityInfoStateUtils` fills these maps, rescales every entry
+through `-logf`, erases the ones below `MIN_PROBABILITY`, and a few of its loops iterate the present
+entries. Rewriting all of that is a much larger change in an upstream file for no further gain, since
+the hot path is the read and not the writes. So `mCharProbabilityGrid` is built once the maps are
+final and the maps stay authoritative. One row of `keyCount + 1` floats per sampled point: slot k is
+key k, the last slot is the `NOT_AN_INDEX` entry (the probability of skipping that point, which the
+utils write as a real entry), and anything absent holds `MAX_VALUE_FOR_WEIGHTING` — which is what the
+accessor already returned for a miss, so a miss costs no branch of its own.
+
+Three steps, each measured with `simpleperf` over the same class on the same fixtures with the same
+single dictionary:
+
+| step | total cycles | in the library | in `getProbability` |
+|---|---|---|---|
+| before | 59.4 G | 50.6 G | 35.4 G |
+| dense grid | 38.5 G | 25.7 G | 6.8 G |
+| whole accessor marked inline | 37.3 G | 24.4 G | 6.1 G |
+| fast path inline, map fallback out of line | **31.8 G** | **19.4 G** | inlined, no symbol of its own |
+
+Native work fell to **2.6x fewer cycles**, the process as a whole to 1.87x.
+
+The order of those steps is the lesson. Marking the whole accessor inline did nothing measurable
+(6.8 G to 6.1 G, inside the noise of two recordings of unequal length): with the map fallback in the
+body the compiler kept emitting an out-of-line copy and calling it, and the profile still showed the
+symbol at 24.8 % with 6.2 % in `@plt` beside it. Only splitting it — a few lines of arithmetic and a
+load in the header, the map lookup left in the .cpp — got it inlined. After that it has no symbol at
+all and `GestureWeighting::getMatchedCost`, which absorbed it, is top at 40.3 %.
+
+**Equivalence.** Five runs, before the change and after each step, all report policy top-1 0.449 and
+top-3 0.572 over the 850 gestures. The grid is a cache and provably behaves like one.
+
+**What is not established.** These are total cycles over a whole test class, not the spec's p95 for
+one decode. The recordings differed in length, and all of them ran with one dictionary rather than
+two, because the bundled `en-US/main.dict` had not been re-extracted (see above), so the latency test
+failed its precondition every time and never produced a figure. **The 22.6 ms p95 from earlier in the
+day has no post-change counterpart yet.** The next run made with both dictionaries live is the one to
+compare against it.
