@@ -39,11 +39,24 @@ class ShippedThemesTest {
             KeyboardTheme.readUserColors(context.prefs(), name), context, colorName, false
         )
 
-    @Test fun thereAreSixPresetsInLightDarkPairs() {
+    @Test fun thereAreTwelvePresetsInLightDarkPairs() {
         assertEquals(
-            listOf("Soft Lavender", "Soft Night", "Paper", "Graphite", "High Contrast Light", "AMOLED Black"),
+            listOf(
+                "Soft Lavender", "Soft Night", "Paper", "Graphite", "High Contrast Light", "AMOLED Black",
+                "Mint", "Mint Dark", "Caret", "Caret Dark", "Depth", "Depth Dark",
+            ),
             ShippedThemes.names
         )
+    }
+
+    /** Depth is the only preset whose keys are darker than its background, so the two defaults
+     *  that assume the opposite are overridden there. Pinned because losing either one puts
+     *  white text on a pale strip, or a key-coloured spacebar the eye reads as a gap. */
+    @Test fun depthKeepsItsStripAndSpacebarReadable() {
+        ShippedThemes.seedIfNeeded(context)
+        assertEquals(0xFF0B3B33.toInt(), colorOf("Depth", KeyboardTheme.COLOR_SUGGESTION_TEXT))
+        assertEquals(0xFF095E50.toInt(), colorOf("Depth", KeyboardTheme.COLOR_SPACEBAR))
+        assertEquals(0xFF07322C.toInt(), colorOf("Depth Dark", KeyboardTheme.COLOR_SPACEBAR))
     }
 
     @Test fun seedingCreatesBundlesAndColoursForAllSix() {
