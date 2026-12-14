@@ -17,6 +17,10 @@ const float GestureScoringParams::MAX_SPATIAL_DISTANCE = 1.5f;
 // budget is the binding constraint, and the facilitator runs one beam per dictionary group
 // concurrently -- so the real cost is this number times the number of locales. Start where tap
 // typing is known to work and let the measurement argue for more.
+//
+// It argued against it. With the placement fan-out at K = 3, width 512 costs 50 ms p95 for a whole
+// decode against 37 ms at this width -- over the budget, for beam slots that MAX_ALIGNMENT_CANDIDATES
+// buys more cheaply. Measured 2026-12-14; the table is on that dial.
 const int GestureScoringParams::MAX_CACHE_DIC_NODE_SIZE = 170;
 
 // Typing's value, and the reduction it guards is kept: a locale the user barely writes in should not
@@ -70,11 +74,27 @@ const int GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES = 8;
 // returns its single cheapest frame and the beam takes it, which is the behaviour every measurement
 // before 2026-12-13 describes.
 //
-// Raising it is the point of the placement search, and the value is not set from these 850 gestures:
-// it comes from the keyboard's geometry and the latency budget, measured. Left at one until that
-// measurement exists, so the change that introduced the fan-out changed no behaviour on its own and
-// the step that raises it is the step whose number can be read.
-const int GestureScoringParams::MAX_ALIGNMENT_CANDIDATES = 1;
+// Three, from the geometry and the clock, and from neither the recall nor the ranking these 850
+// gestures show at each setting.
+//
+// Geometry: a stroke passing a key has one cost minimum near it, and the placements worth carrying
+// are that minimum and its neighbours on either side -- before the turn, at it, after it. A fourth
+// is a second minimum, which belongs to a different letter.
+//
+// The clock, measured over the 850 gestures on an optimised build with two dictionaries live, as the
+// p95 of what one whole decode costs. Each pair was run twice, once going up this list and once
+// coming back down it, because a single run on this phone drifts by more than the differences it is
+// asked to resolve; both figures are given:
+//
+//   width 170, K 1    8.9 / 9.1 ms    -- the greedy argmin this replaced
+//   width 170, K 3    37.0 / 38.7 ms
+//   width 512, K 3    50 ms           -- over
+//   width 170, K 5    73 ms           -- over
+//
+// So three at the upstream width is the largest pair that fits, and widening the beam rather than
+// fanning it out is what does not fit. The budget is read on the whole decode rather than on the
+// slowest single dictionary: they decode one after another, so the total is what someone waits for.
+const int GestureScoringParams::MAX_ALIGNMENT_CANDIDATES = 3;
 
 // COST_SKIPPED_FRAME and COST_UNCONSUMED_FRAME were here, at 0.01f and 0.05f, and they are gone
 // rather than retuned. Both priced a frame the word did not explain, against per-letter costs that
