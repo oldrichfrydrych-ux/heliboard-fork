@@ -345,3 +345,20 @@ seen with one.
 
 Everything the day produced now agrees: 2.6x in native cycles, ~5.3x on a single scribble decode,
 3.4x on the metric the spec is written against, and not one digit of accuracy moved.
+
+## No tap needed any more
+
+The fixture now puts the bundled dictionaries on disk itself, asking for exactly the locales the
+keyboard would: every enabled subtype plus its secondary locales, which is what
+`DictionaryFacilitatorImpl.getUsedLocales` collects. Extracting more than that would measure a
+vocabulary the phone does not actually swipe against, which is the one thing the fixture is careful
+about everywhere else.
+
+Proven on the hardest case rather than a clean one: the install for this very run moved versionCode
+4318 to 4319, so the app wiped the extracted dictionaries exactly as before, the wrapper said so --
+and the run still came back `OK (7 tests)` with `Dictionaries live: 2` and `cs(1), en-US(1)`, with
+nobody touching the phone. Accuracy 0.427 / 0.564 and candidates median 12 / max 31, matching every
+earlier two-dictionary run, and p95 7003 us alongside the 6611 and 7187 already measured.
+
+`--expect-dicts` stays, demoted to a backstop: if the extraction ever fails the run still refuses to
+report a number taken against the wrong vocabulary.

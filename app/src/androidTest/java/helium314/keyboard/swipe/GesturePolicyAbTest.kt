@@ -6,7 +6,11 @@ import android.os.Build
 import android.content.Context
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
+import helium314.keyboard.latin.dictionary.DictionaryFactory
 import helium314.keyboard.latin.dictionary.DictionaryInfoUtils
+import helium314.keyboard.latin.utils.SubtypeSettings
+import helium314.keyboard.latin.utils.getSecondaryLocales
+import helium314.keyboard.latin.utils.locale
 import helium314.keyboard.swipe.harness.KeyMaps
 import helium314.keyboard.swipe.harness.RecordedGesture
 import helium314.keyboard.swipe.harness.RecordedPoint
@@ -442,6 +446,35 @@ class GesturePolicyAbTest {
         fun line(): String = "%s  %s".format(interval(top1, n), interval(top3, n))
     }
 
+    /**
+     * Put the bundled dictionaries on disk for the languages this phone has enabled.
+     *
+     * The app deletes every extracted dictionary except *user.dict whenever versionCode changes
+     * (AppUpgrade.kt), versionCode here is the commit count, and a bundled one comes back only when
+     * something asks for that locale. Nothing in a headless instrumentation ever does, so after any
+     * install from a new commit this ran against whatever survived -- on 2026-12-14 that was the
+     * Czech user dictionary alone, for an hour, before anyone noticed the English one had gone.
+     *
+     * It asks for exactly the locales the keyboard would: every enabled subtype plus its secondary
+     * locales, which is what DictionaryFacilitatorImpl.getUsedLocales collects. Extracting more than
+     * that would measure a vocabulary this phone does not actually swipe against, which is the whole
+     * thing the fixture is careful about elsewhere.
+     */
+    private fun extractBundledDictionaries(context: Context) {
+        runCatching {
+            SubtypeSettings.init(context)
+            SubtypeSettings.getEnabledSubtypes(true)
+                .flatMap { listOf(it.locale()) + getSecondaryLocales(it.extraValue) }
+                .distinct()
+                .forEach { locale ->
+                    // Opening is what extracts; the dictionaries this test measures with are opened
+                    // separately from the files, so these are closed again right away.
+                    DictionaryFactory.getMainDictsForLocale(context, locale, false)
+                        .forEach { it.close() }
+                }
+        }.onFailure { Log.w(TAG, "could not extract the bundled dictionaries", it) }
+    }
+
     private class Fixtures(
         val context: Context,
         val dir: File,
@@ -455,6 +488,9 @@ class GesturePolicyAbTest {
         val dir = fixtureDir(context) ?: return null
         val gestures = File(dir, "gestures.json")
         val indexFile = File(dir, "index.bin")
+
+        // Before listing them, because a bundled dictionary may not be on disk yet.
+        extractBundledDictionaries(context)
 
         // The dictionaries the keyboard itself has installed, not a pushed copy: the policy's
         // vocabulary should be the one a swipe on this phone really meets.
