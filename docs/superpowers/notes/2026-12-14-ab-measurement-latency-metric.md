@@ -281,3 +281,42 @@ What is still unresolved: if English is an enabled or secondary locale and the I
 dictionary should have come back, and it did not. So either English is not currently among the
 locales, or the keyboard was not building dictionary groups at that moment. One look at the app's
 language list settles it; the phone was unplugged when this was written.
+
+## The number the spec actually asks for
+
+Measured at last with both dictionaries live, after enabling multilingual cs plus en so the app
+builds a dictionary group for English and extracts the bundled dictionary again. 850 gestures,
+optimised native, locale groups `cs(1), en-US(1)` decoded concurrently.
+
+| | before | after |
+|---|---|---|
+| p50 | 10.8 ms | **4.16 ms** |
+| p95 | **22.6 ms** | **7.19 ms** |
+| max | 38.7 ms | 11.5 ms |
+
+p95 is 3.1x lower and headroom under the 50 ms budget goes from 27.4 ms to 42.8 ms. The slowest
+single gesture of 850 now takes 11.5 ms, comfortably inside a budget the old maximum of 38.7 ms came
+close to. Per dictionary, Czech `main_user.dict` p95 6926 us and English `main.dict` p95 6144 us, so
+the wait is set by the Czech beam.
+
+This is the figure the earlier sections were missing, and it agrees with both of the cruder ones: the
+2.6x in native cycles and the 5.2x on the scribble decode bracket it.
+
+### Two faults in the guard that found it
+
+The guard worked on its first live run -- it caught versionCode 4313 to 4316, said the dictionaries
+had just been wiped, reported one live and failed the run -- but the second, successful run exposed
+two faults in it.
+
+The grep that looked for the dictionary count matched nothing, because the latency section writes
+`gestures: 850, dictionaries live: 2` while only the accuracy section writes a line starting
+`dictionaries:`. Under `set -euo pipefail` a command substitution that fails takes the script with
+it, so the run died silently right after pulling the reports, **before the restore** -- the same
+class of fault as the one this script exists to prevent, reintroduced by the check added to it. It
+had been tested in an interactive shell, which has no `set -e`, which is exactly why the test passed.
+
+Fixed by reading both shapes, allowing every step that may legitimately find nothing to find
+nothing, and moving the whole check to after the restore, so a bug in it can never cost the restore
+again. Re-tested under `set -euo pipefail` against four cases: the latency report (2), an accuracy
+report (2), a one-dictionary report (1, fails the run) and a directory with no report (fails the run
+without dying).
