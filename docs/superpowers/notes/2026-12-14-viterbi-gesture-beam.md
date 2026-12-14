@@ -229,3 +229,33 @@ an argument from the fixes removing work, not a measurement -- and a fresh numbe
 next touches the alignment, taken on a cold phone. The lesson for the next sweep is to read the
 thermal status alongside the timings rather than only repeating the passes: the repeats showed the
 spread, they did not explain it.
+
+### Minor findings left alone, worth knowing about
+
+None of these changes behaviour today. They are here rather than in a ledger because the ledger is
+scratch and this file is not.
+
+- **The dominance key pairs `getOutputWordBuf()` with `getNodeCodePointCount()`** (`suggest.cpp`).
+  The first is the whole-suggestion buffer, previous words included; the second is the current word's
+  depth. They agree only while `getPrevWordsLength() == 0`, which holds because both space terminals
+  return false for gesture — and `gesture_traversal.cpp` is one flag away from multi-word. Flip that
+  flag and the key starts including the previous word's letters, collapsing unrelated states. Use
+  `getTotalNodeCodePointCount()` if that day comes.
+- **The digraph path bypasses the fan-out and dominance.** `processDicNodeAsDigraph` weights at
+  ordinal 0, so for a dictionary with umlaut processing the digraph-expanded letters keep the greedy
+  argmin. Not a regression — it is what `K` = 1 did everywhere — but the phone's locale list includes
+  `de_CZ`, so it is a live corner with no coverage.
+- **`weightChildNode` passes no ordinal on the completion path.** Unreachable today: a child inherits
+  its parent's input index, so `isCompletion` matches the parent's and `suggest.cpp` short-circuits
+  it earlier. If that invariant changes, all `K` branches would weight identically and produce `K`
+  byte-identical nodes — the exact duplicate the fan-out exists to avoid.
+- **`processDicNodeAsMatch`'s `branchIndex` parameter is now dead**, since the fan-out calls
+  `weightChildNode` directly. It is gratuitous merge surface in an upstream file.
+- **The dominance table costs 32 KB of stack and a 32 KB `memset` per round** — roughly 2 MB of
+  clearing per two-dictionary swipe. Both vanish with a per-entry round stamp instead of the
+  `mReady` flag.
+- **CI names a task this AGP does not create.** `build-test-auto.yml` runs `testRunTestsUnitTest`,
+  and no such task is generated — `main` had this before this branch, so it is not a regression. The
+  corollary is that the `BUILD_TYPE == "runTests"` skips in `app/src/test` can never fire, which is
+  the whole source of the 8-versus-11 confusion. The workflow only runs on pull requests, of which
+  this private fork has none, so it is left for a deliberate decision rather than re-pointed here.
