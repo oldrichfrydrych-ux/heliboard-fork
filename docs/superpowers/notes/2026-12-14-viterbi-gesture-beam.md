@@ -177,8 +177,11 @@ Two smaller findings for whoever picks this up:
   the wrong thing to raise.
 - **The 18 terminal slots are the next crowding.** Candidates returned per gesture is 12 at the
   chosen pair against 36 before any of this, and `anywhere in the list` (0.631) sits well above top-3
-  (0.564), so the beam is holding words the strip never shows. Collapsing duplicate words in the
-  native output was put out of scope deliberately; it is now the cheapest thing left on the table.
+  (0.564), so the beam is holding words the strip never shows. ~~Collapsing duplicate words in the
+  native output was put out of scope deliberately; it is now the cheapest thing left on the table.~~
+  **That last sentence is wrong, and it was acted on before anyone checked it** -- see "The
+  duplicate collapse was already done" at the end of this note. Both the measurement path and the
+  keyboard already collapse duplicates, so there is no cheap win here and the 0.067 is a ranking gap.
 
 Nothing here changed anyone's keyboard. `SwipeEngineChoice.AUTO` still does not route to `POLICY`,
 so the policy stays off unless it is chosen by hand.
@@ -263,3 +266,34 @@ scratch and this file is not.
   fork's code: four ParserTest cases where Robolectric does not see the layout assets (`qwerty` is
   present, and this branch does not touch assets at all), and two XLinkTest cases that fetch Codeberg
   and get 404. Those are their own task.
+
+## The duplicate collapse was already done, 2026-12-14
+
+The bullet above sent the next session to collapse duplicate words in the native output. **Do not:
+they are already collapsed, twice over, and doing it in C++ would move no figure in this note.** The
+claim was inferred from `anywhere in the list` (0.631) sitting above top-3 (0.564), and never checked
+against the code that produced those two numbers.
+
+- **The measurement path collapses them.** `NativeGesturePolicyRunner.decode` ends
+  `sortedByDescending { it.second }.map { it.first }.distinct().take(max)` -- `distinct()` *before*
+  the truncation, so it keeps the best-scoring instance of each word and leaves the order alone,
+  which is exactly what a collapse in `SuggestionResults` would produce. Every figure in this note
+  comes through it, `howDeepTheAnswerSitsWhenItComesBackAtAll` included, which asks for `max = 1000`.
+  So "candidates returned per gesture: median 12" is 12 *distinct* words rather than 12 entries, and
+  top-3 is already measured as-if-collapsed.
+- **The keyboard collapses them too.** `getSuggestedWordsForBatchInput` calls
+  `SuggestedWordInfo.removeDupsAndTypedWord(null, suggestionsContainer)` before anything reaches the
+  strip, so a duplicate was never going to be shown to anyone.
+
+**What the 0.067 actually is.** With both numbers counted over the same deduplicated, score-ordered
+list, "in the list but not in the top 3" can only mean the word ranks below third. That is a scoring
+problem, which is what `CT_OMISSION` is for -- so the lever this note names next was right, for a
+reason it did not give.
+
+**The one real residue, and why it is still not worth taking.** `SuggestionResults::addSuggestion`
+compares scores with no word-identity check, so at a median of 12 distinct words some six of the 18
+slots do go to copies, and some distinct word is evicted. But **eviction is by score, from the
+bottom**: anything a collapse rescued would arrive at the end of the list, never in the top three. It
+can lift `anywhere in the list` -- the ceiling, which is not a gate -- and nothing else. Worth
+revisiting only if something downstream ever reranks the whole list, where a truer ceiling would
+start to matter.
