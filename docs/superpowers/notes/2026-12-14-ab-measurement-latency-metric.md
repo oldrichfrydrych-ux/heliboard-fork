@@ -320,3 +320,28 @@ nothing, and moving the whole check to after the restore, so a bug in it can nev
 again. Re-tested under `set -euo pipefail` against four cases: the latency report (2), an accuracy
 report (2), a one-dictionary report (1, fails the run) and a directory with no report (fails the run
 without dying).
+
+## The whole suite, both dictionaries, green
+
+`OK (7 tests)`, `Dictionaries live: 2`, the guard satisfied rather than tripped.
+
+**Equivalence, now in the configuration the phone actually runs.** Earlier sections could only show
+it against the Czech dictionary alone. With both live, before and after the optimisation:
+
+| run | policy top-1 | top-3 | candidates per gesture |
+|---|---|---|---|
+| 18:16, before | 0.427 +- 0.033 | 0.564 +- 0.033 | median 12, max 31 |
+| 18:52, before | 0.427 +- 0.033 | 0.564 +- 0.033 | median 12, max 31 |
+| 22:30, after | 0.427 +- 0.033 | 0.564 +- 0.033 | median 12, max 31 |
+
+Identical to three decimals, and the same number of candidates in the same order. The rest of the
+suite agrees: Kotlin 0.481 / 0.824 unchanged, vocabulary ceiling 1.000, 0 of 847 distinct targets
+outside the policy's vocabulary, negative control 6 of 6.
+
+**Latency, second independent measurement:** p50 3916 us, p95 **6611 us**, max 10874 us, against
+7187 us p95 in the first post-change run. So p95 is 22.6 ms to 6.6-7.2 ms across two runs, call it
+**3.4x**, and the scribble decode is 74 ms to 14 ms with both dictionaries, matching the 52 to 10 ms
+seen with one.
+
+Everything the day produced now agrees: 2.6x in native cycles, ~5.3x on a single scribble decode,
+3.4x on the metric the spec is written against, and not one digit of accuracy moved.
