@@ -105,3 +105,71 @@ unambiguous the placement is, which could be made adaptive, and the repeated
 `alignLetterCandidates` work across siblings sharing an input index, which could be memoised on
 (input index, key index). Both buy time without paying recall, which matters when top-3 is 0.564
 against a 0.97 target.
+
+## The beam, profiled
+
+2026-12-14, later the same day. `simpleperf record --app cz.olda.keyboard.debug -g -f 1000` over a
+full run of the A/B class on the optimised native library: 26,265 samples, none lost.
+
+Profiling an unrooted phone needs the package to be debuggable or `profileable`, and a debuggable
+build carries a `-O0` native library measuring about 15x slower, so it would profile the compiler
+rather than the decoder. Hence `app/src/instrumented/AndroidManifest.xml`, a one-tag overlay adding
+`<profileable android:shell="true" />` to the instrumented variant only. The shipping variants do not
+carry it; verified absent from the optimized packaged manifest.
+
+Where the cycles go, by shared object: **85.2 % in `libjni_latinime.so`**, 5.0 % libart, 4.0 % JIT
+cache, 3.9 % libc. Within the library:
+
+| share | symbol |
+|---|---|
+| **69.9 %** | `ProximityInfoState::getProbability(int, int)` |
+| 7.8 % | `GestureWeighting::getMatchedCost(...)` |
+| 3.3 % | `GestureDominance::admit(...)` |
+| 2.1 % | `DicNodePriorityQueue` sift-down |
+| 1.4 % | `Suggest::expandCurrentDicNodes` |
+
+So about **59 % of all CPU is one function**, and it is this:
+
+```cpp
+float ProximityInfoState::getProbability(const int index, const int keyIndex) const {
+    std::unordered_map<int, float>::const_iterator it = mCharProbabilities[index].find(keyIndex);
+    ...
+}
+```
+
+A hash lookup per (frame, key). `mCharProbabilities` is
+`std::vector<std::unordered_map<int, float>>` (`proximity_info_state.h:219`), so every probe hashes
+an int and chases a pointer, and the beam probes constantly: `getMatchedCost` at 7.8 % is its caller.
+
+This refutes one of the two guesses recorded above and sharpens the other. The uniform fan-out is
+not itself the cost; the cost is the lookups inside it. Memoising repeated work is the right
+direction, but the cheaper fix comes first: `keyIndex` is bounded by the key count of the layout,
+a few dozen, so each frame's map could be a dense array indexed by key, with no hashing and no
+pointer chasing. One wrinkle to handle: `mCharProbabilities[frame][NOT_AN_INDEX]` holds the
+probability of *skipping* the frame, which a key-indexed array needs a separate slot for.
+
+The structure is contained, which is what makes this tractable: it is filled in one place through
+`ProximityInfoStateUtils` and read through this single accessor, whose gesture callers are
+`gesture_weighting.cpp:53` and `:118` plus the lambda in `gesture_alignment.h`.
+
+Not attempted here, and not costed. What the profile establishes is only where the time is.
+
+## The bundled dictionary does not survive an install
+
+Found while profiling, and it invalidates any A/B run taken right after an install. After
+`adb install -r`, the app saw only `cs/main_user.dict` -- the hand-added Czech one, which is user
+data in `filesDir/dicts` and is never re-extracted. The bundled `en-US/main.dict` was gone, so the
+latency test failed its `>= 2 dictionaries` precondition and the other tests measured against half
+the vocabulary.
+
+A full 30-second run did not bring it back, so this is not extraction lag. The reading that fits all
+of it: the bundled dictionary is re-extracted from assets only when the IME actually runs, which a
+headless instrumentation run never does. It also explains the day's first run, which measured
+nothing at all on a freshly installed app with an empty `filesDir/dicts`.
+
+**So an A/B run needs the keyboard to have run once since the last install.** The runs that produced
+the figures above qualified only because Olda had been using the phone in between. Until the wrapper
+handles this itself, check `dictionaries live: 2` in the report before believing any number from it.
+
+Not verified, and worth verifying before it is relied on: no run has yet been made that starts the
+IME deliberately and then measures.

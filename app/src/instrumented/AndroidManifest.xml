@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 The Tactus keyboard contributors
+    SPDX-License-Identifier: GPL-3.0-only
+
+    Instrumented-variant manifest overlay. It exists for one tag.
+
+    `profileable android:shell="true"` is what lets `simpleperf` attach from an adb shell on an
+    unrooted phone. Without it, profiling needs either root or a debuggable build, and a debuggable
+    build is useless here: AGP passes NDK_DEBUG=1 and the native library comes out -O0, measuring
+    about 15x slower than the shipping one. So the only way to profile the real decoder on this
+    device is a non-debuggable build carrying this tag.
+
+    It lives in the instrumented source set rather than in main/AndroidManifest.xml so the shipping
+    variants do not carry it and the upstream manifest stays untouched, per CLAUDE.md. The tag only
+    permits shell-initiated profiling; it does not make the app debuggable.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <profileable android:shell="true" />
+    </application>
+</manifest>

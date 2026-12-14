@@ -16,6 +16,7 @@ import org.junit.Assume
 import org.junit.Test
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sqrt
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -512,12 +513,22 @@ class GesturePolicyAbTest {
         // the numbers came from -- and a run that quietly found no fixture at all cannot be mistaken
         // for one that did.
         report.appendLine("fixture: " + dir.absolutePath)
-        File(dir, "ab-report.txt").appendText(report.toString() + "\n")
+        // The first write of a run replaces the file, the rest of the run's tests append to it.
+        // It used to always append, so the file accumulated across runs and a pulled copy held
+        // several runs' sections interleaved -- which on 2026-12-14 meant one report containing two
+        // runs, one of them measured with a latency metric that has since been corrected. Harmless
+        // that day only because the accuracy figures happened to be identical.
+        val file = File(dir, "ab-report.txt")
+        if (reportStarted.compareAndSet(false, true)) file.writeText(report.toString() + "\n")
+        else file.appendText(report.toString() + "\n")
         report.toString().lineSequence().forEach { Log.i(TAG, it) }
     }
 
     private companion object {
         const val TAG = "TactusAb"
+
+        /** False until this run writes its first section; see [write]. One process per run. */
+        val reportStarted = AtomicBoolean(false)
 
         const val FINGERPRINT = "recorded-batch-replay"
 
