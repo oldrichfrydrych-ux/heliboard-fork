@@ -108,6 +108,26 @@ class GesturePolicyAbTest {
         )
     }
 
+    // A record with no points returns before the decode loop, and the per-dictionary timings are
+    // cleared inside that loop. In the wrong order, lastDecodeNanos hands back the previous record's
+    // figures for a gesture that was never decoded, and the latency report adds them again as a fresh
+    // sample -- against a summed figure of zero for that same record. The per-dictionary split is
+    // what the committed dial comment cites, so it has to be the figures of the record it names.
+    @Test fun anEmptyGestureLeavesNoTimingsBehind() {
+        val f = fixtures() ?: return
+        NativeGesturePolicyRunner(f.context, f.dictionaries).use { policy ->
+            val real = f.records.first { it.gesture.isNotEmpty() }
+            policy.decode(real)
+            assertTrue(policy.lastDecodeNanos.isNotEmpty(), "a real gesture should time every dictionary")
+
+            policy.decode(real.copy(gesture = emptyList()))
+            assertTrue(
+                policy.lastDecodeNanos.isEmpty(),
+                "an empty gesture left " + policy.lastDecodeNanos.size + " stale timing(s) behind",
+            )
+        }
+    }
+
     @Test fun latencyPerGestureWithBothLocalesLive() {
         val f = fixtures() ?: return
         assertTrue(f.dictionaries.size >= 2, "only ${f.dictionaries.size} dictionary installed; this phone runs two")

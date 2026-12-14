@@ -42,10 +42,17 @@ namespace latinime {
  */
 class GestureDominance {
  public:
-    // A power of two, so the probe can mask instead of divide. Sized for the widest beam this
-    // decoder allows -- MAX_CACHE_DIC_NODE_SIZE nodes, each fanning out to at most
-    // GestureAlignment::MAX_CANDIDATES placements -- with room to keep the load factor under the
-    // three quarters at which linear probing starts to cost more than it saves.
+    // A power of two, so the probe can mask instead of divide.
+    //
+    // This is a budget, not a bound, and the difference matters. Insertions in one round are not
+    // (beam width x K): they are (active nodes x the children of each that come back MATCH_CHAR x K),
+    // and getProximityTypeG answers MATCH_CHAR for any key in the sampled search-key vector, so one
+    // node routinely has several. At the committed dials a dense, wandering stroke can cross the
+    // three-quarters mark partway through a round, after which admit() stops refusing for the rest of
+    // it. That is deliberate and it cannot lose a word -- see admit() -- but it does mean pruning is
+    // not guaranteed, only usual. Raising this to make it a bound would cost stack for a mechanism
+    // measured at +0.004 top-3, which is not a trade worth making; what the threshold is, and that
+    // crossing it stops pruning, is pinned by a test instead.
     static constexpr int CAPACITY = 2048;
 
     // The table is zeroed on first use, not here. One instance is constructed per
@@ -66,6 +73,14 @@ class GestureDominance {
         // Past three quarters full the table stops refusing rather than starts guessing. That
         // degrades to the behaviour the decoder had before dominance existed: it costs the latency
         // dominance was there to save, and it cannot lose a word.
+        // A cost the stroke cannot reach is not a state. Every unreachable branch of one parent
+        // arrives at the same key -- getMatchedCost leaves mNeedsToUpdateInputStateG false, so the
+        // caller forwards the input index by one for all of them -- so recording the first and
+        // refusing the rest would report twins the fan-out never found. The node is dropped
+        // downstream either way, by the guards at suggest.cpp:231 and :262.
+        if (cost >= static_cast<float>(MAX_VALUE_FOR_WEIGHTING)) {
+            return true;
+        }
         if (!mReady) {
             memset(mEntries, 0, sizeof(mEntries));
             mReady = true;

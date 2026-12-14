@@ -68,6 +68,10 @@ class NativeGesturePolicyRunner(context: Context, dictionaries: List<File>) : Au
     private val perDictionaryNanos = ArrayList<Long>()
 
     fun decode(record: RecordedGesture, max: Int = 3): List<String> {
+        // Cleared before the early return, not inside the loop below: a record with no points is
+        // still a record the caller decoded, and leaving the previous one's timings in place would
+        // have it report figures for a gesture that was never run.
+        perDictionaryNanos.clear()
         val points = record.gesture
         if (points.isEmpty()) return emptyList()
         val pointers = InputPointers(points.size)
@@ -80,7 +84,6 @@ class NativeGesturePolicyRunner(context: Context, dictionaries: List<File>) : Au
         // Every installed dictionary answers, and the merge is by the score the native side
         // returned -- the same thing DictionaryFacilitator does when two locales are live.
         val answers = ArrayList<Pair<String, Int>>()
-        perDictionaryNanos.clear()
         for (dictionary in dictionaries) {
             val weight = floatArrayOf(Dictionary.NOT_A_WEIGHT_OF_LANG_MODEL_VS_SPATIAL_MODEL)
             // Timed around this call and nothing else, and recorded before the null check, so the

@@ -90,5 +90,45 @@ TEST(GestureDominanceTest, aFullTableAdmitsEverything) {
     EXPECT_TRUE(dominance.admit(AB, 2, 4242, 9.5f));
 }
 
+// A branch the stroke cannot offer comes back at MAX_VALUE_FOR_WEIGHTING, and every such branch of
+// one parent lands on the same key: getMatchedCost leaves mNeedsToUpdateInputStateG false, so
+// addCostAndForwardInputIndex forwards the index by one for all of them. Counting those as dominated
+// duplicates would say the fan-out found twins where it found nothing at all -- and the refusal rate
+// is the figure used to argue whether dominance is doing any work.
+TEST(GestureDominanceTest, anUnreachableCostIsNeitherRecordedNorRefused) {
+    GestureDominance dominance;
+    const float unreachable = static_cast<float>(MAX_VALUE_FOR_WEIGHTING);
+
+    EXPECT_TRUE(dominance.admit(AB, 2, 5, unreachable));
+    EXPECT_TRUE(dominance.admit(AB, 2, 5, unreachable));
+    EXPECT_EQ(0, dominance.refused());
+
+    // Nor did it take the key: a real node arriving there is still a first sighting.
+    EXPECT_TRUE(dominance.admit(AB, 2, 5, 1.5f));
+    EXPECT_FALSE(dominance.admit(AB, 2, 5, 2.0f));
+    EXPECT_EQ(1, dominance.refused());
+}
+
+// Where recording stops. This is a budget, not a bound -- see the comment on CAPACITY -- and the
+// arithmetic is pinned here so that raising the capacity cannot silently move it.
+TEST(GestureDominanceTest, pruningStopsOnceTheTableIsThreeQuartersFull) {
+    GestureDominance dominance;
+    const int threshold = GestureDominance::CAPACITY - GestureDominance::CAPACITY / 4;
+    int word[] = { 'a', 'a' };
+    for (int i = 0; i < threshold - 1; ++i) {
+        word[1] = 'a' + (i % 64);
+        ASSERT_TRUE(dominance.admit(word, 2, i, 1.0f));
+    }
+
+    // One short of the threshold it is still pruning: that last key has a costlier twin refused.
+    EXPECT_FALSE(dominance.admit(word, 2, threshold - 2, 2.0f));
+
+    // The insertion that reaches the threshold is the last one recorded; after it nothing is
+    // refused, including a twin of a key the table is still holding.
+    word[1] = 'z';
+    ASSERT_TRUE(dominance.admit(word, 2, threshold, 1.0f));
+    EXPECT_TRUE(dominance.admit(word, 2, threshold, 2.0f));
+}
+
 } // namespace
 } // namespace latinime

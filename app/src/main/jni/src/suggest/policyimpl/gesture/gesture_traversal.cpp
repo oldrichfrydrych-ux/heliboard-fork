@@ -125,4 +125,13 @@ bool GestureTraversal::isGoodToTraverseNextWord(const DicNode *const dicNode,
             || probability >= GestureScoringParams::THRESHOLD_NEXT_WORD_PROBABILITY_FOR_CAPPED;
 }
 
+int GestureTraversal::getMatchBranchCount(const DicTraverseSession *const traverseSession,
+        const DicNode *const dicNode) const {
+    // getInputSize() is the sampled size here, which is what the alignment measures against:
+    // initializeProximityInfoStates fills proximity info state 0 from the sampled points, so the
+    // two agree. See the comment at the head of gesture_weighting.cpp.
+    return GestureTraversalDials::matchBranchCount(
+            traverseSession->getInputSize() - dicNode->getInputIndex(0));
+}
+
 } // namespace latinime

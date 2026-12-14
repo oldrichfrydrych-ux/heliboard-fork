@@ -84,12 +84,21 @@ const int GestureScoringParams::ALIGNMENT_LOOKAHEAD_FRAMES = 8;
 // The clock, measured over the 850 gestures on an optimised build with two dictionaries live, as the
 // p95 of what one whole decode costs. Each pair was run twice, once going up this list and once
 // coming back down it, because a single run on this phone drifts by more than the differences it is
-// asked to resolve; both figures are given:
+// asked to resolve. The two rows that fit the budget carry both passes; the two that break it carry
+// one figure each, because the harness refuses the run before it prints the per-dictionary split and
+// its failure message rounds to whole milliseconds:
 //
 //   width 170, K 1    8.9 / 9.1 ms    -- the greedy argmin this replaced
 //   width 170, K 3    37.0 / 38.7 ms
-//   width 512, K 3    50 ms           -- over
-//   width 170, K 5    73 ms           -- over
+//   width 512, K 3    50 ms           -- over, but only just: that is the rounded figure from the
+//                                        budget assertion, so somewhere between 0 and 2 per cent
+//                                        over, on a phone whose single-run spread is wider than that
+//   width 170, K 5    73 ms           -- over, and not a margin call
+//
+// These are a property of this implementation, not of the algorithm: alignLetterAt rescans the
+// lookahead window once per branch, so one child pays the alignment search K times and keeps one
+// result each time. Computing it once per child could move both of the verdicts above. Re-sweep
+// before trusting them again if that changes.
 //
 // So three at the upstream width is the largest pair that fits, and widening the beam rather than
 // fanning it out is what does not fit. The budget is read on the whole decode rather than on the

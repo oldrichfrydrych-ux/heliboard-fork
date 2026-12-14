@@ -101,17 +101,39 @@ TEST(GestureTraversalTest, aShortWordIsShorterThanTypicalSwipedWords) {
 // How many children one matched letter may produce. The beam reads this through
 // Traversal::getMatchBranchCount, whose default is 1, so this dial is the whole of what makes a
 // gesture letter able to sit at more than one frame.
-TEST(GestureTraversalTest, theMatchBranchCountIsTheCandidateDial) {
+TEST(GestureTraversalTest, theMatchBranchCountIsTheCandidateDialWhenTheStrokeHasRoom) {
     EXPECT_EQ(GestureScoringParams::MAX_ALIGNMENT_CANDIDATES,
-            GestureTraversalDials::matchBranchCount());
+            GestureTraversalDials::matchBranchCount(64 /* framesRemaining */));
+}
+
+// The alignment can only ever find a placement at a frame the stroke still has. Asking for more
+// branches than that buys a full DicNode copy, a whole weighting pass with its own alignment search,
+// and a dominance probe, for a child that comes back a miss and is thrown away.
+TEST(GestureTraversalTest, fewerFramesLeftThanTheDialMeansFewerBranches) {
+    const int dial = GestureScoringParams::MAX_ALIGNMENT_CANDIDATES;
+    EXPECT_EQ(dial < 2 ? dial : 2, GestureTraversalDials::matchBranchCount(2));
+}
+
+// A tap routed to this policy. maxCacheSize already special-cases inputSize <= 1; this is the same
+// case reaching the fan-out, and it must not widen.
+TEST(GestureTraversalTest, aSingleFrameOffersOneBranch) {
+    EXPECT_EQ(1, GestureTraversalDials::matchBranchCount(1));
+}
+
+// Past the end of the stroke there is nothing to place. One branch keeps the old single-call path,
+// whose node the existing MAX_VALUE_FOR_WEIGHTING guards drop; zero would be a different control
+// flow for no gain.
+TEST(GestureTraversalTest, nothingLeftOfTheStrokeStillOffersOneBranch) {
+    EXPECT_EQ(1, GestureTraversalDials::matchBranchCount(0));
+    EXPECT_EQ(1, GestureTraversalDials::matchBranchCount(-3));
 }
 
 // A dial above the alignment's own ceiling would have the beam ask for branches that can only come
 // back misses: the fan-out would widen and offer nothing, paying for copies that are thrown away.
 // Below one it would stop matching letters at all.
 TEST(GestureTraversalTest, theMatchBranchCountStaysInsideTheAlignmentCeiling) {
-    EXPECT_LE(1, GestureTraversalDials::matchBranchCount());
-    EXPECT_GE(GestureAlignment::MAX_CANDIDATES, GestureTraversalDials::matchBranchCount());
+    EXPECT_LE(1, GestureTraversalDials::matchBranchCount(64));
+    EXPECT_GE(GestureAlignment::MAX_CANDIDATES, GestureTraversalDials::matchBranchCount(64));
 }
 
 } // namespace

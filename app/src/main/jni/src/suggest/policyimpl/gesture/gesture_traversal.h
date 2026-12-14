@@ -89,8 +89,18 @@ class GestureTraversalDials {
     // A gesture letter has no touch point of its own, so where it sits in the stroke is the search's
     // decision rather than the input's, and taking only the cheapest frame commits to an overshoot
     // no later letter can undo.
-    static int matchBranchCount() {
-        return GestureScoringParams::MAX_ALIGNMENT_CANDIDATES;
+    // How many placements of one letter are worth asking the beam to carry, given how much of the
+    // stroke is left. The alignment searches [fromFrame, fromFrame + ALIGNMENT_LOOKAHEAD_FRAMES)
+    // clipped to the stroke, so it can never return more placements than there are frames left, and
+    // a branch past that is a copy, a weighting pass and a dominance probe spent on a certain miss.
+    // Never below one: that is the single-call path the decoder has always taken, and the node it
+    // produces is dropped by the existing unreachable-cost guards if the letter does not fit.
+    static int matchBranchCount(const int framesRemaining) {
+        const int dial = GestureScoringParams::MAX_ALIGNMENT_CANDIDATES;
+        if (framesRemaining < 1) {
+            return 1;
+        }
+        return framesRemaining < dial ? framesRemaining : dial;
     }
 
  private:
@@ -135,10 +145,8 @@ class GestureTraversal : public Traversal {
         return GestureTraversalDials::terminalCacheSize();
     }
 
-    AK_FORCE_INLINE int getMatchBranchCount(const DicTraverseSession *const,
-            const DicNode *const) const {
-        return GestureTraversalDials::matchBranchCount();
-    }
+    int getMatchBranchCount(const DicTraverseSession *const traverseSession,
+            const DicNode *const dicNode) const;
 
     // The rest are out of line, each with its reasoning beside it in the .cpp.
     bool allowsErrorCorrections(const DicNode *const) const;

@@ -74,7 +74,18 @@ The design's argument was that without dominance the live nodes for an L-letter 
 be worth little. The first half of that is true and measurable. A probe counting refusals, reverted
 with its commit, found **5.97M of 21.2M fanned-out children refused as dominated duplicates, 28.2%**.
 
-The second half is false, and the reason is `DicNodePriorityQueue`: it caps the live nodes at the
+**The 28.2% is an overstatement, and the review caught it after this was first written.** On a miss
+`getMatchedCost` returns `MAX_VALUE_FOR_WEIGHTING` and leaves `mNeedsToUpdateInputStateG` false, so
+`addCostAndForwardInputIndex` forwards the input index by one -- for *every* missing branch of one
+parent. They therefore all land on the same key at the same cost: branch 0 records it and branches 1
+to K-1 are counted as refused duplicates. An unknown share of that 28.2% was the fan-out asking for
+placements that do not exist, which is not what dominance is for. `admit` now refuses to treat an
+unreachable cost as a state at all, and the branch count is clamped to the frames the stroke still
+has, so a future probe would report something meaningful -- but **the true duplicate rate at the
+committed dials is not known**, and the argument below rests on it being well above zero rather than
+on 28.2%.
+
+The second half of the design is false either way, and the reason is `DicNodePriorityQueue`: it caps the live nodes at the
 beam width whatever they are. The `K^L` growth therefore never cost latency — the queue was already
 throwing those nodes away. It cost *coverage*, because the nodes it threw away included distinct
 words crowded out by duplicates of one word at several frames. Collapsing the duplicates frees
@@ -171,3 +182,50 @@ Two smaller findings for whoever picks this up:
 
 Nothing here changed anyone's keyboard. `SwipeEngineChoice.AUTO` still does not route to `POLICY`,
 so the policy stays off unless it is chosen by hand.
+
+## What the review changed, and what it leaves open
+
+A fresh reviewer read the whole branch after the dials were committed. No Critical findings: no input
+loses a word, reads out of bounds, corrupts a node, leaks the branch ordinal or perturbs tap typing,
+and it verified the divisor-cancellation argument above end to end rather than taking it on trust.
+Four Important findings, three of them acted on here and one declined.
+
+**Fixed: the refusal statistic counted misses as duplicates.** Described above. `admit` now returns
+early on a cost at or above `MAX_VALUE_FOR_WEIGHTING` without recording or counting it.
+
+**Fixed: the beam asked for `K` children even where the stroke had fewer frames left than `K`.**
+`getMatchBranchCount` was a constant. It is now clamped to `inputSize - inputIndex`, never below one,
+so a tap routed here fans out to one child rather than three, and the last frames of every stroke stop
+paying for copies, weighting passes and dominance probes that could only come back misses. **Recall is
+bit-identical after this change** — 0.427 / 0.564 / 0.631 and every length band to three decimals —
+which is the proof that what it stopped emitting was only ever dropped.
+
+**Fixed, as a claim rather than as code: the dominance table's capacity is a budget, not a bound.**
+Insertions in a round are not width × `K`; they are (active nodes × the children of each that come
+back `MATCH_CHAR` × `K`), and `getProximityTypeG` answers `MATCH_CHAR` for any key in the sampled
+search-key vector, so one node routinely has several. 170 × 4 × 3 is past the 1536 at which pruning
+stops, so a dense wandering stroke can cross it **at the committed pair**, not only at a wider one.
+Raising the capacity would spend stack on a mechanism measured at +0.004 top-3, so the code stands and
+the comment now says what it really guarantees, with a test pinning the threshold.
+
+**Declined: the alignment search runs `K` times per child and two thirds of the work is discarded.**
+`alignLetterAt(b)` calls `alignLetterCandidates(..., b + 1)`, which rescans the whole lookahead window
+and recomputes the terminal tail for every insertion. Computing the candidate array once per child
+needs a per-round memo keyed on (`fromFrame`, `keyIndex`), which is a design change with its own
+measurement, not a fix. **It matters for a reason worth stating plainly: the latency figures in this
+note are a property of this implementation, not of the algorithm.** `K` = 5 was ruled out at 73 ms and
+width 512 at 50 ms; a 3× reduction in alignment work could move both verdicts. Anyone revisiting the
+dials should do this first and re-sweep, rather than treating 73 ms as a law.
+
+One consequence for the committed figures. The fixes strictly remove work — fewer children, and no
+hash or probe for an unreachable cost — and recall is unchanged, so the committed pair cannot be
+slower than the 37.0 / 38.7 ms measured before them. A clean re-measurement was attempted four times and is not
+reported, because the phone was no longer in a state to give one. `dumpsys thermalservice` read
+**71.9 °C and thermal status 1** after ninety minutes of continuous builds, installs and 850-gesture
+runs, and consecutive passes on identical code returned p50 18.5 then 23.4 ms and p95 47.9 then
+78.1 ms. A figure from that is not comparable to the 37.0 / 38.7 ms taken when the phone was cool, in
+either direction. So the pre-fix figures stand as an **upper bound** on the committed pair -- which is
+an argument from the fixes removing work, not a measurement -- and a fresh number belongs to whoever
+next touches the alignment, taken on a cold phone. The lesson for the next sweep is to read the
+thermal status alongside the timings rather than only repeating the passes: the repeats showed the
+spread, they did not explain it.
