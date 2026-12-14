@@ -253,6 +253,31 @@ What is known: `filesDir/dicts` is shared by every variant of the package, so an
 typing on the optimized build did not restore it either. The Czech `main_user.dict` persists
 throughout, being user data that is never re-extracted.
 
-The untested possibility, and the cheapest thing to check first next time: whether English is still
-an enabled language in the app at all. The morning's uninstall wiped the settings, and the
-two-dictionary runs earlier in the day may have been reading a dictionary extracted before that.
+### Found it, in the code rather than on the phone
+
+`AppUpgrade.kt:91`, reached from `App.kt:37` whenever the stored `PREF_VERSION_CODE` differs from
+the build's:
+
+    // clear extracted dictionaries, in case updated version contains newer ones
+    DictionaryInfoUtils.getCacheDirectories(context).forEach {
+        for (file in it.listFiles()!!) {
+            if (!file.name.endsWith(DictionaryInfoUtils.USER_DICTIONARY_SUFFIX))
+                file.delete()
+        }
+    }
+
+Every change of `versionCode` deletes every extracted dictionary except the ones ending in
+`user.dict`. That is exactly what was seen: `cs/main_user.dict` survived every install,
+`en-US/main.dict` did not. Re-extraction happens only in `DictionaryFactory.getMainDictsForLocale`,
+which pulls a bundled dictionary out of the assets for one locale at a time, so it needs the app to
+build a dictionary group for English.
+
+**`versionCode` here is derived from the commit count, so every commit wipes the extracted English
+dictionary at the next install.** The two-dictionary runs earlier in the day sat between installs of
+the same commit, so no upgrade ran and nothing was cleared; the loss arrived with the first commit
+after them. Any future A/B session should expect this, not be surprised by it.
+
+What is still unresolved: if English is an enabled or secondary locale and the IME ran, the
+dictionary should have come back, and it did not. So either English is not currently among the
+locales, or the keyboard was not building dictionary groups at that moment. One look at the app's
+language list settles it; the phone was unplugged when this was written.
