@@ -28,6 +28,15 @@ enum class SwipeEngineChoice(val stored: String) {
     /** Only this fork's decoder, even where the library has an answer. The other half of a
      *  comparison. */
     BUILT_IN("builtin"),
+
+    /** Only this fork's **own native** gesture policy, compiled into `libjni_latinime.so`, which
+     *  decodes straight off the `.dict` trie.
+     *
+     *  Off until it is selected. [AUTO] deliberately does not route here, and that is not an
+     *  oversight to tidy up later: the policy is unmeasured, and making it the default would change
+     *  every user's keyboard without anyone choosing it. When it beats the Kotlin decoder on held-out
+     *  data, promoting it is a decision with a number behind it (Olda's decision, 2026-12-12). */
+    POLICY("policy"),
     ;
 
     /** Whether the built-in decoder may answer this gesture. */
@@ -35,6 +44,29 @@ enum class SwipeEngineChoice(val stored: String) {
         AUTO -> !nativeAnswered
         NATIVE -> false
         BUILT_IN -> true
+        // Whatever the policy answers, including nothing. Otherwise measuring the policy would
+        // silently be measuring the two engines together.
+        POLICY -> false
+    }
+
+    /**
+     * Whether the native decoder may be handed this gesture.
+     *
+     * Two decoders sit behind one JNI call and they cannot coexist: `JniUtils` loads this fork's
+     * `libjni_latinime.so` only when the sideloaded `libjni_latinimegoogle.so` is absent. So
+     * "is the native path reachable" is two questions now, and the caller answers both —
+     * [policyPresent] for this build carrying the policy, [libraryPresent] for
+     * `JniUtils.sHaveGestureLib`.
+     *
+     * [POLICY] refuses when the library is loaded instead of falling through to it. A measurement
+     * run against the wrong decoder is worse than no measurement, and silence is a visible failure
+     * where a quiet alias is not.
+     */
+    fun nativeMayBeCalled(policyPresent: Boolean, libraryPresent: Boolean): Boolean = when (this) {
+        AUTO -> libraryPresent
+        NATIVE -> libraryPresent
+        BUILT_IN -> false
+        POLICY -> policyPresent && !libraryPresent
     }
 
     companion object {

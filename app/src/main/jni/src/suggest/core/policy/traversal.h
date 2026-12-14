@@ -51,6 +51,18 @@ class Traversal {
     virtual bool isGoodToTraverseNextWord(const DicNode *const dicNode,
             const int probability) const = 0;
 
+    // How many children one matched character may produce. One for tap typing, and for anything
+    // that does not override this: the character is placed in the input once and that is the whole
+    // of it. A geometric traversal, whose letters are placed somewhere in a stroke rather than at a
+    // touch point of their own, can offer several placements for one letter and says how many here;
+    // the beam then emits that many children and tells each one which placement it is.
+    //
+    // Not pure, and defaulted, so no existing traversal has to say anything about it.
+    virtual int getMatchBranchCount(const DicTraverseSession *const /* traverseSession */,
+            const DicNode *const /* dicNode */) const {
+        return 1;
+    }
+
  protected:
     Traversal() {}
     virtual ~Traversal() {}

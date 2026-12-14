@@ -196,4 +196,7 @@
     <string name="center_suggestion_text_to_enter">Always use middle suggestion</string>
     <string name="show_dpad_key">D-pad key</string>
     <string name="center_suggestion_text_to_enter_summary">On pressing space or punctuation, the middle suggestion will be entered</string>
+    <string name="swipe_engine_policy">Built-in native policy only</string>
+    <string name="swipe_engine_policy_unavailable">Built-in native policy (replaced by the sideloaded library)</string>
+    <string name="swipe_engine_native_missing">Sideloaded library only (not installed)</string>
 </resources>

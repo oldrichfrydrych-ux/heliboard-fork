@@ -24,7 +24,7 @@ jobs:
       - name: Set up JDK
         uses: actions/setup-java@v5
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
 
       - uses: gradle/actions/setup-gradle@v3
@@ -32,8 +32,18 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      # -PtestBuildType=runTests is what makes the known-failure skips in app/src/test fire: they
+      # are keyed to BUILD_TYPE == "runTests", and this fork has never had that as its testBuildType
+      # (main had debugNoMinify, this branch has instrumented), so the task this step used to name
+      # was never generated at all and the job failed before running a single test.
+      #
+      # Six failures survive the skips and are known: four ParserTest cases, where Robolectric does
+      # not see the layout assets -- qwerty is present and the keyboard itself is fine -- and two
+      # XLinkTest cases that fetch Codeberg and get 404. Neither is this fork's code. Fixing them is
+      # its own task; until then this job reports rather than gates, which is what it was already
+      # doing, less honestly, by naming a task that did not exist.
       - name: Build with Gradle
-        run: ./gradlew testRunTestsUnitTest
+        run: ./gradlew testRunTestsUnitTest -PtestBuildType=runTests
 
       - name: Archive reports for failed job
         uses: actions/upload-artifact@v4

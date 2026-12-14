@@ -61,4 +61,80 @@ class SwipeEngineChoiceTest {
             assertEquals(choice, SwipeEngineChoice.from(choice.stored))
         }
     }
+
+    // --- The policy engine ---------------------------------------------------------------------
+    //
+    // A second native path. `nativeMayBeCalled` exists because "is the native decoder reachable" is
+    // no longer one question: the sideloaded library and this fork's own policy are two different
+    // decoders behind the same JNI call, and they cannot both be in the process -- JniUtils loads
+    // the built-in library only when the sideloaded one is absent.
+
+    /** [SwipeEngineChoice.AUTO] is the default on every phone, so the policy must not change what it
+     *  does: the library where it exists, the Kotlin decoder where it does not. Routing the default
+     *  to an unmeasured engine would change every user's keyboard without anyone choosing it
+     *  (Olda's decision, 2026-12-12). */
+    @Test fun autoIsUnchangedByThePolicy() {
+        assertFalse(SwipeEngineChoice.AUTO.nativeMayBeCalled(
+                policyPresent = true, libraryPresent = false))
+        assertTrue(SwipeEngineChoice.AUTO.builtInAnswers(nativeAnswered = false))
+    }
+
+    @Test fun autoStillCallsTheLibraryWhenItIsThere() {
+        assertTrue(SwipeEngineChoice.AUTO.nativeMayBeCalled(
+                policyPresent = true, libraryPresent = true))
+    }
+
+    @Test fun policyCallsNativeOnlyWhenThePolicyIsReallyInTheProcess() {
+        assertTrue(SwipeEngineChoice.POLICY.nativeMayBeCalled(
+                policyPresent = true, libraryPresent = false))
+        assertFalse(SwipeEngineChoice.POLICY.nativeMayBeCalled(
+                policyPresent = false, libraryPresent = false))
+    }
+
+    /** The two libraries never coexist, so with the blob loaded our policy is not in the process at
+     *  all. [SwipeEngineChoice.POLICY] must then refuse rather than quietly become
+     *  [SwipeEngineChoice.NATIVE] -- a measurement run against the wrong decoder is worse than no
+     *  measurement. */
+    @Test fun policyRefusesWhenTheSideloadedLibraryReplacedOurs() {
+        assertFalse(SwipeEngineChoice.POLICY.nativeMayBeCalled(
+                policyPresent = true, libraryPresent = true))
+    }
+
+    /** Whatever the policy answers, including nothing. Otherwise a measurement of the policy would
+     *  silently be a measurement of the two engines together. */
+    @Test fun policyNeverLetsTheKotlinDecoderAnswer() {
+        assertFalse(SwipeEngineChoice.POLICY.builtInAnswers(nativeAnswered = false))
+        assertFalse(SwipeEngineChoice.POLICY.builtInAnswers(nativeAnswered = true))
+    }
+
+    /** The library-only choice asks for the library, and nothing else stands in for it. */
+    @Test fun theLibraryOnlyChoiceCallsNativeOnlyWithTheLibrary() {
+        assertTrue(SwipeEngineChoice.NATIVE.nativeMayBeCalled(
+                policyPresent = true, libraryPresent = true))
+        assertFalse(SwipeEngineChoice.NATIVE.nativeMayBeCalled(
+                policyPresent = true, libraryPresent = false))
+    }
+
+    /** The built-in choice is the Kotlin decoder alone: no native call at all, so a comparison
+     *  against it is not contaminated by a native answer. */
+    @Test fun theBuiltInChoiceNeverCallsNative() {
+        assertFalse(SwipeEngineChoice.BUILT_IN.nativeMayBeCalled(
+                policyPresent = true, libraryPresent = true))
+    }
+
+    /** `Suggest.kt` asks [SwipeTyping], not the enum, so that the preference is read in one place
+     *  and the upstream file keeps a one-expression change. With no preference reachable — which is
+     *  what a unit test has, and what the keyboard has before `SwipeTyping.start` — the answer must
+     *  be [SwipeEngineChoice.AUTO]'s: the library where it exists, and no native call where it does
+     *  not. A default that called native without a library is the SIGSEGV this fork already paid
+     *  for once. */
+    @Test fun theRoutingSwipeTypingExposesDefaultsToAuto() {
+        assertFalse(SwipeTyping.nativeMayBeCalled(policyPresent = true, libraryPresent = false))
+        assertTrue(SwipeTyping.nativeMayBeCalled(policyPresent = true, libraryPresent = true))
+    }
+
+    @Test fun anUnknownStoredValueStillFallsBackToAuto() {
+        assertEquals(SwipeEngineChoice.POLICY, SwipeEngineChoice.from("policy"))
+        assertEquals(SwipeEngineChoice.AUTO, SwipeEngineChoice.from("nonsense"))
+    }
 }

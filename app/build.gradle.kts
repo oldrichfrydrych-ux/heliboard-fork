@@ -39,9 +39,20 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Instrumented tests need an unminified, debuggable, signed APK. The "debug" type here is
-    // minified to fit GitHub's 25 MB limit, which strips the test hooks; "runTests" is unsigned.
-    testBuildType = "debugNoMinify"
+    // Instrumented tests need an unminified, signed APK -- and pointedly NOT a debuggable
+    // one. AGP derives the native build type from isDebuggable, not isJniDebuggable, so a
+    // debuggable variant gets NDK_DEBUG=1 and a -O0 decoder: about 15x slower, measured,
+    // which makes every latency figure from such a run unusable. "debug" is minified to fit
+    // GitHub's 25 MB limit, which strips the test hooks, and "runTests" is unsigned and carries the
+    // known-failure skips, so the host is a build type of its own -- unminified, not debuggable,
+    // signed, and defined below.
+    //
+    // Overridable so CI can ask for "runTests", whose BUILD_TYPE the known-failure skips in
+    // app/src/test are keyed to. Those skips have never fired in this fork -- main had
+    // testBuildType = "debugNoMinify" -- which is the whole reason a green local run here is eight
+    // failures rather than none. CI passes -PtestBuildType=runTests and gets the suite upstream
+    // meant it to run; everything else keeps the instrumentation host.
+    testBuildType = (findProperty("testBuildType") as String?) ?: "instrumented"
 
     sourceSets {
         getByName("test") {
@@ -77,6 +88,23 @@ android {
         create("runTests") { // build variant for running tests on CI that skips tests known to fail
             isMinifyEnabled = false
             isJniDebuggable = false
+        }
+        create("instrumented") { // the host for instrumented tests: see testBuildType above
+            // isDebuggable stays at its default of false, which is the whole point: AGP derives the
+            // native build type from it, so this one gets NDK_DEBUG=0 and an optimised decoder.
+            // Unminified, so the test hooks survive. The debug key and the same applicationId
+            // suffix as `debug` let it install *over* the keyboard already on the phone rather
+            // than beside it, exactly as `optimized` does.
+            //
+            // It is a build type of its own rather than a second job for `runTests` because this
+            // AGP creates unit tests only for the testBuildType: pointing testBuildType at
+            // "runTests" would make its known-failure skips -- the ones keyed off
+            // BUILD_TYPE == "runTests" in app/src/test -- the only unit suite there is, and those
+            // tests could then never be run here at all.
+            isMinifyEnabled = false
+            isJniDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".debug"
         }
         create("debugNoMinify") { // for faster builds in IDE
             isDebuggable = true

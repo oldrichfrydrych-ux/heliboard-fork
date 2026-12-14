@@ -113,4 +113,7 @@
     <string name="suggest_emojis">Suggest emojis</string>
     <string name="suggest_emojis_summary">Use emoji dictionary in normal suggestions</string>
     <string name="inline_emoji_search">In-line emoji search</string>
+    <string name="swipe_engine_policy">Built-in native policy only</string>
+    <string name="swipe_engine_policy_unavailable">Built-in native policy (replaced by the sideloaded library)</string>
+    <string name="swipe_engine_native_missing">Sideloaded library only (not installed)</string>
 </resources>

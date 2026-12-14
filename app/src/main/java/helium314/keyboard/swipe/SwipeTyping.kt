@@ -120,6 +120,20 @@ object SwipeTyping {
     }
 
     /**
+     * Whether the native decoder may be handed this gesture.
+     *
+     * The preference lives here, so this is where the question is answered — `Suggest.kt` is an
+     * upstream file on the decode path and gets a one-expression change rather than a copy of the
+     * preference read, its default and its `catch`.
+     *
+     * The flags are parameters rather than read here: `JniUtils.sHaveGestureLib` loads a native
+     * library the moment it is touched, which a unit test cannot do, and the caller is already past
+     * that boundary.
+     */
+    fun nativeMayBeCalled(policyPresent: Boolean, libraryPresent: Boolean): Boolean =
+        choice().nativeMayBeCalled(policyPresent, libraryPresent)
+
+    /**
      * Gesture suggestions for this gesture, or null when there are none.
      *
      * Null rather than an empty result so the caller can tell "the decoder had nothing" from "the
@@ -134,13 +148,32 @@ object SwipeTyping {
         nativeAnswered: Boolean,
     ): SuggestionResults? {
         if (!composedData.mIsBatchMode) return null
-        if (!choice().builtInAnswers(nativeAnswered)) return null
+        val choice = choice()
+        val builtInAnswers = choice.builtInAnswers(nativeAnswered)
+        // One line per gesture, because from outside the keyboard four quite different situations
+        // look identical -- the suggestion strip is empty in all of them. The engine was not asked;
+        // the engine was asked and found nothing; the vocabulary is still being built; the native
+        // policy answered with silence. Without this, telling them apart means guessing, and the
+        // spec's three measurement runs would have nothing to key on either.
+        //
+        // No decoded text here, ever: logcat is readable by anyone with adb, and what someone typed
+        // is theirs. Counts and states only.
+        SwipeLog.info(
+            TAG,
+            "gesture: engine=${choice.stored} nativeAnswered=$nativeAnswered" +
+                " builtInAnswers=$builtInAnswers state=${state()} locale=$locale",
+        )
+        if (!builtInAnswers) return null
         val pointers = composedData.mInputPointers
         val points = GesturePoints.pointsFrom(
             pointers.xCoordinates, pointers.yCoordinates, pointers.times,
             pointers.pointerIds, pointers.pointerSize,
         )
-        return resultsWith(builtIn, points, keyboard, ngramContext, locale)
+        val results = resultsWith(builtIn, points, keyboard, ngramContext, locale)
+        // How many candidates survived, not which: a count says whether the decoder had anything,
+        // and "nothing" is the answer we keep failing to distinguish from "never ran".
+        SwipeLog.info(TAG, "gesture: builtIn offered ${results?.size ?: 0} from ${points.size} points")
+        return results
     }
 
     /**

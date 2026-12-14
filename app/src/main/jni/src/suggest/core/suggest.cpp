@@ -28,6 +28,7 @@
 #include "suggest/core/policy/weighting.h"
 #include "suggest/core/result/suggestions_output_utils.h"
 #include "suggest/core/session/dic_traverse_session.h"
+#include "suggest/policyimpl/gesture/gesture_dominance.h"
 #include "suggest/core/suggest_options.h"
 #include "utils/profiler.h"
 
@@ -108,6 +109,10 @@ void Suggest::expandCurrentDicNodes(DicTraverseSession *traverseSession) const {
     const int inputSize = traverseSession->getInputSize();
     DicNodeVector childDicNodes(TRAVERSAL->getDefaultExpandDicNodeSize());
     DicNode correctionDicNode;
+    // Which (prefix, input index) pairs are already live. Empty and untouched unless the traversal
+    // fans a match out, so tap typing neither clears it nor consults it. Scoped to this call
+    // because the beam advances one letter per call: every twin of a prefix is produced here.
+    GestureDominance dominance;
 
     // TODO: Find more efficient caching
     const bool shouldDepthLevelCache = TRAVERSAL->shouldDepthLevelCache(traverseSession);
@@ -195,9 +200,42 @@ void Suggest::expandCurrentDicNodes(DicTraverseSession *traverseSession) const {
                 switch (proximityType) {
                     // TODO: Consider the difference of proximityType here
                     case MATCH_CHAR:
-                    case PROXIMITY_CHAR:
-                        processDicNodeAsMatch(traverseSession, childDicNode);
+                    case PROXIMITY_CHAR: {
+                        // One child per placement the traversal says this letter has. For tap
+                        // typing the count is one and this is the single call it always was: a
+                        // typed character is placed at its own touch point and nowhere else.
+                        //
+                        // A gesture letter has no touch point of its own, so the count can be
+                        // several and each child is told which placement it stands for. Each needs
+                        // its own copy, because processDicNodeAsMatch charges the node and moves
+                        // its input index -- calling it twice on one node would compound both.
+                        // A branch the stroke cannot offer comes back at MAX_VALUE_FOR_WEIGHTING
+                        // and processExpandedDicNode and processTerminalDicNode both drop it, so
+                        // nothing here has to test for it.
+                        const int branches =
+                                TRAVERSAL->getMatchBranchCount(traverseSession, childDicNode);
+                        if (branches <= 1) {
+                            processDicNodeAsMatch(traverseSession, childDicNode);
+                            break;
+                        }
+                        for (int branch = 0; branch < branches; ++branch) {
+                            correctionDicNode.initByCopy(childDicNode);
+                            // Weighted here rather than in processDicNodeAsMatch, because dominance
+                            // needs the cost this placement earned and has to answer before the
+                            // node is pushed. A refused node is a duplicate state reached by a
+                            // costlier route, and dropping it is the point: left in, the live nodes
+                            // for an L-letter prefix grow as K^L and crowd out whole words.
+                            weightChildNode(traverseSession, &correctionDicNode, branch);
+                            if (!dominance.admit(correctionDicNode.getOutputWordBuf(),
+                                    correctionDicNode.getNodeCodePointCount(),
+                                    correctionDicNode.getInputIndex(0),
+                                    correctionDicNode.getNormalizedCompoundDistance())) {
+                                continue;
+                            }
+                            processExpandedDicNode(traverseSession, &correctionDicNode);
+                        }
                         break;
+                    }
                     case ADDITIONAL_PROXIMITY_CHAR:
                         if (allowsErrorCorrections) {
                             processDicNodeAsAdditionalProximityChar(traverseSession, &dicNode,
@@ -272,8 +310,8 @@ void Suggest::processExpandedDicNode(
 }
 
 void Suggest::processDicNodeAsMatch(DicTraverseSession *traverseSession,
-        DicNode *childDicNode) const {
-    weightChildNode(traverseSession, childDicNode);
+        DicNode *childDicNode, const int branchIndex) const {
+    weightChildNode(traverseSession, childDicNode, branchIndex);
     processExpandedDicNode(traverseSession, childDicNode);
 }
 
@@ -395,14 +433,15 @@ void Suggest::processDicNodeAsTransposition(DicTraverseSession *traverseSession,
 /**
  * Weight child dicNode by aligning it to the key
  */
-void Suggest::weightChildNode(DicTraverseSession *traverseSession, DicNode *dicNode) const {
+void Suggest::weightChildNode(DicTraverseSession *traverseSession, DicNode *dicNode,
+        const int branchIndex) const {
     const int inputSize = traverseSession->getInputSize();
     if (dicNode->isCompletion(inputSize)) {
         Weighting::addCostAndForwardInputIndex(WEIGHTING, CT_COMPLETION, traverseSession,
                 0 /* parentDicNode */, dicNode, 0 /* multiBigramMap */);
     } else {
         Weighting::addCostAndForwardInputIndex(WEIGHTING, CT_MATCH, traverseSession,
-                0 /* parentDicNode */, dicNode, 0 /* multiBigramMap */);
+                0 /* parentDicNode */, dicNode, 0 /* multiBigramMap */, branchIndex);
     }
 }
 
