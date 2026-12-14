@@ -30,6 +30,13 @@
 # finishes this builds and installs `optimized` -- the variant CLAUDE.md says belongs on the phone --
 # and re-selects the IME. Pass --keep to skip that and leave the test build in place for repeated
 # runs, then --restore when you are done.
+#
+# --expect-dicts=N guards a measurement. Any install that changes versionCode makes the app
+# delete every extracted dictionary except *user.dict (AppUpgrade.kt, "clear extracted
+# dictionaries"), and versionCode here is the commit count, so a run right after a commit sees
+# fewer dictionaries than the phone normally has and measures the wrong thing. This says how many
+# the run needs; the script warns when an install has just wiped them and fails the run if a
+# report came back with fewer.
 
 set -euo pipefail
 
@@ -46,12 +53,19 @@ out_dir="$repo_root/build/device-tests"
 keep=0
 restore_only=0
 build=1
+expect_dicts=0
 filters=()
 for arg in "$@"; do
     case "$arg" in
         --keep) keep=1 ;;
         --restore) restore_only=1 ;;
         --no-build) build=0 ;;
+        --expect-dicts=*)
+            expect_dicts="${arg#*=}"
+            case "$expect_dicts" in
+                ''|*[!0-9]*) echo "--expect-dicts wants a number, got: $expect_dicts" >&2; exit 2 ;;
+            esac
+            ;;
         -*) echo "Unknown option: $arg" >&2; exit 2 ;;
         *) filters+=("$arg") ;;
     esac
@@ -122,12 +136,35 @@ test_apk="$repo_root/app/build/outputs/apk/androidTest/instrumented/app-instrume
 [ -f "$app_apk" ] || { echo "No instrumented APK built." >&2; exit 1; }
 [ -f "$test_apk" ] || { echo "No androidTest APK at $test_apk." >&2; exit 1; }
 
+# Read before and after, because a changed versionCode is exactly what triggers the app's own
+# deletion of the extracted dictionaries, and that is invisible until a test reports too few.
+installed_version() {
+    "${dev[@]}" shell dumpsys package "$pkg" 2>/dev/null | tr -d '\r' \
+        | sed -n 's/^ *versionCode=\([0-9]*\).*/\1/p' | head -1
+}
+version_before="$(installed_version || true)"
+
 # -r, never a plain install and never an uninstall first: that is the whole point of this script.
 echo "Installing (keeping app data)..."
 "${dev[@]}" install -r "$(cygpath -w "$app_apk" 2>/dev/null || echo "$app_apk")" >/dev/null
 "${dev[@]}" install -r "$(cygpath -w "$test_apk" 2>/dev/null || echo "$test_apk")" >/dev/null
 "${dev[@]}" shell pm list packages | tr -d '\r' | grep -qx "package:$test_pkg" \
     || { echo "The test package $test_pkg is not installed after install -r." >&2; exit 1; }
+
+version_after="$(installed_version || true)"
+dicts_wiped=0
+if [ -n "$version_after" ] && [ "$version_before" != "$version_after" ]; then
+    dicts_wiped=1
+    echo
+    echo "Note: versionCode went ${version_before:-none} -> $version_after, so the app has just"
+    echo "deleted every extracted dictionary except *user.dict. Bundled ones come back only when the"
+    echo "keyboard itself runs and builds a dictionary group for that language."
+    if [ "$expect_dicts" -gt 1 ]; then
+        echo "This run wants $expect_dicts of them, so open any text field once before trusting it."
+        echo "Re-running then costs nothing: the same APK installs without changing versionCode."
+    fi
+    echo
+fi
 
 stamp="$(date +%Y-%m-%d-%H%M%S)"
 run_dir="$out_dir/$stamp"
@@ -170,6 +207,25 @@ reports="/sdcard/Android/data/$pkg/files"
 if "${dev[@]}" shell "test -d $reports" 2>/dev/null; then
     "${dev[@]}" pull "$reports" "$(cygpath -w "$run_dir" 2>/dev/null || echo "$run_dir")" >/dev/null 2>&1 \
         && echo "Pulled the on-device reports into $run_dir/files"
+fi
+
+# A measurement against fewer dictionaries than the phone runs is not a slower or noisier
+# measurement, it is a measurement of something else, so it fails the run rather than warning.
+if [ "$expect_dicts" -gt 0 ]; then
+    live="$(grep -hm1 '^dictionaries:' "$run_dir"/files/*/*.txt 2>/dev/null | sed 's/^dictionaries: //')"
+    if [ -z "$live" ]; then
+        echo "Could not tell how many dictionaries were live: no report named any." >&2
+        status=1
+    else
+        live_count="$(printf '%s' "$live" | tr ',' '\n' | grep -c .)"
+        echo "Dictionaries live: $live_count ($live)"
+        if [ "$live_count" -lt "$expect_dicts" ]; then
+            echo "ERROR: the run wanted $expect_dicts and measured against $live_count." >&2
+            [ "$dicts_wiped" = 1 ] && echo "       This install wiped them; see the note above." >&2
+            echo "       Open a text field so the keyboard extracts the rest, then run this again." >&2
+            status=1
+        fi
+    fi
 fi
 
 if [ "$keep" = 0 ]; then
