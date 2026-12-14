@@ -91,7 +91,10 @@ cannot be installed as it stands.
 
 CI: `.github/workflows/build-debug-apk.yml` (inherited from upstream, manually triggered) builds and
 uploads the APK as a workflow artifact — useful for installing straight to the phone without a local
-build. It still builds `debug`.
+build. **It builds `assembleOptimized`**, despite the filename: the variant worth installing is the
+one CI should hand you, and the name is upstream's. `build-test-auto.yml` runs the unit suite with
+`-PtestBuildType=runTests -PskipNetworkTests`; a green run there is four known failures, the
+Robolectric-asset `ParserTest` cases, not zero.
 
 ## Remotes
 

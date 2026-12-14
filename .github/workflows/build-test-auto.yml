@@ -41,13 +41,23 @@ jobs:
       # (main had debugNoMinify, this branch has instrumented), so the task this step used to name
       # was never generated at all and the job failed before running a single test.
       #
-      # Six failures survive the skips and are known: four ParserTest cases, where Robolectric does
-      # not see the layout assets -- qwerty is present and the keyboard itself is fine -- and two
-      # XLinkTest cases that fetch Codeberg and get 404. Neither is this fork's code. Fixing them is
-      # its own task; until then this job reports rather than gates, which is what it was already
-      # doing, less honestly, by naming a task that did not exist.
+      # -PskipNetworkTests drops XLinkTest, which opens real HttpURLConnections to Codeberg and to
+      # every link in README.md and the layout files. Only its knownDictionaries case checks
+      # BUILD_TYPE itself; the other four call out unconditionally, so passing testBuildType alone
+      # left CI making four network requests per run and failing on whichever host had moved. Those
+      # failures said nothing about this fork's code -- a link rotting is not a regression -- and a
+      # suite that goes red for reasons outside the repository is a suite people stop reading.
+      #
+      # Four failures survive the skips and are known, all in helium314.keyboard.ParserTest, where
+      # Robolectric does not see the layout assets: simpleKey, simpleWithLabelPopupHasCode,
+      # "dvorak has 4 rows" and labelAndImplicitCodeForPopup, each dying on NoSuchElementException
+      # "Array contains no element matching the predicate". qwerty is present and the keyboard
+      # itself is fine. Measured 2026-12-14: 750 tests, those 4 failed. They are named here so a
+      # fifth failure, or a different one, is visible as a real regression rather than lost in a
+      # count. Not this fork's code either, and fixing them is its own task; until then this job
+      # reports rather than gates.
       - name: Build with Gradle
-        run: ./gradlew testRunTestsUnitTest -PtestBuildType=runTests
+        run: ./gradlew testRunTestsUnitTest -PtestBuildType=runTests -PskipNetworkTests
 
       - name: Archive reports for failed job
         uses: actions/upload-artifact@v4
