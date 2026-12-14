@@ -210,9 +210,49 @@ all and `GestureWeighting::getMatchedCost`, which absorbed it, is top at 40.3 %.
 **Equivalence.** Five runs, before the change and after each step, all report policy top-1 0.449 and
 top-3 0.572 over the 850 gestures. The grid is a cache and provably behaves like one.
 
+### Wall clock, after the fact
+
+The scribble test reports one decode of a 240-point path, and comparing it within the
+one-dictionary configuration turns out to be the cleanest number of the day:
+
+| build | scribble decode |
+|---|---|
+| before | **52 ms** |
+| dense grid | 22 ms, then 19 ms |
+| whole accessor inline | 18 ms |
+| fast path inline | **10 ms**, twice |
+
+5.2x, wall clock, reproduced. The 2-dictionary runs all read 74 ms, consistently, for the same test.
+
+And a second equivalence check that is stronger than the ranking figures: candidates returned per
+gesture is median 5, max 17 in every one-dictionary run, before the change and after each step. The
+beam returns the same candidates in the same order; it just gets there faster. (The median 12 / max
+31 seen elsewhere in this file belongs to the two-dictionary configuration.)
+
 **What is not established.** These are total cycles over a whole test class, not the spec's p95 for
 one decode. The recordings differed in length, and all of them ran with one dictionary rather than
 two, because the bundled `en-US/main.dict` had not been re-extracted (see above), so the latency test
 failed its precondition every time and never produced a figure. **The 22.6 ms p95 from earlier in the
 day has no post-change counterpart yet.** The next run made with both dictionaries live is the one to
 compare against it.
+
+### The bundled dictionary did not come back
+
+Recorded so the next attempt does not start where this one did. Since an install cycle around 18:40
+on 2026-12-14, `en-US/main.dict` has not been present in `filesDir/dicts`, and every run since has
+measured against the Czech dictionary alone.
+
+Things tried that did **not** bring it back:
+
+- Reinstalling the app, repeatedly, with `adb install -r`.
+- Running a full 30-second instrumentation rather than a single test, in case extraction lagged.
+- Focusing a text field so the IME actually ran, which is what "the keyboard must run once since the
+  last install" predicted. It did not help, so that reading is wrong.
+
+What is known: `filesDir/dicts` is shared by every variant of the package, so an hour of ordinary
+typing on the optimized build did not restore it either. The Czech `main_user.dict` persists
+throughout, being user data that is never re-extracted.
+
+The untested possibility, and the cheapest thing to check first next time: whether English is still
+an enabled language in the app at all. The morning's uninstall wiped the settings, and the
+two-dictionary runs earlier in the day may have been reading a dictionary extracted before that.
