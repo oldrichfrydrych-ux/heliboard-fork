@@ -17,6 +17,32 @@ plugins {
  */
 val SHARED_TEST_SRC = "src/sharedTest/java"
 
+/**
+ * The `versionCode`, counted from the history rather than typed in.
+ *
+ * It has to rise with every build that goes out. Five releases in a row shipped `4301` because
+ * nothing bumped it, and both Android and Obtainium then read the new APK as the version already
+ * installed — no update offered, and the only visible symptom is that nothing happens.
+ *
+ * Counting commits since [VERSION_CODE_ANCHOR] does that with nothing to remember and no file to
+ * keep in step: the anchor is the merge that shipped `4301`, so every commit after it adds one,
+ * and the number only ever grows because history only ever grows.
+ *
+ * **This needs the full history.** `actions/checkout` clones one commit deep by default, which
+ * cannot see the anchor, so both workflows pass `fetch-depth: 0`. Where the count cannot be taken
+ * at all — a shallow clone, a source tarball, no `git` on PATH — it falls back to the floor rather
+ * than failing the build, which means a CI APK can repeat a `versionCode`. Releases are cut
+ * locally, so that is a worse number on a throwaway artifact, not a bad release.
+ */
+val VERSION_CODE_ANCHOR = "29d786b9"
+val VERSION_CODE_FLOOR = 4301
+val tactusVersionCode = VERSION_CODE_FLOOR + (runCatching {
+    providers.exec {
+        commandLine("git", "rev-list", "--count", "$VERSION_CODE_ANCHOR..HEAD")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim().toIntOrNull()
+}.getOrNull() ?: 0)
+
 android {
     compileSdk = 37
 
@@ -29,7 +55,7 @@ android {
         // move; none of them was touched.
         minSdk = 24
         targetSdk = 37
-        versionCode = 4301
+        versionCode = tactusVersionCode
         versionName = "4.3-beta2"
         ndk {
             abiFilters.clear()
