@@ -209,25 +209,6 @@ if "${dev[@]}" shell "test -d $reports" 2>/dev/null; then
         && echo "Pulled the on-device reports into $run_dir/files"
 fi
 
-# A measurement against fewer dictionaries than the phone runs is not a slower or noisier
-# measurement, it is a measurement of something else, so it fails the run rather than warning.
-if [ "$expect_dicts" -gt 0 ]; then
-    live="$(grep -hm1 '^dictionaries:' "$run_dir"/files/*/*.txt 2>/dev/null | sed 's/^dictionaries: //')"
-    if [ -z "$live" ]; then
-        echo "Could not tell how many dictionaries were live: no report named any." >&2
-        status=1
-    else
-        live_count="$(printf '%s' "$live" | tr ',' '\n' | grep -c .)"
-        echo "Dictionaries live: $live_count ($live)"
-        if [ "$live_count" -lt "$expect_dicts" ]; then
-            echo "ERROR: the run wanted $expect_dicts and measured against $live_count." >&2
-            [ "$dicts_wiped" = 1 ] && echo "       This install wiped them; see the note above." >&2
-            echo "       Open a text field so the keyboard extracts the rest, then run this again." >&2
-            status=1
-        fi
-    fi
-fi
-
 if [ "$keep" = 0 ]; then
     # A failed restore leaves the unminified test build installed as the keyboard in daily use, so it
     # is reported loudly and fails the run. Quietly swallowing it is how the first end-to-end run
@@ -241,6 +222,39 @@ else
     echo
     echo "The instrumented build is still installed as your keyboard. To put the normal one back:"
     echo "  tools/run-device-tests.sh --restore"
+fi
+
+# A measurement against fewer dictionaries than the phone runs is not a slower or noisier
+# measurement, it is a measurement of something else, so it fails the run rather than warning.
+# After the restore, never before it: the first version of this check sat earlier and died on a
+# grep that matched nothing, which under set -euo pipefail took the whole script down and left the
+# test build installed as the keyboard. Hence `|| true` on every step that may legitimately find
+# nothing, too.
+if [ "$expect_dicts" -gt 0 ]; then
+    report="$(ls "$run_dir"/files/*/*.txt 2>/dev/null | head -1 || true)"
+    live_count=""
+    live=""
+    if [ -n "$report" ]; then
+        # Two shapes, because the report's sections describe themselves differently: the latency
+        # section says "dictionaries live: N", the accuracy one lists them after "dictionaries:".
+        live_count="$(sed -n 's/.*dictionaries live: \([0-9][0-9]*\).*/\1/p' "$report" | head -1 || true)"
+        if [ -z "$live_count" ]; then
+            live="$(sed -n 's/^dictionaries: //p' "$report" | head -1 || true)"
+            [ -n "$live" ] && live_count="$(printf '%s' "$live" | tr ',' '\n' | grep -c . || true)"
+        fi
+    fi
+    if [ -z "$live_count" ]; then
+        echo "ERROR: the run wanted $expect_dicts dictionaries and no report says how many were live." >&2
+        status=1
+    else
+        echo "Dictionaries live: $live_count${live:+ ($live)}"
+        if [ "$live_count" -lt "$expect_dicts" ]; then
+            echo "ERROR: the run wanted $expect_dicts and measured against $live_count." >&2
+            [ "$dicts_wiped" = 1 ] && echo "       This install wiped them; see the note above." >&2
+            echo "       Open a text field so the keyboard extracts the rest, then run this again." >&2
+            status=1
+        fi
+    fi
 fi
 
 echo
