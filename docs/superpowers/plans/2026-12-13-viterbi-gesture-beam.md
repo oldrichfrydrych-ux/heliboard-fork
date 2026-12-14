@@ -317,13 +317,17 @@ Expected: compile error.
 In `suggest.cpp`'s `MATCH_CHAR` / `PROXIMITY_CHAR` branch, loop `k` from 0 to
 `getMatchBranchCount(...) - 1`, copying the child with `initByCopy` as the digraph and omission
 paths already do, and calling the match path with `k`. **A branch whose cost comes back
-`MAX_VALUE_FOR_WEIGHTING` is not pushed** — that is Review Focus 5, and the existing
-`processExpandedDicNode` does not check it.
+`MAX_VALUE_FOR_WEIGHTING` is not pushed** — that is Review Focus 5. **This plan was wrong about why:**
+it claimed `processExpandedDicNode` does not check the cost. It does, at `suggest.cpp:262`, and
+`processTerminalDicNode` does at `:231`, both returning early on
+`getCompoundDistance() >= MAX_VALUE_FOR_WEIGHTING`. The fan-out therefore adds no guard and relies on
+those, which is what its comment says.
 
 - [ ] **Step 4: Run the host suite, then the whole unit suite**
 
 Run: `bash app/src/main/jni/host/run-tests.sh` then
-`./gradlew :app:testDebugNoMinifyUnitTest -PskipNetworkTests`
+`./gradlew :app:testInstrumentedUnitTest -PskipNetworkTests` (the task name follows `testBuildType`,
+which Task 2 moved and Task 5 settled on `instrumented`)
 Expected: host all pass; unit suite 8 failures, the known baseline, and no new ones.
 
 - [ ] **Step 5: Measure at `K = 3`, without dominance**
@@ -450,8 +454,12 @@ git commit -m "feat(gesture): set the candidate and width dials, with the measur
 
 - [ ] `git status --porcelain -uall` is empty; no probe value survives in any file.
 - [ ] `bash app/src/main/jni/host/run-tests.sh` passes.
-- [ ] `./gradlew :app:testDebugNoMinifyUnitTest -PskipNetworkTests` shows the known 8 failures and
-      no new ones.
+- [x] `./gradlew :app:testInstrumentedUnitTest -PskipNetworkTests` shows the known 8 failures and
+      no new ones. **The task name is not what this plan first wrote.** Task 2 moved `testBuildType`,
+      and this AGP creates unit tests only for the `testBuildType`, so the suite moved with it; Task 5
+      gave instrumentation a build type of its own, `instrumented`, after `runTests` turned out to
+      make its known-failure skips the only unit suite there is. Verified 2026-12-14: 749 tests, the
+      documented 8 failures, no skips, identical names under `debugNoMinify`.
 - [ ] `git diff main --stat -- app/src/main/jni/src/suggest/core/ app/src/main/jni/src/suggest/policyimpl/typing/`
       names only the six approved upstream files, and no typing file at all.
 - [ ] The phone is on `optimized` with Tactus as the default IME.
