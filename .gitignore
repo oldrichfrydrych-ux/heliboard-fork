@@ -26,6 +26,7 @@ tools/*.txt
 
 # Written by DictionaryTest when it round-trips a word list; not a fixture.
 /app/src/test/resources/somelist.temp
+/app/src/test/resources/somelist2.temp
 
 # The gesture policy host harness. Caught by the blanket *.sh above, which is why it never
 # landed with the commit that added it: README.md told a fresh clone to run a file the clone

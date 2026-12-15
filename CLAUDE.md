@@ -90,9 +90,20 @@ generates a baseline profile for it, which `debug` does not get.
 cannot be installed as it stands.
 
 CI: `.github/workflows/build-debug-apk.yml` (inherited from upstream, manually triggered) builds and
-uploads the APK as a workflow artifact — useful for installing straight to the phone without a local
-build. **It builds `assembleOptimized`**, despite the filename: the variant worth installing is the
-one CI should hand you, and the name is upstream's. `build-test-auto.yml` runs the unit suite with
+uploads the APK as a workflow artifact. **It builds `assembleOptimized`**, despite the filename: the
+variant worth installing is the one CI should hand you, and the name is upstream's.
+
+**That artifact is for checking a build, not for installing it.** `optimized` signs with
+`signingConfigs["debug"]`, and the debug keystore does not exist on a GitHub runner, so AGP
+generates a fresh one — the APK comes back signed with a key that is not the one on the phone.
+Android refuses an update across a signature change, so installing it would mean uninstalling the
+keyboard first and losing its settings, snippets and learned dictionaries. To install over an
+existing Tactus build, build on the machine that holds the debug keystore, or attach that APK to a
+release. The workflow carries the same warning in a comment above its build step; keep the two in
+step. Putting the debug keystore into GitHub Secrets would make the CI artifact installable, and is
+deliberately **not** done: this repository is public.
+
+`build-test-auto.yml` runs the unit suite with
 `-PtestBuildType=runTests -PskipNetworkTests`; a green run there is four known failures, the
 Robolectric-asset `ParserTest` cases, not zero.
 
@@ -115,6 +126,9 @@ here is. Building `optimized` at the same commit avoids it, both variants derivi
 
 ## Remotes
 
-- `origin` → this private repo.
+- `origin` → `https://github.com/oldrichfrydrych-ux/heliboard-fork.git`. **It is public**, despite the
+  "private keyboard" in the heading above — that describes who the app is built for, not the
+  repository's visibility. Nothing secret belongs in it: no keystores, no signing material, no
+  GitHub Secrets holding either.
 - `upstream` → `https://github.com/Helium314/HeliBoard.git` — set this up locally if it isn't already:
   `git remote add upstream https://github.com/Helium314/HeliBoard.git`
