@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           # versionCode counts commits since an anchor, which the default
           # one-commit-deep checkout cannot see. See app/build.gradle.kts.
@@ -31,7 +31,7 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - uses: gradle/actions/setup-gradle@v3
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
@@ -60,7 +60,7 @@ jobs:
         run: ./gradlew testRunTestsUnitTest -PtestBuildType=runTests -PskipNetworkTests
 
       - name: Archive reports for failed job
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: reports
           path: '*/build/reports'
