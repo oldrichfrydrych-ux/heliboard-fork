@@ -3,7 +3,6 @@ package helium314.keyboard.latin.utils
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.common.Constants.Subtype.ExtraValue
-import java.io.File
 import java.util.EnumMap
 
 enum class LayoutType {
@@ -22,7 +21,17 @@ enum class LayoutType {
             return map
         }
 
-        val LayoutType.folder get() = "layouts${File.separator}${name.lowercase()}"
+        /**
+         * An asset path, not a file path.
+         *
+         * `AssetManager` separates with `/` on every platform -- the string names an entry inside
+         * the APK, not a file on a disk -- and answers an empty listing rather than throwing when
+         * given anything else. `File.separator` is `/` on Android, which made this right by
+         * accident there and silently wrong on any other host: on Windows `layouts\main` lists
+         * nothing while `layouts/main` lists 82 layouts, which is why four `ParserTest` cases
+         * failed on a development machine and were written off as a Robolectric quirk.
+         */
+        val LayoutType.folder get() = "layouts/${name.lowercase()}"
 
         val LayoutType.displayNameId get() = when (this) {
             MAIN -> R.string.subtype_no_language
