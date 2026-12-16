@@ -18,30 +18,48 @@ plugins {
 val SHARED_TEST_SRC = "src/sharedTest/java"
 
 /**
- * The `versionCode`, counted from the history rather than typed in.
+ * The `versionCode`, taken from when the commit was made rather than typed in.
  *
  * It has to rise with every build that goes out. Five releases in a row shipped `4301` because
  * nothing bumped it, and both Android and Obtainium then read the new APK as the version already
- * installed — no update offered, and the only visible symptom is that nothing happens.
+ * installed -- no update offered, and the only visible symptom is that nothing happens.
  *
- * Counting commits since [VERSION_CODE_ANCHOR] does that with nothing to remember and no file to
- * keep in step: the anchor is the merge that shipped `4301`, so every commit after it adds one,
- * and the number only ever grows because history only ever grows.
+ * It used to count commits since the anchor, which rises along one line of history but not across
+ * two. Branches cut from the same base produce the same count, and a branch with fewer commits
+ * produces a lower number than an older branch with more -- on 2026-12-16,
+ * `fix/backup-excludes-personal-data` was 39 minutes newer than `docs/strip-personal-paths` and
+ * numbered 4324 against 4325, so Android refused to install the newer one over the older. Working
+ * on two branches at once meant uninstalling between them, and uninstalling takes the keyboard's
+ * settings, snippets and learned dictionaries with it.
  *
- * **This needs the full history.** `actions/checkout` clones one commit deep by default, which
- * cannot see the anchor, so both workflows pass `fetch-depth: 0`. Where the count cannot be taken
- * at all — a shallow clone, a source tarball, no `git` on PATH — it falls back to the floor rather
- * than failing the build, which means a CI APK can repeat a `versionCode`. Releases are cut
- * locally, so that is a worse number on a throwaway artifact, not a bad release.
+ * Minutes since the anchor commit's own timestamp order the same way the work did, whichever
+ * branch it happened on. Two builds minutes apart differ; the same commit built twice does not,
+ * which keeps a build reproducible. At 1440 a day it reaches 52 million in a century, against
+ * Android's ceiling of 2 100 000 000.
+ *
+ * The timestamp read is the *committer* date, so a rebase, an amend or a cherry-pick produces a
+ * new number for what is genuinely a new commit, and a merge -- whose committer date is the
+ * moment of the merge -- always outnumbers both sides.
+ *
+ * **The anchor's timestamp is a constant here, not a lookup.** That is deliberate: `git log -1`
+ * reads HEAD, which a depth-1 clone has, so a shallow CI checkout now numbers itself correctly
+ * where counting commits could not see the anchor at all. Only a tree with no git -- a source
+ * tarball, or no `git` on PATH -- falls back, and it falls back to the floor, which is below
+ * anything already installed. That is a throwaway artifact that cannot be installed over a real
+ * build, not a bad release: releases are cut locally.
  */
-val VERSION_CODE_ANCHOR = "29d786b9"
+// 29d786b9, 2026-12-14 15:00:41 +0100 -- the merge that shipped 4301.
+val VERSION_CODE_ANCHOR_EPOCH = 1_797_256_841L
 val VERSION_CODE_FLOOR = 4301
 val tactusVersionCode = VERSION_CODE_FLOOR + (runCatching {
     providers.exec {
-        commandLine("git", "rev-list", "--count", "$VERSION_CODE_ANCHOR..HEAD")
+        commandLine("git", "log", "-1", "--format=%ct", "HEAD")
         isIgnoreExitValue = true
-    }.standardOutput.asText.get().trim().toIntOrNull()
-}.getOrNull() ?: 0)
+    }.standardOutput.asText.get().trim().toLongOrNull()
+}.getOrNull()
+    // Clamped because a checkout older than the anchor would otherwise go negative.
+    ?.let { ((it - VERSION_CODE_ANCHOR_EPOCH) / 60).coerceAtLeast(0L).toInt() }
+    ?: 0)
 
 android {
     compileSdk = 37
