@@ -46,6 +46,9 @@ and reasonable on a real device where there is exactly one `Application` per pro
 properly would mean giving `App` a seam the tests can use instead of blocking, which is a change
 to a shared upstream file and so is work of its own.
 
+> **2026-12-16:** the root cause was found, and it is not the one named below. See
+> [2026-12-16-ci-hang-root-cause.md](2026-12-16-ci-hang-root-cause.md).
+
 ## The baseline, as of today
 
 `./gradlew testDebugUnitTest -PskipNetworkTests` → **431 tests, 8 failed, 3m23s.**
