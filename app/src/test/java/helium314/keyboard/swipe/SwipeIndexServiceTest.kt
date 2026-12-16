@@ -81,6 +81,42 @@ class SwipeIndexServiceTest {
         assertEquals(before, service.fingerprint())
     }
 
+
+    /**
+     * The install case, and the reason the stamp exists.
+     *
+     * Installing a build re-extracts every bundled dictionary: same bytes, same name, same length,
+     * new modification time. A fingerprint that read `lastModified()` moved on every install, the
+     * cached index was refused, and the keyboard spent minutes rebuilding a vocabulary that had
+     * not changed.
+     */
+    @Test fun theFingerprintSurvivesADictionaryBeingWrittenAgainUnchanged() {
+        val file = dict("main_cs", "one")
+        val source = FakeDictionaries(listOf(file))
+        val service = SwipeIndexService(source, cache(), now)
+        val before = service.fingerprint()
+        file.writeBytes(file.readBytes())
+        file.setLastModified(file.lastModified() + 500_000)
+        assertEquals(before, service.fingerprint())
+    }
+
+    /**
+     * The other half: dropping the modification time must not make the fingerprint blind.
+     *
+     * Name and length alone cannot tell two releases of the same dictionary apart -- same file
+     * name, and a word list that grew by a few entries can land on the same byte count. The header
+     * can: it carries the dictionary's version and date.
+     */
+    @Test fun theFingerprintChangesWhenADictionaryIsReplacedByOneOfTheSameSize() {
+        val file = File.createTempFile("main_cs", ".dict")
+            .apply { deleteOnExit(); writeBytes(dictionaryBytes(attributes = "version=54")) }
+        val service = SwipeIndexService(FakeDictionaries(listOf(file)), cache(), now)
+        val before = service.fingerprint()
+        val stamped = file.lastModified()
+        file.writeBytes(dictionaryBytes(attributes = "version=55"))
+        file.setLastModified(stamped)
+        assertTrue(before != service.fingerprint())
+    }
     // ------- building -------
 
     /** Review Focus 2: the build takes seconds, and a gesture before it finishes sees nothing. */
