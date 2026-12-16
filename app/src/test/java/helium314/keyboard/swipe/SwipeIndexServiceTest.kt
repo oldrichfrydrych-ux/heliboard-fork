@@ -26,12 +26,22 @@ class SwipeIndexServiceTest {
     private val now = Executor { it.run() }
     private val never = Executor { }
 
-    private class FakeDictionaries(var files: List<File>) : DictionarySource {
+    /**
+     * [listed] and [walks] are separate counters on purpose: listing the files is the cheap half
+     * that still touches the filesystem, and which thread it happens on is its own requirement.
+     */
+    private class FakeDictionaries(var files: List<File>, var wordsEach: Int = 1) : DictionarySource {
         var walks = 0
-        override fun files(): List<File> = files
+        var listed = 0
+        var fail = false
+        override fun files(): List<File> {
+            listed++
+            return files
+        }
         override fun wordsFrom(file: File): List<IndexedWord> {
             walks++
-            return listOf(IndexedWord(file.nameWithoutExtension, 1f))
+            if (fail) throw IllegalStateException("the walk failed")
+            return (1..wordsEach).map { IndexedWord("${file.nameWithoutExtension}$it", 1f / it) }
         }
     }
 
@@ -190,5 +200,64 @@ class SwipeIndexServiceTest {
         val service = SwipeIndexService(source, corrupt, now)
         service.refresh()
         assertEquals(1, assertNotNull(service.index()).words.size)
+    }
+
+    // ------- what runs on which thread -------
+
+    /**
+     * `refresh()` computed the fingerprint — a directory listing, a `stat` per dictionary and a
+     * SHA-256 provider lookup — on the **caller's** thread, and the caller is `LatinIME.onCreate`
+     * on the main thread. An earlier ruling claimed all I/O was already on the executor; it was
+     * not, which is why this asserts the listing rather than the walk.
+     */
+    @Test fun refreshTouchesNoFilesOnTheCallersThread() {
+        val source = FakeDictionaries(listOf(dict("main_cs", "one")))
+        SwipeIndexService(source, cache(), never).refresh()
+        assertEquals(0, source.listed, "the dictionaries were listed on the calling thread")
+    }
+
+    /**
+     * The index is handed over **ready to decode**.
+     *
+     * The decoder — and with it the letter buckets for a hundred thousand words — used to be built
+     * lazily inside `decode`, on the batch-input thread, during the user's first swipe after the
+     * index appeared. That is the thread with the 50 ms budget.
+     */
+    @Test fun theIndexIsHandedOverReadyToDecode() {
+        val source = FakeDictionaries(listOf(dict("main_cs", "one")), wordsEach = 4)
+        var warmed: WordIndex? = null
+        SwipeIndexService(source, cache(), now, onIndex = { warmed = it }).refresh()
+        assertNotNull(warmed, "nothing was given the chance to prepare the index off-thread")
+        assertEquals(4, warmed.words.size)
+    }
+
+    // ------- a failed build is not an answer -------
+
+    /**
+     * A failed walk returned an empty list, indistinguishable from a genuinely empty dictionary —
+     * and the empty index was then written to the cache **under the real dictionaries'
+     * fingerprint**. Every later start read it back, matched the fingerprint and never tried
+     * again: gesture typing silently dead until the dictionary is re-imported.
+     */
+    @Test fun aFailedWalkIsNotCachedSoTheNextStartTriesAgain() {
+        val source = FakeDictionaries(listOf(dict("main_cs", "one")))
+        source.fail = true
+        val cacheFile = cache()
+        SwipeIndexService(source, cacheFile, now).refresh()
+
+        source.fail = false
+        val walksBefore = source.walks
+        SwipeIndexService(source, cacheFile, now).refresh()
+        assertTrue(source.walks > walksBefore, "the failure was cached and never retried")
+    }
+
+    /** And the other half of that, so the fix cannot be "never cache anything". */
+    @Test fun aSuccessfulBuildIsStillCached() {
+        val source = FakeDictionaries(listOf(dict("main_cs", "one")))
+        val cacheFile = cache()
+        SwipeIndexService(source, cacheFile, now).refresh()
+        val walksBefore = source.walks
+        SwipeIndexService(source, cacheFile, now).refresh()
+        assertEquals(walksBefore, source.walks, "a good build was not cached")
     }
 }

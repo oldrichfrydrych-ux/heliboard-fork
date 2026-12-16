@@ -3,6 +3,7 @@ package helium314.keyboard.swipe
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -320,5 +321,30 @@ class SwipeDecoderTest {
     @Test fun aPathOfTheWrongLengthIsStillPruned() {
         val words = WordIndex(listOf(IndexedWord("hoyelleyho", 0.9f)))
         assertTrue(SwipeDecoder(words).decode(pathThrough("he"), map).isEmpty())
+    }
+
+    /**
+     * The decoder needs a floor of its own, because nothing downstream has one.
+     *
+     * A ruling once claimed a bad decode would be "rejected by the gates or the strip's
+     * threshold". It cannot be: a decoder score maps to `0..1_000_000` and the strip drops only
+     * what is below `-2_000_000_000`, so **nothing a swipe produces is ever suppressed** on the way
+     * out. A scribble whose two ends happen to sit near some word's first and last keys would
+     * otherwise insert that word.
+     */
+    @Test fun aCandidateBelowTheMinimumScoreIsNotOffered() {
+        val threeKeys = KeyMap(listOf(
+            KeyRect(0, 0, 10, 10) to listOf("h"),
+            KeyRect(10, 0, 10, 10) to listOf("e"),
+            KeyRect(20, 0, 10, 10) to listOf("y"),
+        ))
+        val justHey = WordIndex(listOf(IndexedWord("hey", 0.5f)))
+        val path = SwipeScorer.idealPath("hey", threeKeys)!!
+        val scored = SwipeDecoder(justHey).decode(path, threeKeys).first().score
+
+        val demanding = PruneTuning(minimumScore = scored + 0.01f)
+        assertTrue(SwipeDecoder(justHey, tuning = demanding).decode(path, threeKeys).isEmpty())
+        val lenient = PruneTuning(minimumScore = scored - 0.01f)
+        assertFalse(SwipeDecoder(justHey, tuning = lenient).decode(path, threeKeys).isEmpty())
     }
 }

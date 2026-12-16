@@ -181,4 +181,30 @@ class IndexBuilderTest {
         top.add("bravo", 100)
         assertEquals(listOf("zulu", "bravo"), top.result().map { it.word })
     }
+
+    /**
+     * The cap is a cap on the **index**, not on each dictionary.
+     *
+     * It used to be applied per dictionary with no re-cap in `merge`, so the spec's own
+     * designed-for case — Czech and English from one vocabulary — produced an index twice the size
+     * the 50 ms budget was measured against. The recall cost of lowering the cap to 100 000 was
+     * then being paid for a budget the shipped configuration would not have met.
+     */
+    @Test fun twoDictionariesDoNotProduceAnIndexTwiceTheCap() {
+        val merged = IndexBuilder.merge(
+            listOf(
+                (1..8).map { IndexedWord("cs$it", 1f / it) },
+                (1..8).map { IndexedWord("en$it", 1f / it) },
+            ),
+            cap = 10,
+        )
+        assertEquals(10, merged.words.size)
+        // And it keeps the most probable, not the first ones it happened to see.
+        assertTrue(merged.words.first().prior >= merged.words.last().prior)
+    }
+
+    @Test fun mergeKeepsEverythingWhenItFitsTheCap() {
+        val merged = IndexBuilder.merge(listOf(listOf(IndexedWord("a", 1f))), cap = 10)
+        assertEquals(1, merged.words.size)
+    }
 }

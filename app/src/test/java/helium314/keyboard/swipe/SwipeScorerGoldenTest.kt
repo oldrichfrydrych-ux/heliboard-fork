@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
  * those numbers embody — the right word scores best, shape ignores translation and scale, location
  * falls as the path misses — stay pinned by `SwipeScorerTest`, which is where behaviour is argued.
  */
-class ScoreUnchangedTest {
+class SwipeScorerGoldenTest {
     /** h e y o l in a row, ten wide. */
     private val map = KeyMap(listOf(
         KeyRect(0, 0, 10, 10) to listOf("h"),

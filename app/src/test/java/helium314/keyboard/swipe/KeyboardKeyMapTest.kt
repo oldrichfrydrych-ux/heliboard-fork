@@ -98,4 +98,34 @@ class KeyboardKeyMapTest {
     @Test fun aKeyboardWithNoKeysGivesAnEmptyMap() {
         assertTrue(KeyboardKeyMap.of(keyboard()).centreOf('c') == null)
     }
+
+    /**
+     * Identity has to survive a shift, and this is the case that invalidated a measurement.
+     *
+     * `KeyboardLayoutSet` caches a **separate `Keyboard` instance per element**, and `ALPHABET`,
+     * `ALPHABET_AUTOMATIC_SHIFTED` and `ALPHABET_MANUAL_SHIFTED` are different elements that all
+     * allow gestures. So the instance alternates on every auto-capitalised sentence start — and the
+     * measurement that justified caching the ideal path lengths was taken on a fixture deliberately
+     * grouped by layout, where it never alternates. A miss costs more than the gate it replaces, so
+     * on a real keyboard the cache was a regression, not a gain.
+     *
+     * The geometry of the shift variants is identical, so keeping the previous key map when the
+     * geometry matches makes the identity stable and every cached length still valid.
+     */
+    @Test fun anIdenticalLayoutKeepsTheSameKeyMapAcrossKeyboardInstances() {
+        val lower = keyboard(key(0, 0, 10, 10, "h"), key(10, 0, 10, 10, "e"), key(20, 0, 10, 10, "y"))
+        val shifted = keyboard(key(0, 0, 10, 10, "h"), key(10, 0, 10, 10, "e"), key(20, 0, 10, 10, "y"))
+        val first = KeyboardKeyMap.of(lower)
+        assertSame(first, KeyboardKeyMap.of(shifted), "a shift variant threw away the key map")
+        assertSame(first, KeyboardKeyMap.of(lower), "and switching back threw it away again")
+    }
+
+    @Test fun aGenuinelyDifferentLayoutStillGetsItsOwnKeyMap() {
+        val narrow = keyboard(key(0, 0, 10, 10, "h"), key(10, 0, 10, 10, "e"), key(20, 0, 10, 10, "y"))
+        val moved = keyboard(key(0, 0, 10, 10, "h"), key(30, 0, 10, 10, "e"), key(60, 0, 10, 10, "y"))
+        val first = KeyboardKeyMap.of(narrow)
+        val second = KeyboardKeyMap.of(moved)
+        assertNotSame(first, second)
+        assertEquals(35f, second.centreOf('e')?.first)
+    }
 }
