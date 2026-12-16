@@ -121,8 +121,9 @@ private fun resolve(
  * [now] moved by [offset] — `+7d`, `-1w` — or null when the offset cannot be applied, which leaves
  * the caller to keep the placeholder as written.
  *
- * `Calendar`, not `java.time`: minSdk is 21. An amount too large for an `Int` is the null case,
- * not a clamp, because `{date+99999999999999d}` is a typo rather than a request.
+ * `Calendar`, not `java.time`: minSdk is 24, and `java.time` arrived in API 26, so it would need
+ * core library desugaring that this build does not enable. An amount too large for an `Int` is the
+ * null case, not a clamp, because `{date+99999999999999d}` is a typo rather than a request.
  */
 private fun shift(now: Date, offset: String): Date? {
     if (offset.isEmpty()) return now

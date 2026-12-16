@@ -80,7 +80,7 @@ object ThemeSlots {
         }
 
     /** Minutes since local midnight. Uses [Calendar] rather than `java.time`: core library
-     *  desugaring is off in this project, so `java.time` is unavailable at `minSdk 21` — the same
+     *  desugaring is off in this project, so `java.time` is unavailable at `minSdk 24` — the same
      *  reason upstream's `Log.kt` API-gates `LocalDateTime`. */
     fun currentMinuteOfDay(): Int {
         val now = Calendar.getInstance()
