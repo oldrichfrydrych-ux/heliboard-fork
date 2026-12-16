@@ -73,6 +73,15 @@ jobs:
       - name: Build with Gradle
         run: ./gradlew testRunTestsUnitTest -PtestBuildType=runTests -PskipNetworkTests
 
+      # Runs even when the suite is red, so one failure does not hide the other.
+      #
+      # Gated by app/lint-baseline.xml, which holds everything lint found before this step
+      # existed -- 78 errors, almost all upstream. A new error is not in the baseline and fails
+      # the build. See the lint block in app/build.gradle.kts.
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: ./gradlew lintOptimized
+
       - name: Archive reports for failed job
         uses: actions/upload-artifact@v6
         with:
