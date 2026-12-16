@@ -34,6 +34,39 @@ val SHARED_TEST_SRC = "src/sharedTest/java"
  * than failing the build, which means a CI APK can repeat a `versionCode`. Releases are cut
  * locally, so that is a worse number on a throwaway artifact, not a bad release.
  */
+/**
+ * Which ABIs the native decoder is built and packaged for.
+ *
+ * The phone this fork exists for is arm64, and so is every Android device sold for years; the
+ * other three are 1.3 MB of the APK that it can never load. Phase 0 measured all four at
+ * 1 722 205 B, of which 1 282 548 B is the three that go unused here.
+ *
+ * `-PallAbis` puts them back, for CI artifacts and for an emulator, which is usually x86_64.
+ */
+val ALL_ABIS = listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+val buildsEveryAbi = providers.gradleProperty("allAbis").isPresent
+
+/**
+ * The dictionaries the `optimized` APK keeps.
+ *
+ * Eighteen are bundled and they are two thirds of the APK -- 14 968 417 B compressed at phase 0,
+ * of which 12 233 225 B is the sixteen below. This build is installed on one phone, which types
+ * Czech and English; its Czech dictionary is imported rather than bundled, so the two English ones
+ * are the whole of what the assets need to carry.
+ *
+ * Nothing is deleted: the files stay in `assets/`, every other variant still ships all eighteen,
+ * and keeping one again is a line here rather than a `git revert`. The list of what to drop is
+ * read from the asset directory so that a dictionary added upstream is excluded by default rather
+ * than silently shipped.
+ */
+val KEPT_DICTIONARIES = setOf("main_en-US.dict", "main_en-GB.dict")
+val droppedDictionaries: List<String> = file("src/main/assets/dicts")
+    .listFiles { candidate -> candidate.isFile && candidate.name.endsWith(".dict") }
+    .orEmpty()
+    .map { it.name }
+    .filterNot { it in KEPT_DICTIONARIES }
+    .sorted()
+
 val VERSION_CODE_ANCHOR = "29d786b9"
 val VERSION_CODE_FLOOR = 4301
 val tactusVersionCode = VERSION_CODE_FLOOR + (runCatching {
@@ -59,7 +92,7 @@ android {
         versionName = "4.3-beta2"
         ndk {
             abiFilters.clear()
-            abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
+            abiFilters.addAll(if (buildsEveryAbi) ALL_ABIS else listOf("arm64-v8a"))
         }
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -158,6 +191,12 @@ android {
         }
 
         androidComponents.onVariants { variant: ApplicationVariant ->
+            if (variant.buildType == "optimized") {
+                // Two thirds of this APK is dictionaries for languages the one phone it goes on
+                // does not type. The files stay in `assets/`; every other variant still ships all
+                // eighteen.
+                variant.androidResources.ignoreAssetsPatterns = droppedDictionaries
+            }
             if (variant.buildType == "debug") {
                 // got a little too big for GitHub after some dependency upgrades, so we remove the largest dictionary
                 variant.androidResources.ignoreAssetsPatterns = listOf("main_ro.dict")
