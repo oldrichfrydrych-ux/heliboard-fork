@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,8 +53,13 @@ fun ExpanderScreen(
     val snippets = remember(refreshKey) { SnippetStore.getAll(ctx) }
     var enabled by remember(refreshKey) { mutableStateOf(SnippetStore.isEnabled(ctx)) }
     val unreadable = remember(refreshKey) { SnippetStore.isUnreadable(ctx) }
-    var selected: Snippet? by remember { mutableStateOf(null) }
-    var showAdd by remember { mutableStateOf(false) }
+    // Which dialog is open has to survive the activity being rebuilt -- a rotation, a theme
+    // change, a resize -- or a half-written snippet is thrown away without a word. The open
+    // snippet is held by its trigger rather than as a value, because a trigger is a String and
+    // needs no Saver, and because looking it up again is the right answer if it has gone.
+    var selectedTrigger: String? by rememberSaveable { mutableStateOf(null) }
+    val selected = selectedTrigger?.let { t -> snippets.firstOrNull { it.trigger == t } }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
 
     fun refresh() { refreshKey++ }
 
@@ -77,7 +83,7 @@ fun ExpanderScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { selected = snippet }
+                    .clickable { selectedTrigger = snippet.trigger }
                     .padding(vertical = 6.dp, horizontal = 16.dp)
             ) {
                 Column {
@@ -117,7 +123,7 @@ fun ExpanderScreen(
         )
     }
     if (selected != null) {
-        EditSnippetDialog(selected!!, onDismiss = { selected = null; refresh() })
+        EditSnippetDialog(selected, onDismiss = { selectedTrigger = null; refresh() })
     }
     if (showAdd) {
         EditSnippetDialog(Snippet("", ""), isNew = true, onDismiss = { showAdd = false; refresh() })
@@ -138,9 +144,12 @@ fun ExpanderScreen(
 @Composable
 private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    var trigger by remember { mutableStateOf(snippet.trigger) }
-    var expansion by remember { mutableStateOf(snippet.expansion) }
-    var mode by remember { mutableStateOf(snippet.mode) }
+    // Saveable, not plain remembered: these hold what the user has typed, and an activity rebuild
+    // used to drop all three. `mode` is an enum, which is Serializable and so goes in a Bundle as
+    // it is.
+    var trigger by rememberSaveable { mutableStateOf(snippet.trigger) }
+    var expansion by rememberSaveable { mutableStateOf(snippet.expansion) }
+    var mode by rememberSaveable { mutableStateOf(snippet.mode) }
 
     // the snippet being edited is not its own obstacle
     val others = remember { SnippetStore.getAll(ctx).filterNot { !isNew && it == snippet } }
