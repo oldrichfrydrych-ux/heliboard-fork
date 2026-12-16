@@ -10,6 +10,7 @@ import org.robolectric.RobolectricTestRunner
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -22,6 +23,7 @@ class SnippetStoreTest {
     @BeforeTest fun clearSnippets() {
         context.prefs().edit {
             remove("text_expander_snippets_json")
+            remove("text_expander_snippets_json_unreadable")
             remove("text_expander_enabled")
         }
     }
@@ -105,5 +107,65 @@ class SnippetStoreTest {
         SnippetStore.upsert(context, null, Snippet(";adr", "a"))
         SnippetStore.upsert(context, null, Snippet(";dk", "b"))
         assertTrue(SnippetStore.findCollisions(context).isEmpty())
+    }
+
+    // --- An unreadable store must not be written over -------------------------------------
+    //
+    // Reading used to fall back to an empty list, and the next write persisted that empty list.
+    // Every snippet the user had was then gone, with the only copy of them -- the string that
+    // failed to parse -- overwritten by the one new snippet. These say it cannot happen again.
+
+    private val truncated = """[{"trigger":";dk","expansion":"D"""
+
+    @Test fun jsonThatDoesNotParseLeavesTheStoreUnreadable() {
+        writeRaw(truncated)
+        assertTrue(SnippetStore.isUnreadable(context))
+    }
+
+    /** `ignoreUnknownKeys` covers unknown *keys*, not unknown enum *values*, so a mode written by
+     *  a later build is a hard parse failure and has to take the same route. */
+    @Test fun anUnknownTriggerModeLeavesTheStoreUnreadable() {
+        writeRaw("""[{"trigger":";dk","expansion":"a","mode":"ON_SECOND_TUESDAY"}]""")
+        assertTrue(SnippetStore.isUnreadable(context))
+    }
+
+    @Test fun readableJsonLeavesTheStoreReadable() {
+        writeRaw("""[{"trigger":";dk","expansion":"Děkuji"}]""")
+        assertFalse(SnippetStore.isUnreadable(context))
+    }
+
+    @Test fun anEmptyStoreIsNotUnreadable() {
+        assertFalse(SnippetStore.isUnreadable(context))
+    }
+
+    @Test fun upsertDoesNotOverwriteAStoreItCouldNotRead() {
+        writeRaw(truncated)
+        SnippetStore.upsert(context, null, Snippet(";new", "whatever"))
+        assertEquals(truncated, context.prefs().getString("text_expander_snippets_json", null))
+    }
+
+    @Test fun deleteDoesNotOverwriteAStoreItCouldNotRead() {
+        writeRaw(truncated)
+        SnippetStore.delete(context, Snippet(";dk", "Děkuji"))
+        assertEquals(truncated, context.prefs().getString("text_expander_snippets_json", null))
+    }
+
+    /** The string that failed is the user's only copy of their snippets, so it is kept where a
+     *  later build, or a person with a text editor, can still get at it. */
+    @Test fun unreadableJsonIsKeptUnderTheBackupKey() {
+        writeRaw(truncated)
+        SnippetStore.isUnreadable(context)
+        assertEquals(truncated, context.prefs().getString("text_expander_snippets_json_unreadable", null))
+    }
+
+    /** Once the store reads again -- restored from a backup, say -- writing has to work, and the
+     *  parked copy must not keep claiming otherwise. */
+    @Test fun aStoreThatBecomesReadableAgainCanBeWritten() {
+        writeRaw(truncated)
+        assertTrue(SnippetStore.isUnreadable(context))
+        writeRaw("""[{"trigger":";dk","expansion":"Děkuji"}]""")
+        assertFalse(SnippetStore.isUnreadable(context))
+        SnippetStore.upsert(context, null, Snippet(";adr", "my address"))
+        assertEquals(2, SnippetStore.getAll(context).size)
     }
 }
