@@ -4,7 +4,7 @@
 foreground service from `onWindowShown`, `specialUse` is accepted at targetSdk 37, and the walk ran
 protected from start to finish. The evidence is at the end, under *The answer*.
 
-Device: OnePlus CPH2493 (`adb-FQAUKJPJVOKZVW8H`), Android 16. App: `cz.olda.keyboard.debug`,
+Device: OnePlus CPH2493, Android 16. App: `cz.olda.keyboard.debug`,
 targetSdk 37, minSdk 21.
 
 ## What the service declares

@@ -23,7 +23,7 @@ the on-device fixtures "are both gone", and gated `DeviceFixtureWriterTest` and
 gone missing — `/.superpowers/` is git-ignored, so it is per-checkout and never survives a fresh
 clone. The data itself, `device-cs/gestures.json` and `index.bin` included, was sitting in a
 worktree's scratch directory the whole time. On 2026-12-08 it was copied out to
-`C:/Users/Oldas/AndroidStudioProjects/tactus-gesture-data/2026-11-29-swipe-decoder/` (146 files,
+`<projects>/tactus-gesture-data/2026-11-29-swipe-decoder/` (146 files,
 17 225 842 bytes, checksums verified), with a disarmed pointer parked beside it at
 `.superpowers/swipe-data-dir.txt.off`. Dropping the `.off` ungates both tests.
 
