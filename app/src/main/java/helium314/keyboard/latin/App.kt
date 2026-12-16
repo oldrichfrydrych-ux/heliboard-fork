@@ -15,6 +15,7 @@ import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.upgradeToolbarPrefs
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.joinAll
@@ -28,7 +29,23 @@ class App : Application() {
         val ctx: Context = this
         DebugFlags.init(this) // needed by several other inits, so do it first
 
-        val scope = CoroutineScope(Dispatchers.Default)
+        // The handler is what keeps the process's shared worker pool alive.
+        //
+        // Without one, an exception from any job below reaches the worker thread's
+        // UncaughtExceptionHandler. Under Robolectric that handler belongs to a sandbox that may
+        // already have been torn down and throws NPE itself, and the worker thread dies.
+        // `Dispatchers.Default` sizes its pool from the processor count, so on a four-core machine
+        // four such deaths empty it -- and every later `joinAll` below blocks forever. That is the
+        // CI hang: output stops about a minute into the suite and the job sits until GitHub's
+        // six-hour timeout kills it, leaving orphaned java processes. Reproduced on a 22-core
+        // machine with -PfourCores, which is in app/build.gradle.kts for exactly that purpose.
+        //
+        // It is not only a test concern. On a device the same exception would kill one of the
+        // process's shared Default workers for good, and nothing here needs that to happen:
+        // these jobs are init work whose failure is already survivable, since `launch` + `join`
+        // never rethrew it in the first place.
+        val failures = CoroutineExceptionHandler { _, t -> Log.w("App", "init job failed", t) }
+        val scope = CoroutineScope(Dispatchers.Default + failures)
         // other inits can be in parallel, except what depends on SubtypeSettings
         val jobs = listOf(
             scope.launch {
