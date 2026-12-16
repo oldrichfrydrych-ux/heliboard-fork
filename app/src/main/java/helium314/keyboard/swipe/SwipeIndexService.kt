@@ -88,15 +88,21 @@ class SwipeIndexService internal constructor(
     fun state(): SwipeBuildState = buildState
 
     /**
-     * What the current set of dictionaries hashes to: each file's name, length and modification
-     * time, sorted so the filesystem's order cannot change the answer.
+     * What the current set of dictionaries hashes to: each file's name, length and
+     * [DictionaryStamp], sorted so the filesystem's order cannot change the answer.
      *
-     * Cheap enough to compute on every start, and it moves whenever a dictionary is added, removed
-     * or replaced — which is the only kind of staleness that matters.
+     * Deliberately **not** the modification time. That is a property of the copy on disk rather
+     * than of the dictionary, and installing a build rewrites it on every bundled `.dict` -- which
+     * made each install look like a dictionary change and threw away a cached index that was still
+     * correct. The stamp hashes the file's header instead, so it moves when a dictionary is added,
+     * removed or replaced, which is the only kind of staleness that matters.
+     *
+     * Still cheap enough to compute on every start: a directory listing, a `stat` and a few
+     * hundred header bytes per dictionary.
      */
     fun fingerprint(): String {
         val listing = source.files()
-            .map { "${it.name}:${it.length()}:${it.lastModified()}" }
+            .map { "${it.name}:${it.length()}:${DictionaryStamp.of(it) ?: "-"}" }
             .sorted()
             .joinToString("|")
         val digest = MessageDigest.getInstance("SHA-256").digest(listing.toByteArray())
