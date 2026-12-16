@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+
+  What Android is allowed to take, on Android 12 and above. backup_rules.xml says the same for
+  Android 11 and below, and carries the reasoning; keep the two in step.
+
+  Both sections are spelled out. A section left out entirely means "everything", so omitting
+  `device-transfer` would hand a new phone the clipboard history and the learned dictionaries
+  during a direct transfer — the one case where there is no cloud and it is easy to assume the
+  rules do not apply.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="device_sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="device_sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>
