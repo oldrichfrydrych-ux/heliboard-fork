@@ -1,3 +1,17 @@
+# Tactus keyboard — a fork of HeliBoard
+
+This repository is a personal fork of [HeliBoard](https://github.com/Helium314/HeliBoard), built for
+one phone and not published anywhere. It adds a text expander, a Kotlin swipe decoder, extended
+theming and a few smaller features, each in its own package under
+`app/src/main/java/helium314/keyboard/`. Everything else is upstream's, including this README from
+the next heading down — it is kept close to the original so `git merge upstream/main` stays
+workable. See [CLAUDE.md](CLAUDE.md) for how the fork is built and what must not be changed.
+
+Licensed GPL-3.0, like the project it derives from. It adds no permissions: still no internet
+access, still fully offline.
+
+---
+
 # HeliBoard
 HeliBoard is a privacy-conscious and customizable open-source keyboard, based on AOSP / OpenBoard.
 Does not use internet permission, and thus is 100% offline.
