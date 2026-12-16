@@ -917,6 +917,10 @@ New dictionary:
     <!-- %s is an existing trigger that expands immediately -->
     <string name="expander_trigger_extends_immediate_error">“%s” expands immediately and this trigger starts with it, so “%s” would stop firing.</string>
     <string name="expander_collision_warning">Two snippets differ only in case. Triggers now ignore case, so one of them will never be used.</string>
+    <!-- Shown in the snippet editor when the trigger is already taken. %s is the other snippet's expansion -->
+    <string name="expander_duplicate_trigger_error">Another snippet already uses this trigger: “%s”. Edit that one, or pick a different trigger.</string>
+    <!-- Shown on the text expander screen when the stored snippets could not be read -->
+    <string name="expander_unreadable_warning">Your snippets could not be read, so none are shown. Nothing can be added or changed until that is fixed, so the stored text is not written over. A copy of it has been kept.</string>
     <!-- Content description of the toolbar key that opens the snippets panel. Named after
          ToolbarKey.SNIPPETS, which is how createToolbarKey looks it up. -->
     <string name="snippets">Snippets</string>
