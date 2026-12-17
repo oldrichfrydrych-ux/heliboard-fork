@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import androidx.core.graphics.toColorInt
 import helium314.keyboard.keyboard.ColorSetting
 import helium314.keyboard.keyboard.KeyboardTheme
+import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.serialization.Serializable
@@ -235,13 +236,15 @@ object KbThemeFile {
         // no schema key at all: this is somebody else's file, not a broken one of ours
         if (doc.schema == 0) return ImportResult.NotOurFormat
         if (doc.schema != SCHEMA) {
-            return ImportResult.Failed("this file is version ${doc.schema}; this build reads version $SCHEMA")
+            return ImportResult.Failed(
+                context.getString(R.string.theming_import_wrong_version, doc.schema, SCHEMA)
+            )
         }
         if (!doc.hasPayload()) {
-            return ImportResult.Failed("this file carries no theme")
+            return ImportResult.Failed(context.getString(R.string.theming_import_no_theme))
         }
         val colors = runCatching { colorsOf(doc) }.getOrNull()
-            ?: return ImportResult.Failed("a colour in the file is not a #RRGGBB or #AARRGGBB value")
+            ?: return ImportResult.Failed(context.getString(R.string.theming_import_bad_colour))
 
         // every failure is behind us; from here nothing can throw and leave half a theme
         val prefs = context.prefs()
