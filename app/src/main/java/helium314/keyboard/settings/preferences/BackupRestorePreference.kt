@@ -94,6 +94,21 @@ fun BackupRestorePreference(setting: Setting) {
     }
 }
 
+/**
+ * A relative file path as it goes into the backup.
+ *
+ * Zip entry names are separated by `/` by the format's own definition, whatever the host's
+ * `File.separator` is -- so this is the one point where a file path becomes an entry name, and it
+ * normalises. Everything downstream, [backupFilePatterns] included, then speaks `/` only.
+ *
+ * Without it the patterns had to use `File.separator`, because the write side matches them against
+ * a filesystem path while the restore side matches them against `ZipEntry.name`. On Android the
+ * two coincide and that worked; nowhere else does it, and there the list does not merely fail to
+ * match -- `"UserHistoryDictionary.*\UserHistoryDictionary..."` is an illegal escape, so building
+ * it throws `PatternSyntaxException`.
+ */
+private fun String.asZipEntryName() = replace(File.separatorChar, '/')
+
 @Composable
 private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLauncher<Intent, ActivityResult> {
     val ctx = LocalContext.current
@@ -104,7 +119,7 @@ private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLaun
         val filesPath = filesDir.path + File.separator
         val files = mutableListOf<File>()
         filesDir.walk().forEach { file ->
-            val path = file.path.replace(filesPath, "")
+            val path = file.path.replace(filesPath, "").asZipEntryName()
             if (file.isFile && backupFilePatterns.any { path.matches(it) })
                 files.add(file)
         }
@@ -112,7 +127,7 @@ private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLaun
         val protectedFilesPath = protectedFilesDir.path + File.separator
         val protectedFiles = mutableListOf<File>()
         protectedFilesDir.walk().forEach { file ->
-            val path = file.path.replace(protectedFilesPath, "")
+            val path = file.path.replace(protectedFilesPath, "").asZipEntryName()
             if (file.isFile && backupFilePatterns.any { path.matches(it) })
                 protectedFiles.add(file)
         }
@@ -124,14 +139,14 @@ private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLaun
                     val zipStream = ZipOutputStream(os)
                     files.forEach {
                         val fileStream = FileInputStream(it).buffered()
-                        zipStream.putNextEntry(ZipEntry(it.path.replace(filesPath, "")))
+                        zipStream.putNextEntry(ZipEntry(it.path.replace(filesPath, "").asZipEntryName()))
                         fileStream.copyTo(zipStream, 1024)
                         fileStream.close()
                         zipStream.closeEntry()
                     }
                     protectedFiles.forEach {
                         val fileStream = FileInputStream(it).buffered()
-                        zipStream.putNextEntry(ZipEntry(it.path.replace(protectedFilesDir.path, "unprotected")))
+                        zipStream.putNextEntry(ZipEntry(it.path.replace(protectedFilesDir.path, "unprotected").asZipEntryName()))
                         fileStream.copyTo(zipStream, 1024)
                         fileStream.close()
                         zipStream.closeEntry()
@@ -186,8 +201,8 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
                         LayoutUtilsCustom.onLayoutFileChanged()
                         Settings.getInstance().stopListener()
                         while (entry != null) {
-                            if (entry.name.startsWith("unprotected${File.separator}")) {
-                                val adjustedName = entry.name.substringAfter("unprotected${File.separator}")
+                            if (entry.name.startsWith("unprotected/")) {
+                                val adjustedName = entry.name.substringAfter("unprotected/")
                                 if (backupFilePatterns.any { adjustedName.matches(it) }) {
                                     if (!restoreEntryToDir(zip, deviceProtectedFilesDir, adjustedName)) {
                                         Log.w("AdvancedScreen", "skipping unsafe backup entry $adjustedName")
@@ -339,11 +354,11 @@ private fun restoreEntryToDir(zip: ZipInputStream, baseDir: File, entryName: Str
 private const val PREFS_FILE_NAME = "preferences.json"
 private const val PROTECTED_PREFS_FILE_NAME = "protected_preferences.json"
 
-private val backupFilePatterns by lazy { listOf(
-    "blacklists${File.separator}.*\\.txt".toRegex(),
-    "layouts${File.separator}.*${LayoutUtilsCustom.CUSTOM_LAYOUT_PREFIX}+\\..{0,4}".toRegex(), // can't expect a period at the end, as this would break restoring older backups
-    "dicts${File.separator}.*${File.separator}.*user\\.dict".toRegex(),
-    "UserHistoryDictionary.*${File.separator}UserHistoryDictionary.*\\.(body|header)".toRegex(),
+internal val backupFilePatterns by lazy { listOf(
+    "blacklists/.*\\.txt".toRegex(),
+    "layouts/.*${LayoutUtilsCustom.CUSTOM_LAYOUT_PREFIX}+\\..{0,4}".toRegex(), // can't expect a period at the end, as this would break restoring older backups
+    "dicts/.*/.*user\\.dict".toRegex(),
+    "UserHistoryDictionary.*/UserHistoryDictionary.*\\.(body|header)".toRegex(),
     "custom_background_image.*".toRegex(),
     "custom_font".toRegex(),
     "custom_emoji_font".toRegex(),
