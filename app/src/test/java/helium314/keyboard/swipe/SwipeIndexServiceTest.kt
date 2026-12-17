@@ -5,6 +5,7 @@ import java.io.File
 import java.util.concurrent.Executor
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -60,6 +61,36 @@ class SwipeIndexServiceTest {
         val before = service.fingerprint()
         file.writeText("a different length entirely")
         assertTrue(before != service.fingerprint())
+    }
+
+
+    /**
+     * The gate that keeps a keyboard appearance from starting the build service for nothing.
+     *
+     * The service has to enter the foreground within seconds of being started, so its notification
+     * is up before anything has looked at a fingerprint -- a start with no work to do flashed one
+     * to find that out. [SwipeIndexService.isUpToDate] is the cheap answer asked first.
+     */
+    @Test fun nothingIsUpToDateBeforeTheFirstBuild() {
+        val service = SwipeIndexService(FakeDictionaries(listOf(dict("main_cs", "one"))), cache(), now)
+        assertFalse(service.isUpToDate(), "claimed to be up to date with no index at all")
+    }
+
+    @Test fun aFinishedBuildIsUpToDate() {
+        val service = SwipeIndexService(FakeDictionaries(listOf(dict("main_cs", "one"))), cache(), now)
+        assertTrue(service.buildBlocking(), "the build did nothing, so there is nothing to assert")
+        assertTrue(service.isUpToDate(), "built, and still says the work is outstanding")
+    }
+
+    @Test fun aChangedDictionaryIsNotUpToDate() {
+        val file = dict("main_cs", "one")
+        val source = FakeDictionaries(listOf(file))
+        val service = SwipeIndexService(source, cache(), now)
+        service.buildBlocking()
+
+        source.files = listOf(file, dict("main_en", "two"))
+
+        assertFalse(service.isUpToDate(), "a dictionary was added and it still says it is current")
     }
 
     @Test fun theFingerprintChangesWhenADictionaryIsAddedOrRemoved() {
