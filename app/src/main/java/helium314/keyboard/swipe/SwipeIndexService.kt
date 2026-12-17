@@ -104,6 +104,24 @@ class SwipeIndexService internal constructor(
     }
 
     /**
+     * True when the vocabulary already matches the dictionaries on disk.
+     *
+     * Asked before the build service is started, because starting it is not free: the service has
+     * to enter the foreground within a few seconds of being started, so the notification is up
+     * before anything has looked at a fingerprint. A keyboard that shows with nothing to build
+     * flashed a notification to decide that.
+     *
+     * Only [fingerprint] and a field, no file contents, so it is safe on the thread that noticed
+     * the keyboard appearing -- the same cost [fingerprint] already documents as cheap enough to
+     * pay on every start.
+     *
+     * Fails open. If asking throws, the answer is "not up to date" and the build goes ahead: a
+     * wasted walk costs battery, a skipped one costs the user their swipe typing.
+     */
+    internal fun isUpToDate(): Boolean =
+        runCatching { current != null && builtFor == fingerprint() }.getOrDefault(false)
+
+    /**
      * One walk at a time.
      *
      * [buildBlocking] has two callers that know nothing about each other — the build service and

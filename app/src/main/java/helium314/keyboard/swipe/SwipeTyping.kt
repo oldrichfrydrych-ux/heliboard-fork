@@ -86,6 +86,11 @@ object SwipeTyping {
      * it was, rather than left without a vocabulary entirely.
      */
     private fun askForABuild(application: Context) {
+        // Asked here rather than inside the walk, because starting the service is not free: it
+        // must go foreground within seconds of the start, so the notification is up before
+        // anything has looked at a fingerprint. Only skip on a positive yes -- with no index
+        // service yet there is nothing to ask, and the old path is the safe answer.
+        if (service?.isUpToDate() == true) return
         if (!SwipeIndexBuildService.requestBuild(application)) service?.refresh()
     }
 
