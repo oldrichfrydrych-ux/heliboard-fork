@@ -31,17 +31,20 @@ object GestureAvailability {
     /**
      * Whether this build's own native gesture policy is compiled into `libjni_latinime.so`.
      *
-     * True, and a constant for the same reason as [BUILT_IN_ENGINE_PRESENT]: the routing then asks
-     * the right question already if a build ever ships without it. It is **not** the same question
-     * as [nativeCanDecodeGestures] — that one asks for the sideloaded library, and the two can
-     * never both be in the process.
+     * **False since the policy was archived** (`specs/2026-12-18-native-decoder-archive-design.md`).
+     * The decoder, its tests and its gtest build left the tree; `suggest/core` is upstream's again.
+     * The constant is kept rather than deleted along with everything else, because the routing it
+     * feeds — [SwipeEngineChoice.nativeMayBeCalled] — still has to ask whether a native call is safe
+     * at all, and answering that with a literal `false` at the call site would hide which question
+     * was being answered.
      *
-     * A constant can say the policy was compiled in; it cannot say the policy is the one registered
-     * at runtime. The factory refuses rather than guesses: if the sideloaded library is what got
-     * loaded, `setGestureSuggestPolicyFactoryMethod` was never ours to answer, and
-     * [SwipeEngineChoice.nativeMayBeCalled] takes `libraryPresent` for exactly that reason.
+     * The older comment here said a constant lets the routing "ask the right question already if a
+     * build ever ships without it". This is that build.
+     *
+     * It is **not** the same question as [nativeCanDecodeGestures] — that one asks for the
+     * sideloaded library, which is now the only native decoder there is.
      */
-    const val BUILT_IN_POLICY_PRESENT = true
+    const val BUILT_IN_POLICY_PRESENT = false
 
     /**
      * True when something can decode a gesture — this fork's decoder, or a sideloaded library.

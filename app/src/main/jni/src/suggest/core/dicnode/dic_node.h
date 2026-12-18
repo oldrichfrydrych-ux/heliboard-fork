@@ -62,7 +62,7 @@ struct DicNode_InputStateG {
     DicNode_InputStateG()
             : mNeedsToUpdateInputStateG(false), mPointerId(0), mInputIndex(0),
               mPrevCodePoint(0), mTerminalDiffCost(0.0f), mRawLength(0.0f),
-              mDoubleLetterLevel(NOT_A_DOUBLE_LETTER), mBranchIndex(0) {}
+              mDoubleLetterLevel(NOT_A_DOUBLE_LETTER) {}
 
     bool mNeedsToUpdateInputStateG;
     int mPointerId;
@@ -71,11 +71,6 @@ struct DicNode_InputStateG {
     float mTerminalDiffCost;
     float mRawLength;
     DoubleLetterLevel mDoubleLetterLevel;
-    // Which of several placements of this letter in a gesture stroke the caller means. Zero is the
-    // cheapest and the only one tap typing ever asks for, so every existing path is unaffected; a
-    // geometric beam that emits one child per placement sets it per child, and the gesture
-    // weighting reads it to decide which placement to charge for.
-    int mBranchIndex;
 };
 
 class DicNode {

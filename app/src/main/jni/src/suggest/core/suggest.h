@@ -60,11 +60,7 @@ class Suggest : public SuggestInterface {
     void expandCurrentDicNodes(DicTraverseSession *traverseSession) const;
     void processTerminalDicNode(DicTraverseSession *traverseSession, DicNode *dicNode) const;
     void processExpandedDicNode(DicTraverseSession *traverseSession, DicNode *dicNode) const;
-    // branchIndex: which of several placements of this letter in a gesture stroke the child stands
-    // for. Zero for tap typing and for any traversal that does not fan out, which is why both of
-    // these are defaulted and every existing call site is unchanged.
-    void weightChildNode(DicTraverseSession *traverseSession, DicNode *dicNode,
-            const int branchIndex = 0) const;
+    void weightChildNode(DicTraverseSession *traverseSession, DicNode *dicNode) const;
     void processDicNodeAsOmission(DicTraverseSession *traverseSession, DicNode *dicNode) const;
     void processDicNodeAsDigraph(DicTraverseSession *traverseSession, DicNode *dicNode) const;
     void processDicNodeAsTransposition(DicTraverseSession *traverseSession,
@@ -75,7 +71,7 @@ class Suggest : public SuggestInterface {
     void processDicNodeAsSubstitution(DicTraverseSession *traverseSession, DicNode *dicNode,
             DicNode *childDicNode) const;
     void processDicNodeAsMatch(DicTraverseSession *traverseSession,
-            DicNode *childDicNode, const int branchIndex = 0) const;
+            DicNode *childDicNode) const;
 
     static const int MIN_CONTINUOUS_SUGGESTION_INPUT_SIZE;
 

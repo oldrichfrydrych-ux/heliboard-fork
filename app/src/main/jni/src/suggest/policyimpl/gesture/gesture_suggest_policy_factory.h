@@ -18,7 +18,6 @@
 #define LATINIME_GESTURE_SUGGEST_POLICY_FACTORY_H
 
 #include "defines.h"
-#include "suggest/policyimpl/gesture/gesture_suggest_policy.h"
 
 namespace latinime {
 
@@ -32,13 +31,7 @@ class GestureSuggestPolicyFactory {
 
     static const SuggestPolicy *getGestureSuggestPolicy() {
         if (!sGestureSuggestFactoryMethod) {
-            // Tactus: this fork's own gesture policy, instead of upstream's 0. Nothing in this
-            // build ever calls the setter -- JniUtils loads this library only when the sideloaded
-            // one is absent, so the two never coexist and there is no race to lose. A fallback
-            // here rather than a self-registering static initialiser because Dictionary's
-            // constructor fetches the policy at construction time, and a static initialiser in an
-            // archive member nothing references may be dropped by the linker.
-            return GestureSuggestPolicy::getInstance();
+            return 0;
         }
         return sGestureSuggestFactoryMethod();
     }
