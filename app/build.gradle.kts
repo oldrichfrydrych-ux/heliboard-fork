@@ -253,6 +253,22 @@ android {
     namespace = "helium314.keyboard.latin"
     lint {
         abortOnError = true
+
+        // A baseline, so lint can gate without first demanding a cleanup that is not this fork's
+        // to do. Phase 0 counted 78 errors, 112 warnings and 2 hints; 77 of the errors are in
+        // upstream code -- 68 MissingTranslation on accessibility strings, 7
+        // LocalContextGetResourceValueCall, 2 RememberReturnType -- and exactly one is this
+        // fork's: RememberInComposition at theming/settings/ThemeEditorScreen.kt:72, where
+        // `remember { }` is used for a side effect on purpose and the comment there says why.
+        //
+        // Everything in the file is from before this was turned on. A new error is not in it and
+        // fails the build, which is the point. Delete an entry to make lint demand that one be
+        // fixed; regenerate the whole file only on purpose, never to make a red run go away.
+        baseline = file("lint-baseline.xml")
+
+        // The report belongs in CI output, not only in an HTML file nobody opens.
+        textReport = true
+        warningsAsErrors = false
     }
 }
 
