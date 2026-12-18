@@ -17,6 +17,61 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** Runs its action at most once, whatever the action does. A latch rather than a flag so a failed
  *  action does not reopen it: `onWindowShown` fires on every keyboard appearance, and a start the
  *  platform refuses must not be retried dozens of times an hour. */
+/**
+ * Whether a walk is running, and whether another was asked for while it was.
+ *
+ * The two have to move together, which is why this is one synchronized object rather than the two
+ * `AtomicBoolean`s it replaces. No pair of atomic operations makes "is a walk running, and if so
+ * remember that another is wanted" atomic against "is another wanted, and if not, stop running".
+ *
+ * The window that leaves: a request arriving after the loop took its last look at `walkAgain` but
+ * before `walking` went false still saw a walk running, so it folded itself into a walk that had
+ * already decided to stop, and nobody ever built it. Small window, and the only symptom is a
+ * vocabulary that stays stale until something else asks -- which is the kind of bug that is never
+ * reproduced on purpose and never fixed by accident.
+ */
+internal class WalkGate {
+    private var walking = false
+    private var walkAgain = false
+
+    /** True when a walk is running and this request has been folded into it, so the caller must
+     *  not start one of its own. False means there is no walk and the caller owns the work. */
+    @Synchronized fun foldIntoRunningWalk(): Boolean {
+        if (!walking) return false
+        walkAgain = true
+        return true
+    }
+
+    @Synchronized fun beginWalk() {
+        walking = true
+        walkAgain = false
+    }
+
+    /** True when the walk is over and nothing more was asked for; false to go round again. The
+     *  two outcomes are the only two ways `walking` ever goes false on the normal path, which is
+     *  what closes the window. */
+    @Synchronized fun finishWalk(): Boolean {
+        if (walkAgain) {
+            walkAgain = false
+            return false
+        }
+        walking = false
+        return true
+    }
+
+    /**
+     * After a failed walk: forget everything and let the next asker own the work.
+     *
+     * A request folded into a walk that then threw is dropped rather than retried. Going round
+     * again on a failure is how a broken dictionary becomes a loop that builds, fails and builds
+     * again; the next keyboard show or dictionary change asks afresh.
+     */
+    @Synchronized fun abandonWalk() {
+        walking = false
+        walkAgain = false
+    }
+}
+
 internal class Once {
     private val done = AtomicBoolean(false)
 
@@ -43,11 +98,9 @@ class SwipeIndexBuildService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    /** Set while this service's own thread is walking, so a second start does not disturb it. */
-    private val walking = AtomicBoolean(false)
-
-    /** A start that arrived mid-walk: the walk loops once more rather than losing the request. */
-    private val walkAgain = AtomicBoolean(false)
+    /** Whether a walk is running and whether another was asked for -- one object, because the two
+     *  only make sense moved together. See [WalkGate]. */
+    private val gate = WalkGate()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Foreground first, and within a few seconds of the start, or the platform kills us for
@@ -55,12 +108,14 @@ class SwipeIndexBuildService : Service() {
         // long as the fingerprint check takes; deciding first and going foreground afterwards
         // would race that deadline.
         val foreground = goForeground()
-        when (startFor(foreground, alreadyBuilding = walking.get())) {
+        // One call, not a read here and a write in the branch below: the asking and the folding
+        // have to be the same step, or a request can land on a walk that has already stopped.
+        val folded = gate.foldIntoRunningWalk()
+        when (startFor(foreground, alreadyBuilding = folded)) {
             Start.LET_THE_RUNNING_BUILD_FINISH -> {
                 // Emphatically not stopSelf(): that stops the service outright, taking the
                 // foreground status off a walk that has minutes to go, which is the one thing this
                 // service exists to prevent. The running walk stops the service when it is done.
-                walkAgain.set(true)
                 SwipeLog.info(TAG, "a walk is already running; folded this request into it")
             }
             Start.BUILD_AFTER_STOPPING -> {
@@ -82,18 +137,17 @@ class SwipeIndexBuildService : Service() {
     }
 
     private fun walk(stopWhenDone: Boolean) {
-        walking.set(true)
+        gate.beginWalk()
         Thread({
             try {
                 do {
-                    walkAgain.set(false)
                     val worked = SwipeTyping.buildNow()
                     SwipeLog.info(TAG, if (worked) "the index build finished" else "nothing to build")
-                } while (walkAgain.compareAndSet(true, false))
+                } while (!gate.finishWalk())
             } catch (t: Throwable) {
                 SwipeLog.error(TAG, "the index build failed", t)
+                gate.abandonWalk()
             } finally {
-                walking.set(false)
                 // Never outlive the work (the design's battery anti-goal). Already stopped on the
                 // unprotected path, where stopping is what made the walk safe to start at all.
                 if (stopWhenDone) stopSelf()
