@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings
 
-import helium314.keyboard.settings.preferences.backupFilePatterns
+import helium314.keyboard.backup.BackupContents
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.Test
@@ -37,7 +37,7 @@ class BackupZipEntryNameTest {
     @Test fun thePatternsMatchTheEntryNamesABackupContains() {
         namesABackupContains.forEach { name ->
             assertTrue(
-                backupFilePatterns.any { name.matches(it) },
+                BackupContents.everything.any { name.matches(it) },
                 "no backup pattern matches the entry name \"$name\"",
             )
         }

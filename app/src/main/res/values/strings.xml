@@ -1102,6 +1102,15 @@ New dictionary:
     <string name="spell_check_suggestions_summary">Show suggestions when selecting a word with red underline. Requires setting app as default spell checker.</string>
 
 
+    <!-- Tactus: the automatic backup (F1). In values/ only. These contain no word that differs
+         between American and British spelling, so the four en- variants would differ from this by
+         nothing at all; CLAUDE.md asks for them where a spelling actually diverges. -->
+    <string name="auto_backup_title">Automatic backup</string>
+    <string name="auto_backup_off">Off — tap to choose a folder</string>
+    <string name="auto_backup_waiting">Folder chosen; nothing written yet</string>
+    <string name="auto_backup_last">Last backup %1$s</string>
+    <string name="auto_backup_failed">Could not write a backup: %1$s</string>
+    <string name="auto_backup_contents">Settings, snippets, themes, layouts and fonts. Never learned words or clipboard history.</string>
     <!-- gesture data gathering, new strings for normal use should go above -->
 
     <!-- Title for screen to provide gesture data for library development

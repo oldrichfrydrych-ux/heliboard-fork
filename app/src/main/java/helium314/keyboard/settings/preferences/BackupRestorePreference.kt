@@ -24,6 +24,8 @@ import helium314.keyboard.latin.database.Database
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.ExecutorUtils
+import helium314.keyboard.backup.BackupContents
+import helium314.keyboard.backup.asZipEntryName
 import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.SubtypeSettings
@@ -94,20 +96,6 @@ fun BackupRestorePreference(setting: Setting) {
     }
 }
 
-/**
- * A relative file path as it goes into the backup.
- *
- * Zip entry names are separated by `/` by the format's own definition, whatever the host's
- * `File.separator` is -- so this is the one point where a file path becomes an entry name, and it
- * normalises. Everything downstream, [backupFilePatterns] included, then speaks `/` only.
- *
- * Without it the patterns had to use `File.separator`, because the write side matches them against
- * a filesystem path while the restore side matches them against `ZipEntry.name`. On Android the
- * two coincide and that worked; nowhere else does it, and there the list does not merely fail to
- * match -- `"UserHistoryDictionary.*\UserHistoryDictionary..."` is an illegal escape, so building
- * it throws `PatternSyntaxException`.
- */
-private fun String.asZipEntryName() = replace(File.separatorChar, '/')
 
 @Composable
 private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLauncher<Intent, ActivityResult> {
@@ -120,7 +108,7 @@ private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLaun
         val files = mutableListOf<File>()
         filesDir.walk().forEach { file ->
             val path = file.path.replace(filesPath, "").asZipEntryName()
-            if (file.isFile && backupFilePatterns.any { path.matches(it) })
+            if (file.isFile && BackupContents.everything.any { path.matches(it) })
                 files.add(file)
         }
         val protectedFilesDir = DeviceProtectedUtils.getFilesDir(ctx)
@@ -128,7 +116,7 @@ private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLaun
         val protectedFiles = mutableListOf<File>()
         protectedFilesDir.walk().forEach { file ->
             val path = file.path.replace(protectedFilesPath, "").asZipEntryName()
-            if (file.isFile && backupFilePatterns.any { path.matches(it) })
+            if (file.isFile && BackupContents.everything.any { path.matches(it) })
                 protectedFiles.add(file)
         }
         val wait = CountDownLatch(1)
@@ -203,13 +191,13 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
                         while (entry != null) {
                             if (entry.name.startsWith("unprotected/")) {
                                 val adjustedName = entry.name.substringAfter("unprotected/")
-                                if (backupFilePatterns.any { adjustedName.matches(it) }) {
+                                if (BackupContents.everything.any { adjustedName.matches(it) }) {
                                     if (!restoreEntryToDir(zip, deviceProtectedFilesDir, adjustedName)) {
                                         Log.w("AdvancedScreen", "skipping unsafe backup entry $adjustedName")
                                     }
                                 }
                                 anyMatch = true
-                            } else if (backupFilePatterns.any { entry.name.matches(it) }) {
+                            } else if (BackupContents.everything.any { entry.name.matches(it) }) {
                                 if (!restoreEntryToDir(zip, filesDir, entry.name)) {
                                     Log.w("AdvancedScreen", "skipping unsafe backup entry ${entry.name}")
                                 }
@@ -297,7 +285,11 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
 }
 
 @Suppress("UNCHECKED_CAST") // it is checked... but whatever (except string set, because can't check for that))
-private fun settingsToJsonStream(settings: Map<String?, Any?>, out: OutputStream) {
+// Tactus: internal rather than private, so backup/BackupWriter.kt can write the same preferences
+// JSON the manual backup writes. Three widened declarations is the whole hook; the alternative was
+// either a second serialiser in the fork, or lifting upstream's own writer out of an upstream file,
+// which would enlarge the very diff this fork is trying to keep small.
+internal fun settingsToJsonStream(settings: Map<String?, Any?>, out: OutputStream) {
     val booleans = settings.filter { it.key is String && it.value is Boolean } as Map<String, Boolean>
     val ints = settings.filter { it.key is String && it.value is Int } as Map<String, Int>
     val longs = settings.filter { it.key is String && it.value is Long } as Map<String, Long>
@@ -351,16 +343,6 @@ private fun restoreEntryToDir(zip: ZipInputStream, baseDir: File, entryName: Str
     return true
 }
 
-private const val PREFS_FILE_NAME = "preferences.json"
-private const val PROTECTED_PREFS_FILE_NAME = "protected_preferences.json"
+internal const val PREFS_FILE_NAME = "preferences.json"
+internal const val PROTECTED_PREFS_FILE_NAME = "protected_preferences.json"
 
-internal val backupFilePatterns by lazy { listOf(
-    "blacklists/.*\\.txt".toRegex(),
-    "layouts/.*${LayoutUtilsCustom.CUSTOM_LAYOUT_PREFIX}+\\..{0,4}".toRegex(), // can't expect a period at the end, as this would break restoring older backups
-    "dicts/.*/.*user\\.dict".toRegex(),
-    "UserHistoryDictionary.*/UserHistoryDictionary.*\\.(body|header)".toRegex(),
-    "custom_background_image.*".toRegex(),
-    "custom_font".toRegex(),
-    "custom_emoji_font".toRegex(),
-    "clipboard/.*".toRegex(),
-) }
