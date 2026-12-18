@@ -139,13 +139,29 @@ object DictionaryInfoUtils {
         return dictionaryFileName.substringAfter("_").substringBefore(".").constructLocale()
     }
 
+    /**
+     * Where a bundled dictionary lives inside the APK.
+     *
+     * Separated by `/`, not `File.separator`: this names an asset, and `AssetManager` separates
+     * asset paths with `/` on every platform. `File.separator` is `/` on Android, which makes the
+     * mistake invisible there and silently wrong anywhere else. [extractAssetsDictionary] then
+     * swallows the FileNotFoundException into a null and the keyboard comes up with no main
+     * dictionary, while [getAssetsDictionaryList] -- which lists the folder without joining
+     * anything to it -- keeps cheerfully answering all eighteen names.
+     *
+     * Two call sites had it wrong. One place that knows the answer is cheaper than remembering it
+     * twice.
+     */
+    fun assetsDictionaryPath(dictionaryFileName: String) =
+        "$ASSETS_DICTIONARY_FOLDER/$dictionaryFileName"
+
     // actually we could extract assets dicts to unprotected storage
     fun extractAssetsDictionary(dictionaryFileName: String, locale: Locale, context: Context): File? {
         val cacheDir = getCacheDirectoryForLocale(locale, context) ?: return null
         val targetFile = File(cacheDir, "${dictionaryFileName.substringBefore("_")}.dict")
         try {
             FileUtils.copyStreamToNewFile(
-                context.assets.open(ASSETS_DICTIONARY_FOLDER + File.separator + dictionaryFileName),
+                context.assets.open(assetsDictionaryPath(dictionaryFileName)),
                 targetFile
             )
         } catch (e: IOException) {
