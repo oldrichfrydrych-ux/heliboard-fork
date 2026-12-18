@@ -1111,6 +1111,22 @@ New dictionary:
     <string name="auto_backup_last">Last backup %1$s</string>
     <string name="auto_backup_failed">Could not write a backup: %1$s</string>
     <string name="auto_backup_contents">Settings, snippets, themes, layouts and fonts. Never learned words or clipboard history.</string>
+    <!-- Tactus: local typing statistics (F2). values/ only; none of these contains a word that
+         differs between American and British spelling. -->
+    <string name="typing_stats_title">Typing statistics</string>
+    <string name="typing_stats_explanation">Counts only, kept on this phone and never in a backup. No words or text are recorded. Nothing is counted in password fields or in incognito mode. Days older than 90 are dropped.</string>
+    <string name="typing_stats_window_7">7 days</string>
+    <string name="typing_stats_window_30">30 days</string>
+    <string name="typing_stats_window_90">90 days</string>
+    <string name="typing_stats_swipes">Swipes</string>
+    <string name="typing_stats_swipes_undone">Swipes undone at once</string>
+    <string name="typing_stats_words_typed">Words typed</string>
+    <string name="typing_stats_autocorrects_reverted">Autocorrections reverted</string>
+    <string name="typing_stats_snippets_expanded">Snippets expanded</string>
+    <string name="typing_stats_snippets_reverted">Snippets reverted</string>
+    <string name="typing_stats_empty">Nothing counted yet.</string>
+    <string name="typing_stats_delete">Delete all statistics</string>
+    <string name="typing_stats_delete_question">Delete every count kept on this phone? This cannot be undone.</string>
     <!-- gesture data gathering, new strings for normal use should go above -->
 
     <!-- Title for screen to provide gesture data for library development
