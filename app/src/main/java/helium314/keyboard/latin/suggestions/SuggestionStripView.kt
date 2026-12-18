@@ -452,7 +452,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         return showMoreSuggestions()
     }
 
-    private fun showMoreSuggestions(): Boolean {
+    // Not private since F5: a backspace straight after a gesture opens this through
+    // SuggestionStripViewAccessor. The body is unchanged, the guard below included -- it is what
+    // tells the caller there is nothing past the strip worth showing.
+    fun showMoreSuggestions(): Boolean {
         if (suggestedWords.size <= startIndexOfMoreSuggestions) {
             return false
         }

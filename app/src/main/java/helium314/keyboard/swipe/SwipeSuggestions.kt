@@ -67,7 +67,10 @@ object SwipeSuggestions {
         ngramContext: NgramContext,
         locale: Locale,
     ): SuggestionResults {
-        val results = SuggestionResults(CAPACITY, ngramContext, false)
+        // DECODE_WIDTH, not CAPACITY: the strip shows three but the panel behind it shows the rest,
+        // and SuggestionStripView.showMoreSuggestions declines when there is nothing past the strip.
+        // Truncating here is what made a backspace-for-alternatives impossible (F5).
+        val results = SuggestionResults(DECODE_WIDTH, ngramContext, false)
         val dictionary = SwipeDictionary(locale)
         for (candidate in candidates) {
             results.add(

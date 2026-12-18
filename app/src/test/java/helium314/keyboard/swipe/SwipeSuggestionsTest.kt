@@ -76,4 +76,35 @@ class SwipeSuggestionsTest {
         val results = SwipeSuggestions.resultsFrom(candidates("" to 0.5f), context, czech)
         assertEquals(1, results.size)
     }
+
+    // ------- F5: the candidates the strip has no room for -------
+
+    /**
+     * The alternatives have to exist before anything can show them.
+     *
+     * `SuggestionStripView.showMoreSuggestions` declines when there is nothing past the strip, and a
+     * gesture used to produce exactly three suggestions -- so the panel would have refused to open
+     * and F5 would have been a keystroke that did nothing. F3 already decodes eight and re-ranks all
+     * eight; this is the line that stopped throwing five of them away.
+     */
+    @Test fun everyDecodedCandidateBecomesASuggestion() {
+        val eight = (1..8).map { "slovo$it" to (1f - it / 20f) }.toTypedArray()
+
+        val results = SwipeSuggestions.resultsFrom(candidates(*eight), context, czech)
+
+        assertEquals(8, results.size, "the alternatives were thrown away: ${results.map { it.word }}")
+    }
+
+    /**
+     * And the strip must look exactly as it did. It shows a fixed three from
+     * `config_suggestions_count_in_strip` whatever it is given, so the extras are invisible until
+     * the user asks -- but the three it does show have to be the same three, in the same order.
+     */
+    @Test fun theFirstThreeAreUnchangedByTheWidening() {
+        val eight = (1..8).map { "slovo$it" to (1f - it / 20f) }.toTypedArray()
+
+        val words = SwipeSuggestions.resultsFrom(candidates(*eight), context, czech).map { it.word }
+
+        assertEquals(listOf("slovo1", "slovo2", "slovo3"), words.take(3))
+    }
 }
