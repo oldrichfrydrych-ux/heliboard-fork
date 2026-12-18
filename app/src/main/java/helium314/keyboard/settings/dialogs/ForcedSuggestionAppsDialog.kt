@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +45,8 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.AppsUtils
 import helium314.keyboard.latin.utils.dpToPx
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.settings.Setting
+import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.suggestionoverride.SuggestionOverride
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -153,4 +156,27 @@ fun ForcedSuggestionAppsDialog(onDismissRequest: () -> Unit) {
             }
         } }
     )
+}
+
+/**
+ * The settings row that opens [ForcedSuggestionAppsDialog] and shows how many apps are on the list.
+ *
+ * It lives here rather than inside the `Setting(...)` entry in upstream's `TextCorrectionScreen.kt`
+ * so that file keeps a one-line body and the next `git merge upstream/main` has less to conflict
+ * with — the fork's rule about shared files, see CLAUDE.md.
+ */
+@Composable
+fun ForcedSuggestionAppsPreference(setting: Setting) {
+    val ctx = LocalContext.current
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+    // Read during composition, so closing the dialog refreshes the count.
+    val chosen = SuggestionOverride.forcedApps(ctx.prefs()).size
+    Preference(
+        name = setting.title,
+        description = if (chosen == 0) setting.description
+            else stringResource(R.string.prefs_suggestion_override_apps_count, chosen),
+        onClick = { showDialog = true },
+    )
+    if (showDialog)
+        ForcedSuggestionAppsDialog { showDialog = false }
 }

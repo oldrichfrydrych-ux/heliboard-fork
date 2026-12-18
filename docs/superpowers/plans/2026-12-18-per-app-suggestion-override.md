@@ -433,6 +433,11 @@ Pick IDOS in *Force suggestions in these apps*. Suggestions appear in the statio
   in the design doc before anything else is built on it.
 - A password field in any app, IDOS included, still shows no suggestions.
 - An app not on the list that declined suggestions before still declines them.
+- **Dictionary learning now reaches listed apps.** `needsToLookupSuggestions()` also gates addition
+  to the user-history dictionary (`InputLogic.java:1831`), so type a nonsense word in a listed app
+  and check whether it is later offered in an ordinary field elsewhere. Expected: it is. This is not
+  a defect to fix, it is the documented consequence — see the design doc's section 2 — but it should
+  be seen once rather than discovered later.
 
 - [ ] **Step 5: Record the result**
 

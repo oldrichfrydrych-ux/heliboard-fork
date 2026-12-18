@@ -40,13 +40,25 @@ switch is indiscriminate; an app the user named by hand is not.
 
 Consequences of routing it this way rather than through the input type:
 
-- nothing else changes behaviour. `mShouldShowSuggestions` stays false, so
-  `RichInputConnection.java:744` keeps its sanity check on exactly the fields that need it.
+- `mShouldShowSuggestions` stays false, so `RichInputConnection.java:744` keeps its sanity check on
+  exactly the fields that need it. That is the point of going through the override flag.
+- **it is not only the suggestion strip.** `mOverrideShowingSuggestions` feeds
+  `needsToLookupSuggestions()`, and that same predicate gates three other things in `InputLogic`:
+  addition to the user-history dictionary (`:1831`), URL detection (`:1046`) and inline emoji search
+  (`:2939`). So listing an app opts that app's `NO_SUGGESTIONS` fields into **dictionary learning**
+  as well — words typed there will be learned and can later be suggested anywhere. For IDOS that is
+  arguably wanted (station names become suggestible), but it is the same for every other
+  `NO_SUGGESTIONS` field in a listed app, so do not list an app whose fields take one-off secrets.
+  The global switch has had this property all along; naming apps by hand narrows it rather than
+  widening it.
 - auto-capitalisation is unaffected. `AutoCapsOverride.widen` deliberately skips fields carrying
   `NO_SUGGESTIONS`, and it reads `ei.inputType` raw (`InputLogic.java:2186`), so station names stay
   uncapitalised. If that turns out to be wanted in IDOS it is a separate decision, not a side effect.
-- upstream files take **one hunk** in `SettingsValues.java` plus two one-liners in
-  `TextCorrectionScreen.kt`, the same footprint `AutoCapsOverride` already has there.
+- upstream files take **three hunks** in `SettingsValues.java` (import, the override expression, the
+  `rememberApp` call) plus **three** in `TextCorrectionScreen.kt` (two imports and a one-line
+  `Setting` entry whose body lives in `suggestionoverride`/`dialogs`, not in the screen). Comparable
+  to what `AutoCapsOverride` already costs there, but not the single hunk this document first
+  claimed.
 
 ## 3. The new module
 
@@ -140,6 +152,11 @@ Pure JVM, as `AutoCapsOverrideTest` is:
 switched back off**: suggestions appear in IDOS and nowhere they did not before. Also type a few
 stations and check the text is not mangled — that is the failure mode the global switch warns about,
 and the one thing this design does not change.
+
+Then check the second consequence in section 2 on the phone: type a nonsense word in a listed app's
+`NO_SUGGESTIONS` field, go to an ordinary text field in another app and start typing it. If it is
+offered, the user-history dictionary learned it — expected, and worth seeing once so the behaviour is
+not a surprise later.
 
 ## 9. Goals, non-goals
 
