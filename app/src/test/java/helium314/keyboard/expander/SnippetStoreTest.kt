@@ -167,6 +167,7 @@ class SnippetStoreTest {
         assertFalse(SnippetStore.isUnreadable(context))
         SnippetStore.upsert(context, null, Snippet(";adr", "my address"))
         assertEquals(2, SnippetStore.getAll(context).size)
+    }
     /**
      * The constraint the whole of F6 is shaped around.
      *
