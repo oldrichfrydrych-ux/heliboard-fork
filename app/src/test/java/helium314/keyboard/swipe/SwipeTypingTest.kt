@@ -7,7 +7,9 @@ import helium314.keyboard.latin.NgramContext
 import org.mockito.Mockito
 import java.util.Locale
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The seam between a gesture and whatever decodes it.
@@ -63,4 +65,59 @@ class SwipeTypingTest {
             )
         )
     }
+    /** A decoder that answers with fixed words and records what it was asked for. */
+    private class Fake(private val answers: List<SwipeCandidate>) : SwipeEngine {
+        var askedFor = -1
+        override fun decode(points: List<SwipePoint>, keyboard: Keyboard, max: Int): List<SwipeCandidate> {
+            askedFor = max
+            return answers
+        }
+    }
+
+    private val points = listOf(SwipePoint(5f, 5f, 0), SwipePoint(25f, 5f, 50))
+    private val cs = Locale.forLanguageTag("cs")
+
+    /**
+     * The regression this feature is one edit away from, for ever.
+     *
+     * Before F3 the decoder was asked for `CAPACITY` and returned `CAPACITY`, so re-ranking could
+     * only reshuffle three already-plausible words and could never surface the right word sitting
+     * fourth. Putting the truncation back before the re-rank turns the whole feature into a no-op
+     * that still passes every other test here.
+     */
+    @Test fun theDecoderIsAskedForMoreCandidatesThanTheStripShows() {
+        val fake = Fake(listOf(SwipeCandidate("hey", 0.9f)))
+
+        SwipeTyping.resultsWith(fake, points, board(), NgramContext.EMPTY_PREV_WORDS_INFO, cs)
+
+        assertEquals(SwipeSuggestions.DECODE_WIDTH, fake.askedFor)
+        assertTrue(
+            SwipeSuggestions.DECODE_WIDTH > SwipeSuggestions.CAPACITY,
+            "the decoder must be asked for more than the strip shows, or there is nothing to re-rank",
+        )
+    }
+
+    /**
+     * The assignment's promise: *bez kontextu musí být výsledek stejný jako dnes*.
+     *
+     * Asserted on the words **and the scores**, because the scores go downstream into
+     * `SuggestedWordInfo` and an ordering-only check would pass even if every number had moved.
+     */
+    @Test fun withoutContextTheWordsAndTheScoresAreUnchanged() {
+        val answers = listOf(
+            SwipeCandidate("hey", 0.92f),
+            SwipeCandidate("hello", 0.90f),
+            SwipeCandidate("he", 0.55f),
+        )
+        fun run(probability: (String) -> Int) = SwipeTyping.resultsWith(
+            Fake(answers), points, board(), NgramContext.EMPTY_PREV_WORDS_INFO, cs, probability,
+        )?.map { it.word to it.score }
+
+        val before = run { helium314.keyboard.latin.dictionary.Dictionary.NOT_A_PROBABILITY }
+        // A lookup that would reorder everything if the empty context did not stop it first.
+        val after = run { if (it == "he") 255 else 0 }
+
+        assertEquals(before, after, "an empty context still changed the result")
+    }
+
 }

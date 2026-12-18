@@ -36,6 +36,27 @@ object SwipeSuggestions {
     const val CAPACITY = 3
 
     /**
+     * How many the decoder is asked for, so context has something to re-rank.
+     *
+     * Asking for [CAPACITY] and re-ranking three already-plausible words cannot surface the right
+     * word sitting fourth, which is the case F3 exists for. Widening is nearly free: `max` only
+     * sizes the decoder's bounded best-of list (`SwipeDecoder` line 122), and the scoring loop runs
+     * over the whole surviving index either way, so nothing extra is scored. The new cost is one
+     * dictionary lookup per candidate.
+     *
+     * **Measured on the phone**, by `SwipeContextLookupOnDeviceTest`: eight lookups cost a median of
+     * 38us and a p95 of 49us per gesture on a OnePlus CPH2493 running Android 16, against a budget of
+     * 50 ms for a whole decode. That is a **tenth of a percent** of it, and sixteen would be about
+     * two tenths.
+     *
+     * So latency does not decide this number and there was never a trade-off to make here. What
+     * does decide it is quality: a wider pool gives context more chances to promote something odd,
+     * and there is no data on that until the counters from F2 have run. Eight stays, now for a
+     * measured reason rather than caution.
+     */
+    const val DECODE_WIDTH = 8
+
+    /**
      * A decoder score of `1f` becomes this. Large enough to sit far above the suppression
      * threshold, and small enough that nothing downstream mistakes it for a native engine's score.
      */

@@ -131,6 +131,17 @@ public interface DictionaryFacilitator {
             SettingsValuesForSuggestion settingsValuesForSuggestion, int sessionId,
             InputStyle inputStyle);
 
+
+    /**
+     * Tactus (F3): the probability of [word] after [ngramContext] from the main dictionary, or
+     * [Dictionary.NOT_A_PROBABILITY].
+     *
+     * Added because nothing on this interface returned a probability and the dictionaries
+     * themselves are unreachable -- dictionaryGroups and DictionaryGroup.mainDict are both private.
+     * The swipe decoder re-ranks its candidates with it.
+     */
+    int getNgramProbability(@NonNull NgramContext ngramContext, @NonNull String word);
+
     boolean isValidSpellingWord(final String word);
 
     boolean isValidSuggestionWord(final String word);
