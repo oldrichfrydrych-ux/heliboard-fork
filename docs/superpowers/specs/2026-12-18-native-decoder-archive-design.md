@@ -59,15 +59,23 @@ Six C++ test files in `app/src/main/jni/tests/suggest/policyimpl/gesture/`:
 `gesture_alignment_test.cpp`, `gesture_dominance_test.cpp`, `gesture_scoring_params_test.cpp`,
 `gesture_scoring_test.cpp`, `gesture_traversal_test.cpp`, `gesture_weighting_test.cpp`
 
-> **These six have never been compiled.** `LATIN_IME_CORE_TEST_FILES` in `NativeFileList.mk` is an
-> explicit list, not a wildcard, and it is **byte-identical to upstream** — as are
-> `HostUnitTests.mk` and `TargetUnitTests.mk`. No build in this repository has ever named them.
-> That is true whatever is decided here, and it is the one thing in this document I would call a
-> finding rather than an inventory.
+> **These six have a gtest build of their own**, which is why they are in no `.mk` file:
+> `app/src/main/jni/host/CMakeLists.txt` names all six, builds them for the **device** against the
+> NDK's googletest, and `host/run-tests.sh` pushes the binary and runs it over `adb`.
+> `LATIN_IME_CORE_TEST_FILES` is an explicit list and byte-identical to upstream, as are
+> `HostUnitTests.mk` and `TargetUnitTests.mk` — but that says nothing about these tests, because
+> they never went through that path.
+>
+> I had this backwards in the first version of this document and called it a finding. It was not;
+> `jni/host/` is a whole fork-new directory I had not looked in. It changes the work: the three
+> files in `app/src/main/jni/host/` (`CMakeLists.txt`, `README.md`, `run-tests.sh`) are fork-new and
+> go with the archive, and the tests being removed are live ones, not dead weight.
 
 Two Kotlin files in `app/src/androidTest/java/helium314/keyboard/swipe/`:
 `GesturePolicyAbTest.kt` (590 lines) and `NativeGesturePolicyRunner.kt` (171 lines) — the
 measurement harness that produced every figure above.
+
+The three files in `app/src/main/jni/host/` — the gtest build that exists only for those six tests.
 
 `SwipeDecodeOnDeviceTest.kt` and `SwipeIndexOnDeviceTest.kt` **stay**: neither mentions `POLICY`.
 
@@ -148,6 +156,21 @@ Three tests, red before the removal:
 `SwipeEngineChoiceTest.kt` (140 lines) mentions `POLICY` seven times; those tests are **reworked,
 not deleted**, since what they pin down about `AUTO` and `NATIVE` is unaffected.
 
+## What this does to `feat/gesture-omission`
+
+The assignment says not to touch that branch and to report on it, so: **archiving strands it.**
+
+Every file it changes is one the archive removes or reverts — `gesture_omission.h` (new),
+`gesture_scoring_params.cpp/.h`, `gesture_traversal.cpp`, `gesture_weighting.cpp/.h`,
+`gesture_omission_test.cpp` and `host/CMakeLists.txt`. After this lands it can only ever be merged
+into the archive branch, not into main, and a later `git merge main` into it would try to delete the
+very files it is built on.
+
+Nothing to do about that, and I am **not** deleting the branch. But it is a consequence worth
+knowing before rather than after: its own note already records CT_OMISSION as *six times over the
+latency budget*, so the branch was unlikely to land as it stands. The archive makes that permanent
+rather than merely likely.
+
 ## Done when
 
 - `git diff 10638635 -- app/src/main/jni/src/suggest/core/` is **empty**.
@@ -157,11 +180,8 @@ not deleted**, since what they pin down about `AUTO` and `NATIVE` is unaffected.
 - An archive branch exists, pushed, cut from main as it stands.
 - Swipe typing works on the phone under `AUTO`, checked by hand.
 
-## What I need from Olda
+## Answered
 
-1. **The confirmation itself** — archive, or keep and carry the eight files for now.
-2. **The archive branch's name.** I would use `archive/native-gesture-policy`, cut from main before
-   anything is removed, pushed to `origin` and never merged.
-3. Whether to keep the two retired design documents in place. I think yes.
-
-Nothing is removed until 1 is answered.
+Archive, confirmed by Olda on 2026-12-18. The branch is `archive/native-gesture-policy`, cut from
+main before anything is removed, pushed to `origin` and never merged. The two retired design
+documents stay where they are.
