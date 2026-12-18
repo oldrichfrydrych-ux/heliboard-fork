@@ -15,6 +15,7 @@ import java.util.EnumMap
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -195,6 +196,37 @@ class KbThemeFileTest {
     @Test fun aFileClaimingAFutureSchemaStopsTheCaller() {
         val result = KbThemeFile.decodeAndStore(context, """{"schema":9,"accent":"#FFFFFF"}""")
         assertTrue(result is KbThemeFile.ImportResult.Failed, "expected Failed, got $result")
+    }
+
+
+    /**
+     * The three refusal reasons live in strings.xml now, and [KbThemeFile.ImportResult.Failed]
+     * says its reason is meant to be shown to the user. A missing or mis-formatted string resource
+     * does not fail to compile: it surfaces as a literal "%1$d", or as a crash, in front of
+     * whoever was importing a theme.
+     */
+    @Test fun everyRefusalReasonIsASentenceAndNotATemplate() {
+        val reasons = listOf(
+            failure("""{"schema":9,"accent":"#FFFFFF"}""").reason,
+            failure("""{"schema":${KbThemeFile.SCHEMA}}""").reason,
+            failure(specExample.replace("#ECE9F5", "red")).reason,
+        )
+        reasons.forEach { reason ->
+            assertTrue(reason.isNotBlank(), "a refusal came back with no reason at all")
+            assertFalse(reason.contains('%'), "unformatted placeholder left in \"$reason\"")
+        }
+        assertEquals(reasons.distinct().size, reasons.size, "two refusals give the same reason")
+    }
+
+    /** The only one of the three that takes arguments, so the only one a positional-argument slip
+     *  can quietly reorder. */
+    @Test fun theVersionRefusalNamesTheFilesVersionAndThisBuilds() {
+        val reason = failure("""{"schema":9,"accent":"#FFFFFF"}""").reason
+        assertTrue(reason.contains("9"), "the file's version is missing from \"$reason\"")
+        assertTrue(
+            reason.contains(KbThemeFile.SCHEMA.toString()),
+            "this build's version is missing from \"$reason\"",
+        )
     }
 
     @Test fun importingTwiceDoesNotOverwriteTheFirst() {
