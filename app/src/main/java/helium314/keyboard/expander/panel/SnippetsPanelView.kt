@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView
 import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.expander.Snippet
 import helium314.keyboard.expander.SnippetStore
+import helium314.keyboard.expander.SnippetUsage
 import helium314.keyboard.expander.resolvePlaceholders
 import helium314.keyboard.keyboard.KeyboardActionListener
 import helium314.keyboard.keyboard.KeyboardElement
@@ -57,6 +58,11 @@ class SnippetsPanelView @JvmOverloads constructor(
     private var list: RecyclerView? = null
     private var placeholderView: TextView? = null
     private var headerView: TextView? = null
+
+    /** The folder the user has tapped, or empty for all of them. */
+    private var folder: String = ""
+    private var foldersScroll: View? = null
+    private var foldersRow: LinearLayout? = null
     private var adapter: SnippetsAdapter? = null
     private var latinIME: LatinIME? = null
     private var actionListener: KeyboardActionListener? = null
@@ -151,7 +157,11 @@ class SnippetsPanelView @JvmOverloads constructor(
         val latinIME = latinIME ?: return
         // What the user has already typed narrows the list, and is what a tap replaces.
         val query = latinIME.snippetQuery()
-        val snippets = SnippetStore.getAll(context)
+        // Every snippet, for resolving a nested {snippet:...} reference: a snippet in another folder
+        // still has to resolve, or filtering the list would quietly break the previews.
+        val all = SnippetStore.getAll(context)
+        fillFolders(all)
+        val snippets = SnippetPanel.ordered(SnippetPanel.inFolder(all, folder), SnippetUsage.read(context))
         // The snippet list so a nested `{snippet:…}` previews resolved rather than as itself. No
         // selection: a preview is drawn before the tap that would consume one.
         //
@@ -162,7 +172,7 @@ class SnippetsPanelView @JvmOverloads constructor(
         // same reason; this was the one resolving path that was not.
         val rows = try {
             SnippetPanel.rows(snippets, query) {
-                resolvePlaceholders(it, context, snippets = snippets)
+                resolvePlaceholders(it, context, snippets = all)
             }
         } catch (e: Throwable) {
             Log.e(TAG, "resolving a snippet preview failed; showing the list unresolved", e)
@@ -203,9 +213,41 @@ class SnippetsPanelView @JvmOverloads constructor(
         actionListener?.onPressKey(KeyCode.NOT_SPECIFIED, 0, 1, HapticEvent.KEY_PRESS)
     }
 
+    /**
+     * The chip row: "all" plus one chip per folder that exists.
+     *
+     * Rebuilt rather than diffed, because the list is a handful of folders and the panel is already
+     * redrawing every row around it. A folder that stops existing takes its chip with it, and if the
+     * chosen one is among them the list falls back to all of them rather than showing nothing.
+     */
+    private fun fillFolders(snippets: List<Snippet>) {
+        val row = foldersRow ?: return
+        val folders = SnippetPanel.folders(snippets)
+        if (folder.isNotEmpty() && folder !in folders) folder = ""
+        foldersScroll?.visibility = if (folders.isEmpty()) GONE else VISIBLE
+        row.removeAllViews()
+        if (folders.isEmpty()) return
+        for (name in listOf("") + folders) {
+            row.addView(folderChip(name))
+        }
+    }
+
+    private fun folderChip(name: String): View = TextView(context).apply {
+        text = if (name.isEmpty()) context.getString(R.string.snippets_panel_folder_all) else name
+        setPadding(CHIP_PADDING, CHIP_PADDING / 2, CHIP_PADDING, CHIP_PADDING / 2)
+        maxLines = 1
+        alpha = if (name == folder) 1f else 0.6f
+        setOnClickListener {
+            folder = name
+            fill()
+        }
+    }
+
     private fun findViews() {
         if (list != null) return
         headerView = findViewById(R.id.snippets_header)
+        foldersScroll = findViewById(R.id.snippets_folders_scroll)
+        foldersRow = findViewById(R.id.snippets_folders)
         placeholderView = findViewById(R.id.snippets_empty_view)
         list = findViewById(R.id.snippets_list)
     }
@@ -227,5 +269,8 @@ class SnippetsPanelView @JvmOverloads constructor(
 
     private companion object {
         private const val TAG = "SnippetsPanelView"
+
+        /** Enough that a chip is a comfortable tap target without the row eating a list entry. */
+        private const val CHIP_PADDING = 24
     }
 }

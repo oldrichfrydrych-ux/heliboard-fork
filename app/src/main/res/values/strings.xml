@@ -1453,4 +1453,10 @@ New dictionary:
     <string name="gesture_data_swipe_o_scope">Tool for visualizing gesture data: &lt;a href=%s&gt;Swipe-O-Scope&lt;/a&gt;</string>
 
     <!-- new strings should go above the section for gesture data gathering -->
+    <!-- Folder chip in the snippets panel that clears the filter and shows every snippet -->
+    <string name="snippets_panel_folder_all">All</string>
+    <!-- Optional label for a snippet, shown beside its abbreviation in the snippets panel -->
+    <string name="expander_name_hint">Name (optional)</string>
+    <!-- Optional group a snippet is filed under, used by the snippets panel filter -->
+    <string name="expander_folder_hint">Folder (optional)</string>
 </resources>

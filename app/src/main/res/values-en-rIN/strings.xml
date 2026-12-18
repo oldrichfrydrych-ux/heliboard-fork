@@ -117,4 +117,10 @@
     <string name="swipe_engine_native_missing">Sideloaded library only (not installed)</string>
     <string name="expander_duplicate_trigger_error">Another snippet already uses this trigger: “%s”. Edit that one, or pick a different trigger.</string>
     <string name="expander_unreadable_warning">Your snippets could not be read, so none are shown. Nothing can be added or changed until that is fixed, so the stored text is not written over. A copy of it has been kept.</string>
+    <!-- Folder chip in the snippets panel that clears the filter and shows every snippet -->
+    <string name="snippets_panel_folder_all">All</string>
+    <!-- Optional label for a snippet, shown beside its abbreviation in the snippets panel -->
+    <string name="expander_name_hint">Name (optional)</string>
+    <!-- Optional group a snippet is filed under, used by the snippets panel filter -->
+    <string name="expander_folder_hint">Folder (optional)</string>
 </resources>

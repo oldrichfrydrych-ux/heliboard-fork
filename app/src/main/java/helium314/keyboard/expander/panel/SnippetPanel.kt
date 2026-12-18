@@ -5,6 +5,7 @@ import helium314.keyboard.expander.CURSOR_MARKER
 import helium314.keyboard.expander.ExpanderEngine
 import helium314.keyboard.expander.ImmediateExpansion
 import helium314.keyboard.expander.Snippet
+import helium314.keyboard.expander.Usage
 
 /** One row of the snippets panel: the snippet itself, and the single line of text shown under
  *  its trigger. */
@@ -44,6 +45,31 @@ object SnippetPanel {
             .takeLast(QUERY_MAX_CHARS)
             .toString()
     }
+
+    /**
+     * Most used first, then most recently used, then the trigger.
+     *
+     * The last tie-break is not decoration. A fresh install has every count at zero, so without it
+     * the order would come from whatever the map happened to iterate and the list would shuffle
+     * between openings for no reason the user could see.
+     *
+     * Counts are looked up by the lowercased trigger, because that is how [SnippetUsage] files them
+     * and how matching compares them.
+     */
+    fun ordered(snippets: List<Snippet>, usage: Map<String, Usage>): List<Snippet> =
+        snippets.sortedWith(
+            compareByDescending<Snippet> { usage[it.trigger.lowercase()]?.count ?: 0 }
+                .thenByDescending { usage[it.trigger.lowercase()]?.lastUsed ?: 0L }
+                .thenBy { it.trigger.lowercase() }
+        )
+
+    /** Only one folder's snippets, or all of them when no folder is chosen. */
+    fun inFolder(snippets: List<Snippet>, folder: String): List<Snippet> =
+        if (folder.isEmpty()) snippets else snippets.filter { it.folder == folder }
+
+    /** The folders the chip row offers: the ones that exist, sorted, without the blank one. */
+    fun folders(snippets: List<Snippet>): List<String> =
+        snippets.map { it.folder }.filter { it.isNotEmpty() }.distinct().sorted()
 
     /** The snippets to list for [query], in the order given, each with its preview resolved. */
     fun rows(snippets: List<Snippet>, query: String, resolve: (String) -> String): List<PanelRow> =

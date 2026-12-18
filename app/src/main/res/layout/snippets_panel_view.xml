@@ -24,6 +24,25 @@
         android:maxLines="1"
         android:visibility="gone"/>
 
+    <!-- The folder chips. The panel has no text field on purpose, because one inside the keyboard
+         cannot be typed into without the keyboard it replaced, so a folder is chosen by tapping
+         rather than by typing. Gone when nobody uses folders, which is the common case. -->
+    <HorizontalScrollView
+        android:id="@+id/snippets_folders_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/snippets_folders"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="6dp"
+            android:orientation="horizontal"/>
+
+    </HorizontalScrollView>
+
     <!-- 0dp plus weight: the list takes whatever the header and the bottom row leave, so adding
          the header cannot push the bottom row off the panel. -->
     <FrameLayout
