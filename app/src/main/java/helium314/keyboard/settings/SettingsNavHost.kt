@@ -21,6 +21,7 @@ import helium314.keyboard.settings.screens.AdvancedSettingsScreen
 import helium314.keyboard.settings.screens.AppearanceScreen
 import helium314.keyboard.settings.screens.ColorsScreen
 import helium314.keyboard.settings.screens.DebugScreen
+import helium314.keyboard.stats.TypingStatsScreen
 import helium314.keyboard.settings.screens.DictionaryScreen
 import helium314.keyboard.settings.screens.ExpanderScreen
 import helium314.keyboard.theming.settings.ThemeEditorScreen
@@ -109,6 +110,10 @@ fun SettingsNavHost(
         composable(SettingsDestination.Advanced) {
             AdvancedSettingsScreen(onClickBack = ::goBack)
         }
+        // Tactus: the local typing statistics (F2).
+        composable(SettingsDestination.TypingStats) {
+            TypingStatsScreen(onClickBack = ::goBack)
+        }
         composable(SettingsDestination.Debug) {
             DebugScreen(onClickBack = ::goBack)
         }
@@ -165,6 +170,9 @@ object SettingsDestination {
     const val DataReview = "data_review" // remove when data gathering phase is done (end of 2026 latest)
     const val Advanced = "advanced"
     const val Debug = "debug"
+
+    /** Tactus: the local typing statistics (F2). */
+    const val TypingStats = "typing_stats"
     const val Appearance = "appearance"
     const val Colors = "colors/"
     const val ColorsNight = "colors_night/"

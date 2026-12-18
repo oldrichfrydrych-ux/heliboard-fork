@@ -3,6 +3,7 @@ package helium314.keyboard.expander
 
 import android.content.Context
 import helium314.keyboard.latin.RichInputConnection
+import helium314.keyboard.stats.TypingStats
 import helium314.keyboard.expander.panel.SnippetPanel
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.Log
@@ -44,6 +45,8 @@ object TextExpanderController {
     private var lastExpansion: LastExpansion? = null
 
     private fun remember(trigger: String, inserted: String, cursorOffsetFromEnd: Int?) {
+        // All three expansion paths come through here, so one line is one count per expansion.
+        TypingStats.onSnippetExpanded()
         lastExpansion = LastExpansion(
             trigger = trigger,
             inserted = inserted,
@@ -103,6 +106,7 @@ object TextExpanderController {
                 false
             } else {
                 performRevert(connection, revert)
+                TypingStats.onSnippetReverted()
                 true
             }
         } catch (e: Throwable) {
