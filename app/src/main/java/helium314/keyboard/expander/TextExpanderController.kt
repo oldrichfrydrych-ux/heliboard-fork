@@ -43,7 +43,23 @@ object TextExpanderController {
      */
     private var lastExpansion: LastExpansion? = null
 
-    private fun remember(trigger: String, inserted: String, cursorOffsetFromEnd: Int?) {
+    /**
+     * @param trigger what was replaced, which is not always the snippet's trigger: the panel path
+     *   replaces the query the user had typed, and the separator path replaces the trigger *plus*
+     *   the separator. It is the right thing for a revert and the wrong thing to count by.
+     * @param used the snippet's own trigger, for [SnippetUsage]. Separate for exactly that reason --
+     *   counting by [trigger] would file panel insertions under whatever was half-typed and
+     *   separator expansions under `;adr ` rather than `;adr`.
+     */
+    private fun remember(
+        context: Context,
+        trigger: String,
+        used: String,
+        inserted: String,
+        cursorOffsetFromEnd: Int?,
+    ) {
+        SnippetUsage.onExpanded(used)
+        SnippetUsage.flushIfDue(context)
         lastExpansion = LastExpansion(
             trigger = trigger,
             inserted = inserted,
@@ -185,7 +201,7 @@ object TextExpanderController {
         } else {
             val length = found.composingToReplace + found.committedToReplace
             val typed = connection.getTextBeforeCursor(length, 0)?.toString() ?: ""
-            remember(typed, found.text, found.cursorOffsetFromEnd)
+            remember(context, typed, typed, found.text, found.cursorOffsetFromEnd)
         }
         found
     } catch (e: Throwable) {
@@ -251,7 +267,9 @@ object TextExpanderController {
         // commit nothing in its place: the wrapped text destroyed by the feature meant to undo the
         // wrap. With neither, reverting simply removes the insertion, which is right.
         remember(
+            context,
             selected?.toString()?.ifEmpty { query } ?: query,
+            snippet.trigger,
             insertion.text,
             insertion.cursorOffsetFromEnd,
         )
@@ -324,7 +342,7 @@ object TextExpanderController {
         // the cursor is moved only when the offset is positive, and then it lands one further
         // back than the expansion says, because the separator was re-inserted after it
         val offsetInInserted = if (offsetInExpansion != null && offsetInExpansion > 0) offsetInExpansion + 1 else null
-        remember(typedTrigger + separator, expansion.text + separator, offsetInInserted)
+        remember(context, typedTrigger + separator, typedTrigger, expansion.text + separator, offsetInInserted)
 
         connection.deleteTextBeforeCursor(triggerLength + 1) // the trigger plus the separator
         connection.commitText(expansion.text + separator, 1)

@@ -94,10 +94,15 @@ object SnippetStore {
         if (original != null) list.remove(original)
         list.removeAll { it.trigger.equals(updated.trigger, ignoreCase = true) }
         list.add(updated)
+        // A renamed trigger takes its history with it. Losing it would quietly punish tidying up,
+        // and the panel's order would lie for weeks afterwards.
+        if (original != null && !original.trigger.equals(updated.trigger, ignoreCase = true))
+            SnippetUsage.rename(context, original.trigger, updated.trigger)
         saveAll(context, list.sortedBy { it.trigger.lowercase() })
     }
 
     fun delete(context: Context, snippet: Snippet) {
+        SnippetUsage.forget(context, snippet.trigger)
         saveAll(context, getAll(context).filterNot { it == snippet })
     }
 }

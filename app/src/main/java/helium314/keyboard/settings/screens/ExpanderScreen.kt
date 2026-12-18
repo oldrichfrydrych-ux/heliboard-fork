@@ -124,6 +124,8 @@ private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismis
     var trigger by remember { mutableStateOf(snippet.trigger) }
     var expansion by remember { mutableStateOf(snippet.expansion) }
     var mode by remember { mutableStateOf(snippet.mode) }
+    var name by remember { mutableStateOf(snippet.name) }
+    var folder by remember { mutableStateOf(snippet.folder) }
 
     // the snippet being edited is not its own obstacle
     val others = remember { SnippetStore.getAll(ctx).filterNot { !isNew && it == snippet } }
@@ -153,7 +155,11 @@ private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismis
     }
 
     fun save() {
-        SnippetStore.upsert(ctx, original = if (isNew) null else snippet, Snippet(trimmed, expansion, mode))
+        SnippetStore.upsert(
+            ctx,
+            original = if (isNew) null else snippet,
+            Snippet(trimmed, expansion, mode, name = name.trim(), folder = folder.trim()),
+        )
     }
 
     ThreeButtonAlertDialog(
@@ -179,6 +185,22 @@ private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismis
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.expander_expansion_hint)) },
                     keyboardActions = KeyboardActions { if (trigger.isNotBlank() && expansion.isNotBlank() && error == null) { save(); onDismiss() } }
+                )
+                // Both optional, and both only ever shown in the panel: a snippet with neither
+                // behaves exactly as it did before this feature.
+                TextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.expander_name_hint)) },
+                )
+                TextField(
+                    value = folder,
+                    onValueChange = { folder = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.expander_folder_hint)) },
                 )
                 Text(
                     stringResource(R.string.expander_placeholder_help),

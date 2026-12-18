@@ -82,7 +82,12 @@ class SnippetsAdapter(
 
         fun setContent(row: PanelRow) {
             itemView.tag = row.snippet
-            triggerView.text = row.snippet.trigger
+            // The name is shown beside the trigger, never instead of it: the trigger is what has to
+            // be typed, and hiding it behind a friendly label would make the panel useless for
+            // learning one's own snippets.
+            triggerView.text =
+                if (row.snippet.name.isEmpty()) row.snippet.trigger
+                else "${row.snippet.name}  ${row.snippet.trigger}"
             previewView.text = row.preview
             previewView.visibility = if (row.preview.isEmpty()) View.GONE else View.VISIBLE
         }

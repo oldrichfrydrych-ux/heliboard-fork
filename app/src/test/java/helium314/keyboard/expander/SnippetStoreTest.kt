@@ -106,4 +106,28 @@ class SnippetStoreTest {
         SnippetStore.upsert(context, null, Snippet(";dk", "b"))
         assertTrue(SnippetStore.findCollisions(context).isEmpty())
     }
+
+    /**
+     * The constraint the whole of F6 is shaped around.
+     *
+     * Every snippet lives in one JSON string in one preference, so counting a use inside `Snippet`
+     * would re-serialise all of them on every expansion -- and invalidate the snapshot cache the
+     * immediate-trigger gate reads on every keystroke, and set off the change listener F1's
+     * automatic backup schedules from. The key is spelled out rather than imported: what this
+     * guards is the stored string, not a constant someone could rename alongside the bug.
+     */
+    @Test fun recordingUsageDoesNotWriteTheSnippetStore() {
+        SnippetStore.upsert(context, null, Snippet(trigger = ";adr", expansion = "Nová 1"))
+        val before = context.prefs().getString("text_expander_snippets_json", null)
+
+        repeat(20) { SnippetUsage.onExpanded(";adr") }
+        SnippetUsage.flushIfDue(context, now = 10_000_000)
+
+        assertEquals(
+            before,
+            context.prefs().getString("text_expander_snippets_json", null),
+            "using a snippet rewrote every snippet the user owns",
+        )
+        SnippetUsage.resetForTest()
+    }
 }

@@ -32,4 +32,13 @@ data class Snippet(
     val trigger: String,
     val expansion: String,
     val mode: TriggerMode = TriggerMode.ON_DELIMITER,
+    /**
+     * What to call it in the panel, or empty for none.
+     *
+     * Shown beside the trigger, never instead of it: the trigger is what has to be typed, and hiding
+     * it behind a friendly label would make the panel useless for learning one's own snippets.
+     */
+    val name: String = "",
+    /** The group it is filed under in the panel, or empty for none. */
+    val folder: String = "",
 )
