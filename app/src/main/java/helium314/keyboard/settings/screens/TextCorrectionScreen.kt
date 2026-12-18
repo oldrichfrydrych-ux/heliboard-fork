@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import helium314.keyboard.autocaps.AutoCapsOverride
+import helium314.keyboard.suggestionoverride.SuggestionOverride
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.permissions.PermissionsUtil
@@ -38,6 +39,7 @@ import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.settings.SettingsWithoutKey
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
+import helium314.keyboard.settings.dialogs.ForcedSuggestionAppsDialog
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.SwitchPreference
@@ -85,6 +87,7 @@ fun TextCorrectionScreen(
         if (suggestionsEnabled) Settings.PREF_ALWAYS_SHOW_SUGGESTIONS else null,
         if (suggestionsEnabled && prefs.getBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS))
             Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT else null,
+        if (suggestionsEnabled) SuggestionOverride.PREF_FORCED_APPS else null,
         if (suggestionsEnabled) Settings.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER else null,
         if (suggestionsEnabled || autocorrectEnabled) Settings.PREF_SUGGEST_EMOJIS else null,
         if (suggestionsEnabled || autocorrectEnabled) Settings.PREF_INLINE_EMOJI_SEARCH else null,
@@ -205,6 +208,22 @@ fun createCorrectionSettings(context: Context) = listOf(
         R.string.prefs_always_show_suggestions_except_web_text, R.string.prefs_always_show_suggestions_except_web_text_summary
     ) {
         SwitchPreference(it, Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT)
+    },
+    Setting(context, SuggestionOverride.PREF_FORCED_APPS,
+        R.string.prefs_suggestion_override_apps, R.string.prefs_suggestion_override_apps_summary
+    ) { setting ->
+        val ctx = LocalContext.current
+        var showDialog by rememberSaveable { mutableStateOf(false) }
+        // Read during composition, so closing the dialog refreshes the count.
+        val chosen = SuggestionOverride.forcedApps(ctx.prefs()).size
+        Preference(
+            name = setting.title,
+            description = if (chosen == 0) setting.description
+                else stringResource(R.string.prefs_suggestion_override_apps_count, chosen),
+            onClick = { showDialog = true },
+        )
+        if (showDialog)
+            ForcedSuggestionAppsDialog { showDialog = false }
     },
     Setting(context, Settings.PREF_KEY_USE_PERSONALIZED_DICTS,
         R.string.use_personalized_dicts, R.string.use_personalized_dicts_summary
