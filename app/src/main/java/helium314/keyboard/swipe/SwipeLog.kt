@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.swipe
 
+import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.utils.Log
 
 /**
@@ -21,6 +22,24 @@ internal object SwipeLog {
     fun info(tag: String, message: String) {
         try {
             Log.i(tag, message)
+        } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * For what is worth saying on every decode, which is nothing at all unless someone is looking.
+     *
+     * Two of these ran per gesture, and the second one is not free: building the message calls
+     * `state()`. The message is a lambda so that an unwatched build does not pay for a string
+     * nobody reads.
+     *
+     * Gated on the debug-mode *setting*, not the build type, because the person who needs these
+     * lines is whoever turned that setting on to find out why a swipe did nothing.
+     */
+    fun debug(tag: String, message: () -> String) {
+        if (!DebugFlags.DEBUG_ENABLED) return
+        try {
+            Log.d(tag, message())
         } catch (_: Throwable) {
         }
     }

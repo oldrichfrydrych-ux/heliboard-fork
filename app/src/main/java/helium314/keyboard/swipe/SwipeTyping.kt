@@ -158,11 +158,10 @@ object SwipeTyping {
         //
         // No decoded text here, ever: logcat is readable by anyone with adb, and what someone typed
         // is theirs. Counts and states only.
-        SwipeLog.info(
-            TAG,
+        SwipeLog.debug(TAG) {
             "gesture: engine=${choice.stored} nativeAnswered=$nativeAnswered" +
-                " builtInAnswers=$builtInAnswers state=${state()} locale=$locale",
-        )
+                " builtInAnswers=$builtInAnswers state=${state()} locale=$locale"
+        }
         if (!builtInAnswers) return null
         val pointers = composedData.mInputPointers
         val points = GesturePoints.pointsFrom(
@@ -172,7 +171,7 @@ object SwipeTyping {
         val results = resultsWith(builtIn, points, keyboard, ngramContext, locale)
         // How many candidates survived, not which: a count says whether the decoder had anything,
         // and "nothing" is the answer we keep failing to distinguish from "never ran".
-        SwipeLog.info(TAG, "gesture: builtIn offered ${results?.size ?: 0} from ${points.size} points")
+        SwipeLog.debug(TAG) { "gesture: builtIn offered ${results?.size ?: 0} from ${points.size} points" }
         return results
     }
 
