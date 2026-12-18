@@ -328,4 +328,15 @@ tasks.withType<Test>().configureEach {
     // fa800387, before the settings-UI work, so this is not something that change introduced.
     // The cost is a JVM start per class -- the theming package goes from hanging to 1m49s.
     forkEvery = 1
+
+    // Reproduces the CI hang on a machine with more cores than a runner.
+    //
+    // `Dispatchers.Default` sizes its pool from `availableProcessors`. A GitHub runner has four,
+    // and the suite used to kill all four workers and then block forever in
+    // `App.onCreate`'s `runBlocking { jobs.joinAll() }` -- six hours, until the job timed out.
+    // A 22-core machine kept replacing the dead workers and finished in eight minutes, so the
+    // hang was invisible here. `-PfourCores` makes the test JVM report four, which reproduced it
+    // in twenty minutes and made the fix (a CoroutineExceptionHandler in App.onCreate) testable
+    // without pushing to CI. Keep it: the next pool-starvation bug will need it too.
+    if (providers.gradleProperty("fourCores").isPresent) jvmArgs("-XX:ActiveProcessorCount=4")
 }

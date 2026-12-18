@@ -104,8 +104,12 @@ step. Putting the debug keystore into GitHub Secrets would make the CI artifact 
 deliberately **not** done: this repository is public.
 
 `build-test-auto.yml` runs the unit suite with
-`-PtestBuildType=runTests -PskipNetworkTests`; a green run there is four known failures, the
-Robolectric-asset `ParserTest` cases, not zero.
+`-PtestBuildType=runTests -PskipNetworkTests`; a green run there is **zero** failures, as of
+2026-12-16. It used to be four, all in `ParserTest`, written off as a Robolectric quirk. They
+were not: `LayoutType.folder` built an **asset** path with `File.separator`, which is `/` on
+Android and so right by accident there, and `\` on a Windows development machine, where
+`assets.list("layouts\main")` answers an empty array instead of 82 layouts. Fixed, not skipped —
+if you see those four again, something regressed.
 
 **On-device (`androidTest`) tests go through `tools/run-device-tests.sh`, never through
 `./gradlew connectedInstrumentedAndroidTest`.** AGP's connected-test task uninstalls the app when it

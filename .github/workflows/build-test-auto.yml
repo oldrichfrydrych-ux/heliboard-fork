@@ -48,14 +48,15 @@ jobs:
       # failures said nothing about this fork's code -- a link rotting is not a regression -- and a
       # suite that goes red for reasons outside the repository is a suite people stop reading.
       #
-      # Four failures survive the skips and are known, all in helium314.keyboard.ParserTest, where
-      # Robolectric does not see the layout assets: simpleKey, simpleWithLabelPopupHasCode,
-      # "dvorak has 4 rows" and labelAndImplicitCodeForPopup, each dying on NoSuchElementException
-      # "Array contains no element matching the predicate". qwerty is present and the keyboard
-      # itself is fine. Measured 2026-12-14: 750 tests, those 4 failed. They are named here so a
-      # fifth failure, or a different one, is visible as a real regression rather than lost in a
-      # count. Not this fork's code either, and fixing them is its own task; until then this job
-      # reports rather than gates.
+      # This job is green at zero failures as of 2026-12-16, so a red run is a real regression.
+      #
+      # Four cases in helium314.keyboard.ParserTest used to fail and were written off here as
+      # "Robolectric does not see the layout assets". They were a real bug: LayoutType.folder
+      # built an *asset* path with File.separator. An asset path is separated by "/" on every
+      # platform; File.separator is "/" on Android, which made it right by accident there, and
+      # "\" on the Windows machine the measurement was taken on, where assets.list("layouts\main")
+      # answers an empty array rather than 82 layouts. This comment also named the wrong four
+      # cases, which is what a count nobody re-reads gets you. Both fixed; see LayoutAssetPathTest.
       - name: Build with Gradle
         run: ./gradlew testRunTestsUnitTest -PtestBuildType=runTests -PskipNetworkTests
 
