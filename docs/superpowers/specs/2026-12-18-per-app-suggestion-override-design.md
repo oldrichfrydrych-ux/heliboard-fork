@@ -59,21 +59,41 @@ is the strip, and two packages a reader has to tell apart by their prefix is one
 
 ```kotlin
 object SuggestionOverride {
-    const val PREF_FORCED_APPS = "suggestion_override_apps"   // Set<String> of package names
-    const val PREF_LAST_APP = "suggestion_override_last_app"  // String, for the picker
+    const val PREF_FORCED_APPS = "suggestion_override_apps"  // package names, comma-joined
+
+    /** The decision. Pure, so the JVM test needs no Android. */
+    fun isForced(forcedApps: Collection<String>, packageName: String?): Boolean
 
     @JvmStatic fun forcedForApp(prefs: SharedPreferences, packageName: String?): Boolean
-    @JvmStatic fun rememberApp(prefs: SharedPreferences, packageName: String?)
+    fun forcedApps(prefs: SharedPreferences): Collection<String>
+    fun setForcedApps(context: Context, apps: Collection<String>)
+
+    /** The app last typed in, for the picker to offer. Not persisted; see below. */
+    @JvmStatic fun rememberApp(packageName: String?)
+    val lastApp: String?
 }
 ```
 
-`forcedForApp` is `packageName != null && packageName in prefs.getStringSet(PREF_FORCED_APPS, …)`.
-Null is the no-editor-info case and must not match an empty set.
+`isForced` is `packageName != null && packageName in forcedApps`. Null is the no-editor-info case
+and must not match, not even against an empty list. It takes plain data rather than
+`SharedPreferences` for the same reason `AutoCapsOverride.widen` takes plain ints: the decision is
+then a JVM test with no Android framework in it, and `forcedForApp` is the thin reader around it.
 
-`rememberApp` is called from the same `SettingsValues` hunk and writes `PREF_LAST_APP` only when the
-package changed, so the picker can offer *"the app you last typed in"* without the user knowing any
-package names. **My call, not asked for:** it is five lines and it removes the only real guesswork
-from the feature. Drop it if the picker's search turns out to be enough.
+The list is stored as **one comma-joined string**, not a `Set<String>` pref. That is this repo's
+convention for exactly this (`GestureDataGatheringSettings.setAppExclusions`, which the app picker
+below already uses), and it sidesteps `getStringSet`'s habit of handing back a mutable set that must
+not be mutated.
+
+`rememberApp` keeps the package in a `@Volatile` field, **not** in a preference. Writing one would
+be wrong twice over: `Settings.reloadOnChanged()` returns true for any key not on its short list, so
+every focus change would reload all settings; and the write would happen inside the `SettingsValues`
+constructor, which that reload path itself calls while holding `mSettingsValuesLock`. A field costs
+nothing and needs no upstream hunk. The manifest declares no `android:process`, so the settings UI
+and the IME share one process and the field is visible to both; if the process has been restarted
+the picker simply has no last app to offer, which is the right failure.
+
+**My call, not asked for:** the last-app memory at all. It is a handful of lines and it removes the
+only real guesswork from the feature. Drop it if the picker's search turns out to be enough.
 
 ## 4. The settings UI
 
