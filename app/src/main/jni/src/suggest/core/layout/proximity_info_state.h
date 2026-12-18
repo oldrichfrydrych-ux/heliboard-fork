@@ -51,8 +51,7 @@ class ProximityInfoState {
               mSampledInputXs(), mSampledInputYs(), mSampledTimes(), mSampledInputIndice(),
               mSampledLengthCache(), mBeelineSpeedPercentiles(),
               mSampledNormalizedSquaredLengthCache(), mSpeedRates(), mDirections(),
-              mCharProbabilities(), mCharProbabilityGrid(), mCharProbabilityGridStride(0),
-              mSampledSearchKeySets(), mSampledSearchKeyVectors(),
+              mCharProbabilities(), mSampledSearchKeySets(), mSampledSearchKeyVectors(),
               mTouchPositionCorrectionEnabled(false), mSampledInputSize(0),
               mMostProbableStringProbability(0.0f) {
         memset(mInputProximities, 0, sizeof(mInputProximities));
@@ -182,41 +181,12 @@ class ProximityInfoState {
 
     float getMostProbableString(int *const codePointBuf) const;
 
-    // Defined here rather than in the .cpp so it inlines into its callers. Out of line it stayed the
-    // most expensive symbol in the library at 26.6% even once its body was a single indexed load,
-    // because the beam calls it across a translation-unit boundary millions of times per gesture;
-    // the profile showed 6.2% in @plt alongside it. See buildCharProbabilityGrid for the grid and
-    // for the measurement that led here.
-    float getProbability(const int index, const int keyIndex) const {
-        ASSERT(0 <= index && index < mSampledInputSize);
-        if (!mCharProbabilityGrid.empty()) {
-            const int lastSlot = mCharProbabilityGridStride - 1;
-            const size_t rowStart =
-                    static_cast<size_t>(index) * static_cast<size_t>(mCharProbabilityGridStride);
-            if (rowStart + static_cast<size_t>(lastSlot) < mCharProbabilityGrid.size()) {
-                if (keyIndex == NOT_AN_INDEX) {
-                    return mCharProbabilityGrid[rowStart + static_cast<size_t>(lastSlot)];
-                }
-                if (keyIndex >= 0 && keyIndex < lastSlot) {
-                    return mCharProbabilityGrid[rowStart + static_cast<size_t>(keyIndex)];
-                }
-            }
-        }
-        return getProbabilityFromMap(index, keyIndex);
-    }
+    float getProbability(const int index, const int charCode) const;
 
     bool isKeyInSerchKeysAfterIndex(const int index, const int keyId) const;
 
  private:
     DISALLOW_COPY_AND_ASSIGN(ProximityInfoState);
-
-    void buildCharProbabilityGrid(const int keyCount);
-
-    // The rare half of getProbability, kept out of line so the common half is small enough to
-    // inline. Merely marking the whole thing inline was not enough: with the map fallback in the
-    // body the compiler still emitted an out-of-line copy and called it, and the profile still
-    // showed the symbol at 24.8% of the library with 6.2% in @plt beside it.
-    float getProbabilityFromMap(const int index, const int keyIndex) const;
 
     inline const int *getProximityCodePointsAt(const int index) const {
         return ProximityInfoStateUtils::getProximityCodePointsAt(mInputProximities, index);
@@ -247,12 +217,6 @@ class ProximityInfoState {
     std::vector<float> mDirections;
     // probabilities of skipping or mapping to a key for each point.
     std::vector<std::unordered_map<int, float>> mCharProbabilities;
-    // A dense mirror of mCharProbabilities, read by getProbability. One row of
-    // mCharProbabilityGridStride floats per sampled point: slot k holds key k, the last slot holds
-    // the NOT_AN_INDEX entry, and anything absent holds MAX_VALUE_FOR_WEIGHTING. Built by
-    // buildCharProbabilityGrid once the maps are final; see it for why this exists.
-    std::vector<float> mCharProbabilityGrid;
-    int mCharProbabilityGridStride;
     // The vector for the key code set which holds nearby keys of some trailing sampled input points
     // for each sampled input point. These nearby keys contain the next characters which can be in
     // the dictionary. Specifically, currently we are looking for keys nearby trailing sampled

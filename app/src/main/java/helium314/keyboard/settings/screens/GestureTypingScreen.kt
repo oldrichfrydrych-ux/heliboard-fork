@@ -93,10 +93,6 @@ fun createGestureTypingSettings(context: Context) = listOf(
                 else R.string.swipe_engine_native_missing
             ) to SwipeEngineChoice.NATIVE.stored,
             stringResource(R.string.swipe_engine_builtin) to SwipeEngineChoice.BUILT_IN.stored,
-            stringResource(
-                if (libraryLoaded) R.string.swipe_engine_policy_unavailable
-                else R.string.swipe_engine_policy
-            ) to SwipeEngineChoice.POLICY.stored,
         )
         Column {
             ListPreference(def, items, Defaults.PREF_SWIPE_ENGINE)

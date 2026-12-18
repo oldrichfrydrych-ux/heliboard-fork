@@ -33,12 +33,7 @@ class Weighting {
             const CorrectionType correctionType,
             const DicTraverseSession *const traverseSession,
             const DicNode *const parentDicNode, DicNode *const dicNode,
-            MultiBigramMap *const multiBigramMap,
-            // Which of several placements of this letter the caller means, for a geometric beam
-            // that emits one child per placement. Defaulted, so every existing call site and every
-            // tap-typing path is unchanged; it travels to getMatchedCost in the inputStateG that
-            // call already receives, which is why no virtual signature here changes.
-            const int branchIndex = 0);
+            MultiBigramMap *const multiBigramMap);
 
  protected:
     virtual float getTerminalSpatialCost(const DicTraverseSession *const traverseSession,

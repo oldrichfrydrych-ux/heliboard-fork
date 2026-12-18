@@ -84,13 +84,6 @@ ifeq ($(FLAG_DBG), true)
 endif # FLAG_DBG
 endif # FLAG_DO_PROFILE
 
-# Tactus: -llog unconditionally, not only in the debug variants. The gesture policy logs once per
-# decode, and that line is the only evidence that exists that a gesture reached our C++: AKLOGI is
-# compiled out without FLAG_DBG, R8 renames the Kotlin tags in the installed build, and an empty
-# suggestion strip looks identical whether the policy ran or was never called. liblog is a system
-# library present on every device, so this costs a symbol table entry.
-LOCAL_LDFLAGS += -llog
-
 LOCAL_MODULE := libjni_latinime
 LOCAL_MODULE_TAGS := optional
 
