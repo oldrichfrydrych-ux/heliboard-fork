@@ -15,8 +15,8 @@ Two directories, and they are not the same one.
 |---|---|---|---|
 | installed / imported dictionaries | `filesDir/dicts/<locale>/*.dict` | yes | **yes** |
 | imported user dictionary | `filesDir/dicts/<locale>/*user.dict` | yes | **yes** |
-| learned words (user history) | `filesDir/userunigram.<locale>.dict` | yes | **no** |
-| Android personal dictionary | `filesDir/userdict.<locale>.dict` | yes | **no** |
+| learned words (user history) | `filesDir/UserHistoryDictionary.<locale>.dict` | yes | **no** |
+| Android personal dictionary | `filesDir/userunigram.<locale>.dict` | yes | **no** |
 | contacts | `filesDir/contacts.<locale>.dict` | yes | **no** |
 | app names | `filesDir/apps.<locale>.dict` | yes | **no** |
 
@@ -26,6 +26,12 @@ Two directories, and they are not the same one.
 (`ExpandableBinaryDictionary.java:136`) — the root of `filesDir`, one level up and outside the walk.
 Four subclasses live there: `UserHistoryDictionary`, `UserBinaryDictionary`,
 `ContactsBinaryDictionary`, `AppsBinaryDictionary`.
+
+The names do not match the words. `UserBinaryDictionary.NAME` is `"userunigram"` and that one is the
+*Android personal dictionary*; the learned words sit under
+`UserHistoryDictionary.class.getSimpleName()`. The backup patterns in `CLAUDE.md` list the two
+separately for the same reason. The first draft of this design had them the wrong way round, which
+matters here because the whole design turns on which file moves when the keyboard learns a word.
 
 So it is not that these words are filtered out. Nothing ever looks in the directory they are in.
 
