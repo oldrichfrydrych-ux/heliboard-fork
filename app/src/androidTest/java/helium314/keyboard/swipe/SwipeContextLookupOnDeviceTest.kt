@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.swipe
+
+import android.os.Build
+import androidx.test.platform.app.InstrumentationRegistry
+import helium314.keyboard.latin.DictionaryFacilitatorProvider
+import helium314.keyboard.latin.NgramContext
+import helium314.keyboard.latin.NgramContext.WordInfo
+import helium314.keyboard.latin.dictionary.Dictionary
+import org.junit.Test
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import kotlin.test.assertTrue
+
+/**
+ * What F3's re-rank actually costs on this phone.
+ *
+ * `SwipeDecodeOnDeviceTest` cannot answer this. It drives `SwipeDecoder` directly through
+ * `SwipeHarness`, which asks for three candidates and has no dictionary and no context, so it
+ * measures the same thing before and after this feature and would have reported a reassuring number
+ * that tested nothing.
+ *
+ * The decode itself barely changes: `max` only sizes the decoder's bounded best-of list and the
+ * scoring loop runs over the whole surviving index either way. So the entire new cost of F3 is
+ * `DECODE_WIDTH` calls to `getNgramProbability` per gesture, and that is what this times, against
+ * the real dictionaries, in the app's own process, with ART warmed up.
+ *
+ * The budget it has to fit inside is the spec's **50 ms p95** for a whole decode.
+ *
+ * Needs the main dictionary, which every build extracts on first run, so it needs no pushed
+ * fixture. It writes to `getExternalFilesDir` rather than `filesDir` so the report can be pulled
+ * from a package that is not debuggable.
+ */
+class SwipeContextLookupOnDeviceTest {
+
+    @Test fun measureContextLookupCostOnThisDevice() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val locale = Locale.forLanguageTag("en-US")
+
+        val facilitator = DictionaryFacilitatorProvider.getDictionaryFacilitator(false)
+        facilitator.resetDictionaries(
+            context, locale,
+            /* useContactsDict = */ false, /* useAppsDict = */ false,
+            /* usePersonalizedDicts = */ false, /* forceReloadMainDictionary = */ false,
+            /* dictNamePrefix = */ "", /* listener = */ null,
+        )
+        facilitator.waitForLoadingMainDictionaries(30, TimeUnit.SECONDS)
+
+        val ngram = NgramContext(WordInfo("the"))
+        // Words a bigram may or may not exist for; the lookup costs the same either way, which is
+        // the point -- a miss is not a shortcut.
+        val words = listOf("same", "quick", "brown", "xylophone", "keyboard", "and", "other", "zzzz")
+
+        var known = 0
+        repeat(WARMUP) { for (w in words) if (facilitator.getNgramProbability(ngram, w) != Dictionary.NOT_A_PROBABILITY) known++ }
+
+        val times = ArrayList<Long>(ROUNDS)
+        repeat(ROUNDS) {
+            val started = System.nanoTime()
+            for (w in words) facilitator.getNgramProbability(ngram, w)
+            times.add(System.nanoTime() - started)
+        }
+        times.sort()
+
+        val perGestureMicros = times[times.size / 2] / 1000
+        val p95Micros = times[(times.size * 95) / 100] / 1000
+
+        val report = buildString {
+            appendLine("# On-device context lookup measurement (F3)")
+            appendLine("device: ${Build.MANUFACTURER} ${Build.MODEL}")
+            appendLine("android: ${Build.VERSION.RELEASE} (sdk ${Build.VERSION.SDK_INT})")
+            appendLine("locale: $locale")
+            appendLine("lookups per round: ${words.size} (DECODE_WIDTH is ${SwipeSuggestions.DECODE_WIDTH})")
+            appendLine("rounds measured: $ROUNDS, after $WARMUP warm-up rounds")
+            appendLine("warm-up lookups that found a bigram: $known")
+            appendLine()
+            appendLine("per round (= per gesture): median=${perGestureMicros}us p95=${p95Micros}us")
+            appendLine("per lookup: median=${times[times.size / 2] / 1000 / words.size}us")
+            appendLine()
+            appendLine("budget for a whole decode: 50000us p95")
+        }
+
+        val dir = context.getExternalFilesDir(null) ?: context.filesDir
+        File(dir, "context-lookup-report.txt").writeText(report)
+
+        assertTrue(times.isNotEmpty())
+    }
+
+    private companion object {
+        const val WARMUP = 50
+        const val ROUNDS = 500
+    }
+}
