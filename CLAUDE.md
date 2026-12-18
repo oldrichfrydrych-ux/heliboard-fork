@@ -16,8 +16,12 @@ Ask Olda for the link if it's not already in context.
   classes, so `git fetch upstream && git merge upstream/main` stays mergeable. Before changing a shared
   file (e.g. `KeyboardTheme.kt`, `Settings.kt`), check whether the change can instead be a new class that
   hooks in with minimal changes to the original.
-- **Re-check upstream monthly**: `git fetch upstream`, review what changed, merge if it doesn't conflict
-  with in-progress feature work.
+- **Re-check upstream monthly**, and start by asking whether there is anything to check:
+  `gh api repos/Helium314/HeliBoard --jq .pushed_at`. As of 2026-12-18 upstream has published
+  **nothing** since the fork point `10638635` (2026-11-15) — the fork is not behind, it is level, and
+  a dry-run merge is clean only because merging a commit into its own descendant cannot conflict.
+  When it has moved: `git fetch upstream`, review what changed, merge in a branch of its own, and
+  merge to main only if it does not conflict with in-progress feature work.
 - The display name is **"Tactus keyboard"**, renamed from "Olda Keyboard" on 2026-12-07. It lives in
   more places than the one the first rename touched, which is why the debug build on the phone still
   said "HeliBoard debug" until then:
@@ -61,6 +65,38 @@ Before starting any theming work, read these — most of "advanced theming" alre
 
 New theming work should extend these (motion/animation tokens, background images, a contrast checker,
 `.kbtheme` import/export, per-slot Material You), not re-implement color presets or day/night switching.
+
+
+## What this fork changes in upstream's own files
+
+**110 upstream files, 2390 changed lines** (counted against `10638635`, after the native-decoder
+archive; 121 and 2621 before it). A third of the added lines are comment. Another 168 files are
+fork-new and can never conflict.
+
+The full ranked list, with hunk counts, is in
+`docs/superpowers/notes/2026-12-18-upstream-merge-dry-run.md`. It is 110 paths long, which is why it
+is not pasted here — a file loaded into every session should say where the list is, not be the list.
+
+**Ranked by merge risk** — hunks, not lines, because twenty scattered one-line changes conflict more
+readily than one block of two hundred:
+
+| file | lines | hunks |
+|---|---|---|
+| `keyboard/KeyboardSwitcher.kt` | 119 | **22** |
+| `latin/inputlogic/InputLogic.java` | 162 | 14 |
+| `keyboard/KeyboardView.java` | 109 | 13 |
+| `latin/LatinIME.java` | 59 | 13 |
+| `latin/utils/Theme.kt` | 63 | 9 |
+| `settings/SearchScreen.kt` | 80 | 8 |
+
+`settings/WelcomeWizard.kt` is larger still at 269 lines, but it is one hunk and all deletion —
+replaced by `settings/onboarding/`.
+
+Most of this is irreducible: the additions are imports, a field or two, and calls into `expander/`,
+`autocaps/` and `theming/motion/`, where the logic already lives. The count is high because there are
+many hook points, not because logic leaked out of its own files. **Before adding another hook, check
+whether an existing one can carry it** — that, and dropping features that are not earning their
+place, is what keeps this number down.
 
 ## Build
 
