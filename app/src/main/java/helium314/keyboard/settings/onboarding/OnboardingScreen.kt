@@ -39,8 +39,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,7 +62,7 @@ import helium314.keyboard.latin.utils.previewDark
 import helium314.keyboard.settings.isWideScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * First run: get the keyboard enabled, selected and configured.
@@ -95,17 +97,23 @@ fun OnboardingScreen(close: () -> Unit, finish: () -> Unit) {
         else -> STEP_DONE
     }
     var step by rememberSaveable { mutableIntStateOf(determineStep()) }
-    val scope = rememberCoroutineScope { Dispatchers.IO }
+    val lifecycleOwner = LocalLifecycleOwner.current
     // Switching the active input method is done in a system dialog that reports nothing back, so
     // the only way to notice it happened is to keep asking.
-    LaunchedEffect(step) {
-        if (step == STEP_SWITCH)
-            scope.launch {
-                while (step == STEP_SWITCH && !UncachedInputMethodManagerUtils.isThisImeCurrent(ctx, imm)) {
-                    delay(50)
-                }
-                step = STEP_DONE
+    //
+    // Inside repeatOnLifecycle rather than a scope of its own: the old version launched into a
+    // rememberCoroutineScope, which outlives the screen going to the background and only stops
+    // when the composable leaves composition -- so the asking carried on behind whatever the user
+    // had opened instead, to tell a screen nobody was looking at. This stops at onPause and picks
+    // up again at onResume, which is also exactly when the answer can have changed.
+    LaunchedEffect(step, lifecycleOwner) {
+        if (step != STEP_SWITCH) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            withContext(Dispatchers.IO) {
+                while (!UncachedInputMethodManagerUtils.isThisImeCurrent(ctx, imm)) delay(SWITCH_POLL_MS)
             }
+            step = STEP_DONE
+        }
     }
     val systemImeSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         step = determineStep()
@@ -332,6 +340,16 @@ private const val STEP_WELCOME = 0
 private const val STEP_ENABLE = 1
 private const val STEP_SWITCH = 2
 private const val STEP_DONE = 3
+
+/**
+ * How often to ask whether the keyboard has become the active one, in milliseconds.
+ *
+ * Was 50, which is twenty binder calls a second to notice something a person does by hand in a
+ * system dialog. Half a second is still well inside "it just knew" and is forty times less work;
+ * the asking only runs while this screen is in front, so there is no case where a slower answer
+ * is a slower screen.
+ */
+private const val SWITCH_POLL_MS = 500L
 
 /** Welcome is not one of them: it is the cover, not a step you have to do. */
 private const val TOTAL_STEPS = 3
