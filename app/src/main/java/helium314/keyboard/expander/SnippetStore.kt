@@ -19,6 +19,16 @@ import kotlinx.serialization.json.Json
  */
 object SnippetStore {
     private const val KEY_SNIPPETS = "text_expander_snippets_json"
+
+    /**
+     * Where a stored string that would not parse is kept.
+     *
+     * It is the user's only copy of their snippets at that point, so it is put somewhere it
+     * survives instead of being left in [KEY_SNIPPETS] to be written over. Nothing reads it back
+     * yet; it exists so that a restore is possible at all, by a later build or by hand.
+     */
+    private const val KEY_SNIPPETS_UNREADABLE = "text_expander_snippets_json_unreadable"
+
     private const val KEY_ENABLED = "text_expander_enabled"
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -41,6 +51,9 @@ object SnippetStore {
         val raw: String?,
         val snippets: List<Snippet>,
         val immediateLastChars: Set<Char>,
+        /** The stored string existed and did not parse. Distinct from an empty store, which is
+         *  the other way [snippets] comes back empty and is perfectly writable. */
+        val unreadable: Boolean,
     )
 
     @Volatile
@@ -49,8 +62,14 @@ object SnippetStore {
     private fun snapshot(context: Context): Snapshot {
         val raw = context.prefs().getString(KEY_SNIPPETS, null)
         snapshot?.let { if (it.raw == raw) return it }
-        val snippets = if (raw == null) emptyList()
-        else runCatching { json.decodeFromString<List<Snippet>>(raw) }.getOrDefault(emptyList())
+        val parsed =
+            if (raw == null) Result.success(emptyList())
+            else runCatching { json.decodeFromString<List<Snippet>>(raw) }
+        val snippets = parsed.getOrDefault(emptyList())
+        // A string that does not parse used to read back as an empty list, and the next write
+        // then persisted that empty list over the only copy the user had. Now it is set aside
+        // and every write is refused until the store reads again.
+        if (raw != null && parsed.isFailure) park(context, raw)
         // Both cases of each final character, because matching ignores case: a trigger stored as
         // `;dK` must still fire when it is typed `;dk`, and the gate is what the keystroke meets
         // first. One case in the set would make such a snippet silently dead for ever.
@@ -60,10 +79,33 @@ object SnippetStore {
                 val last = it.trigger.last()
                 listOf(last.lowercaseChar(), last.uppercaseChar())
             }
-        return Snapshot(raw, snippets, lastChars).also { snapshot = it }
+        return Snapshot(raw, snippets, lastChars, parsed.isFailure).also { snapshot = it }
+    }
+
+    /**
+     * Keeps [raw] under [KEY_SNIPPETS_UNREADABLE].
+     *
+     * This writes from a path the keyboard reaches on a keystroke, which is normally forbidden.
+     * It happens at most once per distinct stored string: the snapshot that triggered it is
+     * cached under the same string, so every later keystroke stops at the cache. Losing the
+     * user's snippets is the alternative.
+     */
+    private fun park(context: Context, raw: String) {
+        val prefs = context.prefs()
+        if (prefs.getString(KEY_SNIPPETS_UNREADABLE, null) == raw) return
+        prefs.edit { putString(KEY_SNIPPETS_UNREADABLE, raw) }
     }
 
     fun getAll(context: Context): List<Snippet> = snapshot(context).snippets
+
+    /**
+     * Whether the stored snippets could not be read.
+     *
+     * True means [getAll] is empty because parsing failed, **not** because there are no snippets,
+     * and that every write is being refused. The settings screen says so; without that the user
+     * sees an empty list and no reason for it.
+     */
+    fun isUnreadable(context: Context): Boolean = snapshot(context).unreadable
 
     /** The final characters of every immediate trigger. An immediate trigger can only complete on
      *  its own last character, so a keystroke outside this set cannot start an expansion and needs
@@ -82,7 +124,10 @@ object SnippetStore {
             .filter { it.value.size > 1 }
             .keys.toList()
 
+    /** Writes [snippets], unless the stored string could not be read — in which case writing
+     *  would replace snippets nobody has managed to parse with a list built from nothing. */
     private fun saveAll(context: Context, snippets: List<Snippet>) {
+        if (snapshot(context).unreadable) return
         context.prefs().edit { putString(KEY_SNIPPETS, json.encodeToString(snippets)) }
     }
 

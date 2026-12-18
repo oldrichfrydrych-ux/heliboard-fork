@@ -155,6 +155,20 @@ object ExpanderEngine {
         return null
     }
 
+    /**
+     * The snippet in [others] that already holds [trigger], ignoring case, or null if none does.
+     *
+     * [SnippetStore.upsert] replaces on a collision rather than keeping both, which is right —
+     * two snippets sharing a trigger would leave one of them unreachable — but it means saving a
+     * trigger someone else holds deletes that someone. The editor asks this first and refuses, so
+     * the replacement is never something the user walks into without being told.
+     *
+     * [others] must not contain the snippet being edited, or editing a snippet's expansion would
+     * report the snippet colliding with itself and could never be saved.
+     */
+    fun duplicateTriggerIn(trigger: String, others: List<Snippet>): Snippet? =
+        others.firstOrNull { it.trigger.equals(trigger, ignoreCase = true) }
+
     /** Whether any snippet's trigger is strictly longer than [trigger] and starts with it. The
      *  other snippet's own mode is deliberately not considered: a trigger the user could never
      *  reach is no better for being on the delimiter path. */

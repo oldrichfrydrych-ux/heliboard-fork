@@ -204,4 +204,37 @@ class ExpanderEngineTest {
         // a trigger does not extend itself: nothing is strictly longer than it
         assertNull(ExpanderEngine.immediateRefusalFor(";dk", listOf(snip(";dk", "x"))))
     }
+
+    // --- A trigger another snippet already holds ------------------------------------------
+    //
+    // The store replaces on collision, by design, because two snippets sharing a trigger would
+    // leave one of them unreachable. What the editor must not do is let the user walk into that
+    // replacement without being told: saving `;dk` a second time used to delete the first one
+    // with nothing said.
+
+    @Test fun aTriggerAnotherSnippetHoldsIsReported() {
+        val existing = snip(";dk", "Děkuji")
+        assertEquals(existing, ExpanderEngine.duplicateTriggerIn(";dk", listOf(existing)))
+    }
+
+    /** Matching ignores case and so does uniqueness, so `;DK` would replace `;dk` just as surely. */
+    @Test fun aTriggerDifferingOnlyInCaseIsReportedToo() {
+        val existing = snip(";dk", "Děkuji")
+        assertEquals(existing, ExpanderEngine.duplicateTriggerIn(";DK", listOf(existing)))
+    }
+
+    @Test fun aTriggerNoOtherSnippetHoldsIsAccepted() {
+        assertNull(ExpanderEngine.duplicateTriggerIn(";adr", listOf(snip(";dk", "Děkuji"))))
+        assertNull(ExpanderEngine.duplicateTriggerIn(";adr", emptyList<Snippet>()))
+    }
+
+    /**
+     * The editor passes the other snippets, never the one being edited, so saving an unchanged
+     * trigger back onto itself has to come out clean. Were it to collide with itself, editing a
+     * snippet's expansion would be impossible.
+     */
+    @Test fun aSnippetEditedWithoutChangingItsTriggerDoesNotCollideWithItself() {
+        val others = listOf(snip(";adr", "my address"))
+        assertNull(ExpanderEngine.duplicateTriggerIn(";dk", others))
+    }
 }

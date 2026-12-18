@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,8 +52,14 @@ fun ExpanderScreen(
     var refreshKey by remember { mutableIntStateOf(0) }
     val snippets = remember(refreshKey) { SnippetStore.getAll(ctx) }
     var enabled by remember(refreshKey) { mutableStateOf(SnippetStore.isEnabled(ctx)) }
-    var selected: Snippet? by remember { mutableStateOf(null) }
-    var showAdd by remember { mutableStateOf(false) }
+    val unreadable = remember(refreshKey) { SnippetStore.isUnreadable(ctx) }
+    // Which dialog is open has to survive the activity being rebuilt -- a rotation, a theme
+    // change, a resize -- or a half-written snippet is thrown away without a word. The open
+    // snippet is held by its trigger rather than as a value, because a trigger is a String and
+    // needs no Saver, and because looking it up again is the right answer if it has gone.
+    var selectedTrigger: String? by rememberSaveable { mutableStateOf(null) }
+    val selected = selectedTrigger?.let { t -> snippets.firstOrNull { it.trigger == t } }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
 
     fun refresh() { refreshKey++ }
 
@@ -76,7 +83,7 @@ fun ExpanderScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { selected = snippet }
+                    .clickable { selectedTrigger = snippet.trigger }
                     .padding(vertical = 6.dp, horizontal = 16.dp)
             ) {
                 Column {
@@ -92,6 +99,18 @@ fun ExpanderScreen(
             }
         }
     )
+    // An empty list here means one of two very different things, and the user cannot tell them
+    // apart: no snippets, or snippets that would not parse. In the second case the store refuses
+    // every write to keep the stored text intact, so saying nothing would leave the Save button
+    // looking broken.
+    if (unreadable) {
+        Text(
+            stringResource(R.string.expander_unreadable_warning),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+    }
     // A store written before triggers ignored case can hold ;adr and ;Adr. Neither is deleted —
     // that would be destroying the user's data to tidy up after a rule change — so it is said out
     // loud instead, and the user decides which to keep.
@@ -104,26 +123,33 @@ fun ExpanderScreen(
         )
     }
     if (selected != null) {
-        EditSnippetDialog(selected!!, onDismiss = { selected = null; refresh() })
+        EditSnippetDialog(selected, onDismiss = { selectedTrigger = null; refresh() })
     }
     if (showAdd) {
         EditSnippetDialog(Snippet("", ""), isNew = true, onDismiss = { showAdd = false; refresh() })
     }
-    ExtendedFloatingActionButton(
-        onClick = { showAdd = true },
-        text = { Text(stringResource(R.string.expander_add_snippet)) },
-        icon = { Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.expander_add_snippet)) },
-        modifier = Modifier.wrapContentSize(Alignment.BottomEnd).padding(all = 12.dp)
-            .then(Modifier.safeDrawingPadding())
-    )
+    // No Add button while the store cannot be read: the save would be refused, and a button that
+    // does nothing is worse than no button.
+    if (!unreadable) {
+        ExtendedFloatingActionButton(
+            onClick = { showAdd = true },
+            text = { Text(stringResource(R.string.expander_add_snippet)) },
+            icon = { Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.expander_add_snippet)) },
+            modifier = Modifier.wrapContentSize(Alignment.BottomEnd).padding(all = 12.dp)
+                .then(Modifier.safeDrawingPadding())
+        )
+    }
 }
 
 @Composable
 private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    var trigger by remember { mutableStateOf(snippet.trigger) }
-    var expansion by remember { mutableStateOf(snippet.expansion) }
-    var mode by remember { mutableStateOf(snippet.mode) }
+    // Saveable, not plain remembered: these hold what the user has typed, and an activity rebuild
+    // used to drop all three. `mode` is an enum, which is Serializable and so goes in a Bundle as
+    // it is.
+    var trigger by rememberSaveable { mutableStateOf(snippet.trigger) }
+    var expansion by rememberSaveable { mutableStateOf(snippet.expansion) }
+    var mode by rememberSaveable { mutableStateOf(snippet.mode) }
 
     // the snippet being edited is not its own obstacle
     val others = remember { SnippetStore.getAll(ctx).filterNot { !isNew && it == snippet } }
@@ -142,7 +168,13 @@ private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismis
             trimmed.startsWith(it.trigger, ignoreCase = true)
     }
 
+    // Saving onto a trigger someone else holds used to delete that someone, silently: the store
+    // replaces on collision by design, and nothing asked first.
+    val duplicate = ExpanderEngine.duplicateTriggerIn(trimmed, others)
+
     val error = when {
+        duplicate != null ->
+            stringResource(R.string.expander_duplicate_trigger_error, duplicate.expansion)
         refusal == ImmediateRefusal.ENDS_WITH_SEPARATOR ->
             stringResource(R.string.expander_mode_immediate_separator_error)
         refusal == ImmediateRefusal.EXTENDED_BY_ANOTHER ->
