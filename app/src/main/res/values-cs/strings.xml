@@ -557,4 +557,7 @@
     <string name="delete_swipe_letters">Písmena</string>
     <string name="delete_swipe_words">Slova</string>
     <string name="gesture_data_single_instance_per_word">Zobrazit pouze jednu položku na slovo</string>
+    <string name="prefs_suggestion_override_apps">Vynutit návrhy v těchto aplikacích</string>
+    <string name="prefs_suggestion_override_apps_summary">Zobrazovat návrhy i v aplikacích, které si je nepřejí. Platí jen pro vybrané aplikace, na rozdíl od „Vždy zobrazovat návrhy“.</string>
+    <string name="prefs_suggestion_override_apps_count">Vybráno aplikací: %d</string>
 </resources>
