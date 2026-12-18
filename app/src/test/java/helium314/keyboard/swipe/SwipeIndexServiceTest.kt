@@ -327,4 +327,78 @@ class SwipeIndexServiceTest {
         SwipeIndexService(source, cacheFile, now).refresh()
         assertEquals(walksBefore, source.walks, "a good build was not cached")
     }
+
+    // ------- F4: the personal overlay -------
+
+    /**
+     * The 275-second regression, which is why this test is here and not further down.
+     *
+     * The cache is keyed by the base fingerprint. If the personal dictionaries were folded into the
+     * indexed files, learning a single word would move it, invalidate the cache and trigger a
+     * word-by-word walk of every dictionary. This asserts they are kept apart.
+     */
+    @Test fun learningAWordDoesNotMoveTheBaseFingerprint() {
+        val learned = dict("UserHistoryDictionary.cs", "one")
+        val service = SwipeIndexService(
+            FakeDictionaries(listOf(dict("main_cs", "words"))), cache(), now, {},
+            FakeDictionaries(listOf(learned)),
+        )
+        val before = service.fingerprint()
+
+        learned.writeText("the file after learning a word, which is longer")
+
+        assertEquals(before, service.fingerprint(), "learning a word would have cost a full rebuild")
+    }
+
+    @Test fun aWordOnlyInThePersonalDictionariesIsPublished() {
+        val service = SwipeIndexService(
+            FakeDictionaries(listOf(dict("main_cs", "words"))), cache(), now, {},
+            FakeDictionaries(listOf(dict("UserHistoryDictionary.cs", "one"))),
+        )
+
+        service.refresh()
+
+        val words = assertNotNull(service.index()).words.map { it.word }
+        assertTrue(words.any { it.startsWith("UserHistoryDictionary") }, "got $words")
+        assertTrue(words.any { it.startsWith("main_cs") }, "the base words went missing: $words")
+    }
+
+    /**
+     * `swipe-index.bin` is a plain file of words in the clear. Persisting the overlay would put a
+     * second copy of the user's contacts on disk, outliving any change to the contacts setting.
+     */
+    @Test fun thePersonalWordsAreNeverWrittenToTheCache() {
+        val cacheFile = cache()
+        val base = FakeDictionaries(listOf(dict("main_cs", "words")))
+        val service = SwipeIndexService(
+            base, cacheFile, now, {},
+            FakeDictionaries(listOf(dict("contacts.cs", "one"))),
+        )
+
+        service.refresh()
+
+        val cached = assertNotNull(
+            WordIndex.read(cacheFile, service.fingerprint()),
+            "nothing was cached, so this proves nothing",
+        )
+        assertTrue(
+            cached.words.none { it.word.startsWith("contacts") },
+            "a contact name was written to disk: ${cached.words.map { it.word }}",
+        )
+        assertTrue(cached.words.any { it.word.startsWith("main_cs") })
+    }
+
+    @Test fun aCachedBaseStillLoadsAndGetsThePersonalWordsOnTop() {
+        val cacheFile = cache()
+        val file = dict("main_cs", "words")
+        val personal = FakeDictionaries(listOf(dict("apps.cs", "one")))
+        SwipeIndexService(FakeDictionaries(listOf(file)), cacheFile, now).refresh()
+
+        val second = SwipeIndexService(FakeDictionaries(listOf(file)), cacheFile, now, {}, personal)
+        second.loadCached()
+
+        val words = assertNotNull(second.index()).words.map { it.word }
+        assertTrue(words.any { it.startsWith("apps") }, "the overlay was skipped on the cached path: $words")
+        assertTrue(words.any { it.startsWith("main_cs") })
+    }
 }

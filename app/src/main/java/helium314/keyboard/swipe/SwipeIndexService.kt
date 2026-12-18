@@ -3,6 +3,7 @@ package helium314.keyboard.swipe
 
 import android.content.Context
 import helium314.keyboard.latin.dictionary.DictionaryInfoUtils
+import helium314.keyboard.latin.settings.Settings
 
 import java.io.File
 import java.security.MessageDigest
@@ -61,6 +62,15 @@ class SwipeIndexService internal constructor(
      * budget, during the user's first swipe.
      */
     private val onIndex: (WordIndex) -> Unit = {},
+    /**
+     * The words the base walk cannot see -- learned words, the Android personal dictionary,
+     * contacts, app names -- or null for none.
+     *
+     * Deliberately **not** part of [source]. Its files move whenever the keyboard learns a word, so
+     * [fingerprint] would invalidate the cache every time and buy a 275-second rebuild for one word.
+     * See [PersonalWords].
+     */
+    private val personal: DictionarySource? = null,
 ) {
     constructor(context: Context, onIndex: (WordIndex) -> Unit = {}) : this(
         InstalledDictionaries(context),
@@ -69,6 +79,12 @@ class SwipeIndexService internal constructor(
             Thread(task, "swipe-index").apply { isDaemon = true }
         },
         onIndex,
+        PersonalDictionaries(
+            context.filesDir,
+            { Settings.getValues()?.mUsePersonalizedDicts ?: false },
+            { Settings.getValues()?.mUseContactsDictionary ?: false },
+            { Settings.getValues()?.mUseAppsDictionary ?: false },
+        ),
     )
 
     @Volatile private var current: WordIndex? = null
@@ -159,7 +175,12 @@ class SwipeIndexService internal constructor(
                     return@execute
                 }
                 val wanted = fingerprint()
-                if (builtFor == wanted && current != null) return@execute
+                if (builtFor == wanted && current != null) {
+                    // The base is still good; only the personal words may have moved.
+                    if (refreshOverlay()) relayer()
+                    return@execute
+                }
+                refreshOverlay()
                 WordIndex.read(cacheFile, wanted)?.let {
                     publish(it, wanted)
                     buildState = SwipeBuildState.READY
@@ -204,6 +225,7 @@ class SwipeIndexService internal constructor(
 
     /** True when a build happened, false when there was nothing to do. */
     private fun loadOrBuild(wanted: String): Boolean {
+        refreshOverlay()
         try {
             val files = source.files()
             if (files.isEmpty()) {
@@ -271,9 +293,43 @@ class SwipeIndexService internal constructor(
 
     /** One assignment, so a decode in flight sees either the old index or the new one. The order
      *  matters: `builtFor` last, or a concurrent [refresh] could skip a build that never finished. */
+    /**
+     * The base, kept apart from what is published, so the personal words can be re-layered without
+     * reading the cache or walking anything.
+     */
+    @Volatile private var base: WordIndex? = null
+    @Volatile private var overlay: List<IndexedWord> = emptyList()
+    @Volatile private var overlayFor: String? = null
+
+    /**
+     * Rebuilds the personal overlay if its own fingerprint has moved. **Index thread only.**
+     *
+     * Returns whether it changed, so a caller holding a perfectly good base can re-layer instead of
+     * doing nothing. Cheap: these files are the user's own vocabulary, not a hundred thousand words.
+     */
+    private fun refreshOverlay(): Boolean {
+        val source = personal ?: return false
+        val wanted = PersonalWords.fingerprint(source)
+        if (overlayFor == wanted) return false
+        overlay = PersonalWords.words(source)
+        overlayFor = wanted
+        return true
+    }
+
+    /** Publishes the personal words onto an unchanged base. **Index thread only.** */
+    private fun relayer() {
+        val current = base ?: return
+        publishLayered(PersonalWords.layered(current, overlay))
+    }
+
     private fun publish(index: WordIndex, fingerprint: String) {
-        current = index
+        base = index
         builtFor = fingerprint
+        publishLayered(PersonalWords.layered(index, overlay))
+    }
+
+    private fun publishLayered(index: WordIndex) {
+        current = index
         // Still on the index thread: whoever decodes gets to prepare here rather than inside the
         // first gesture.
         try {
