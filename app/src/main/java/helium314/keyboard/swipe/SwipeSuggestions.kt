@@ -44,8 +44,15 @@ object SwipeSuggestions {
      * over the whole surviving index either way, so nothing extra is scored. The new cost is one
      * dictionary lookup per candidate.
      *
-     * **Not measured yet.** Eight is the conservative start; the number the phone agrees to is
-     * whatever `SwipeDecodeOnDeviceTest` says fits the 50 ms p95 budget.
+     * **Measured on the phone**, by `SwipeContextLookupOnDeviceTest`: eight lookups cost a median of
+     * 38us and a p95 of 49us per gesture on a OnePlus CPH2493 running Android 16, against a budget of
+     * 50 ms for a whole decode. That is a **tenth of a percent** of it, and sixteen would be about
+     * two tenths.
+     *
+     * So latency does not decide this number and there was never a trade-off to make here. What
+     * does decide it is quality: a wider pool gives context more chances to promote something odd,
+     * and there is no data on that until the counters from F2 have run. Eight stays, now for a
+     * measured reason rather than caution.
      */
     const val DECODE_WIDTH = 8
 

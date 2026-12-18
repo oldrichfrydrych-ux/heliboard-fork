@@ -7,6 +7,7 @@ import helium314.keyboard.latin.DictionaryFacilitatorProvider
 import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.NgramContext.WordInfo
 import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.settings.Settings
 import org.junit.Test
 import java.io.File
 import java.util.Locale
@@ -38,6 +39,14 @@ class SwipeContextLookupOnDeviceTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val locale = Locale.forLanguageTag("en-US")
 
+        // Without this the main dictionary never loads. resetDictionaries hands the work to a
+        // coroutine that reads Settings.getValues(), which is null in a test process because nothing
+        // played the part of LatinIME.onCreate -- it throws an NPE, no main dictionary is ever built,
+        // and every lookup returns NOT_A_PROBABILITY in a fraction of a microsecond. The first run of
+        // this test did exactly that and reported a beautiful 3us per gesture that measured nothing.
+        Settings.init(context)
+        Settings.getInstance().loadSettings(context)
+
         val facilitator = DictionaryFacilitatorProvider.getDictionaryFacilitator(false)
         facilitator.resetDictionaries(
             context, locale,
@@ -54,6 +63,15 @@ class SwipeContextLookupOnDeviceTest {
 
         var known = 0
         repeat(WARMUP) { for (w in words) if (facilitator.getNgramProbability(ngram, w) != Dictionary.NOT_A_PROBABILITY) known++ }
+
+        // The guard that makes this a measurement rather than a number. If nothing was found, the
+        // lookups returned early without reaching the dictionary and the timings below describe a
+        // null check. Loud failure beats a reassuring figure.
+        assertTrue(
+            known > 0,
+            "not one of  words had a bigram after \"the\" in  rounds -- the main " +
+                "dictionary did not load, so the timings would have measured an early return",
+        )
 
         val times = ArrayList<Long>(ROUNDS)
         repeat(ROUNDS) {
