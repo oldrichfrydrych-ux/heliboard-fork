@@ -58,6 +58,7 @@ import helium314.keyboard.latin.common.SuggestionSpanUtilsKt;
 import helium314.keyboard.latin.define.DebugFlags;
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.settings.SettingsValues;
+import helium314.keyboard.swipe.SwipeAlternatives;
 import helium314.keyboard.latin.settings.SpacingAndPunctuations;
 import helium314.keyboard.latin.suggestions.PunctuationSuggestions;
 import helium314.keyboard.latin.suggestions.Suggest;
@@ -1404,6 +1405,19 @@ public final class InputLogic {
             inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
             return;
         }
+        // Gesture alternatives: the first backspace after a gesture shows the candidates the strip
+        // had no room for instead of deleting the word, and the second one deletes as before.
+        // After the expander, deliberately: an expansion that has just happened still reverts.
+        // Nothing here resets, unlearns or rejects the word -- the gesture is still standing.
+        if (!deleteWord && !event.isKeyRepeat()
+                && mWordComposer.isComposingWord() && mWordComposer.isBatchMode()) {
+            final String gestured = mWordComposer.getTypedWord();
+            if (SwipeAlternatives.INSTANCE.wouldOffer(gestured)
+                    && mSuggestionStripViewAccessor.showMoreSuggestions()) {
+                SwipeAlternatives.INSTANCE.offered(gestured);
+                return;
+            }
+        }
         mSpaceState = SpaceState.NONE;
         mDeleteCount++;
         SettingsValues sv = inputTransaction.getSettingsValues();
@@ -2534,6 +2548,10 @@ public final class InputLogic {
      */
     private void commitChosenWord(SettingsValues settingsValues, String chosenWord,
                                   @Nullable SuggestedWordInfo chosenWordInfo, int commitType, String separatorString) {
+        // The word is leaving the composer, so the next gesture of the same word gets its own first
+        // backspace back. Without this, swiping "ahoj", looking at the alternatives, committing it
+        // and later swiping "ahoj" again would delete it on the first press (F5).
+        SwipeAlternatives.INSTANCE.reset();
         long startTimeMillis = 0;
         if (DebugFlags.DEBUG_ENABLED) {
             startTimeMillis = SystemClock.elapsedRealtime();

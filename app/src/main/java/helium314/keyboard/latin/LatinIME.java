@@ -1394,6 +1394,11 @@ public class LatinIME extends InputMethodService implements
         }
     }
 
+    @Override
+    public boolean showMoreSuggestions() {
+        return hasSuggestionStripView() && mSuggestionStripView.showMoreSuggestions();
+    }
+
     // Called from {@link SuggestionStripView} through the {@link SuggestionStripView#Listener}
     // interface
     @Override
