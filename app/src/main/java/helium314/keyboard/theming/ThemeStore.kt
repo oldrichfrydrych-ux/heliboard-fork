@@ -7,6 +7,7 @@ import androidx.core.content.edit
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Stores one [KbTheme] per theme name, as JSON.
@@ -32,12 +33,41 @@ object ThemeStore {
     private const val KEY_PREFIX = "theme_bundle_"
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * Parsed bundles, keyed on the stored string so there is no invalidation to get wrong.
+     *
+     * One settings load asked for the active theme eight times -- `Settings.java` six and
+     * `SettingsValues.java` two, all through `ThemeResolver.active` -- and parsed the same JSON
+     * every time.
+     *
+     * Keying on the raw string rather than clearing on write is the pattern [SnippetStore] uses,
+     * and for the same reason: `SharedPreferences` serves the string from memory, so every writer
+     * is covered without having to be told, including the settings screen and a backup restore.
+     *
+     * Per theme name rather than one slot, because `ThemeThumbnail` asks for a different name for
+     * every entry in the theme picker and a single slot would thrash across the list. A map that
+     * grows with the number of themes the user has made is not a leak worth guarding.
+     *
+     * A value that will not parse is deliberately not cached: it is rare, and remembering the
+     * failure would mean a corrupt string could never recover by being rewritten.
+     */
+    private class Cached(val raw: String, val theme: KbTheme)
+
+    private val cache = ConcurrentHashMap<String, Cached>()
+
     /** The bundle for [themeName], or null if it has none — or if what is stored cannot be read.
      *  Unreadable JSON resolves to null rather than throwing: a corrupt value must not stop the
      *  keyboard from being created, and a theme with no bundle is the normal case anyway. */
     fun get(prefs: SharedPreferences, themeName: String): KbTheme? {
-        val raw = prefs.getString(KEY_PREFIX + themeName, null) ?: return null
-        return runCatching { json.decodeFromString<KbTheme>(raw) }.getOrNull()
+        val raw = prefs.getString(KEY_PREFIX + themeName, null)
+        if (raw == null) {
+            cache.remove(themeName)
+            return null
+        }
+        cache[themeName]?.let { if (it.raw == raw) return it.theme }
+        val theme = runCatching { json.decodeFromString<KbTheme>(raw) }.getOrNull() ?: return null
+        cache[themeName] = Cached(raw, theme)
+        return theme
     }
 
     fun put(prefs: SharedPreferences, themeName: String, theme: KbTheme) {
