@@ -149,7 +149,7 @@ Things that would make this a failure even if the numbers came out well:
 - **A `.dict` cannot be opened on the JVM**, so the existing `RecordedBatchReplayTest` harness cannot
   reach this decoder. Measurement runs either on the device or through the new host harness.
 - **The recorded gestures live outside the repository**, at
-  `C:/Users/Oldas/AndroidStudioProjects/tactus-gesture-data/2026-11-29-swipe-decoder/`, pointed at by
+  `<projects>/tactus-gesture-data/2026-11-29-swipe-decoder/`, pointed at by
   a disarmed `.superpowers/swipe-data-dir.txt.off`. No recording ever enters the repo.
 - **The layout is bilingual Czech QWERTZ**, three letter rows, no persistent number row, serving
   Czech and English at once with no language switch. Both dictionaries are live in one beam.

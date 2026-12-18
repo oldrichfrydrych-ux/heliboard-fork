@@ -80,7 +80,7 @@ In `gesture_weighting.h`, with a `// PROBE ... revert` comment on the line.
 
 Run: `./gradlew assembleDebugNoMinify assembleDebugNoMinifyAndroidTest`, install both APKs, copy
 `gestures.json` and `index.bin` from
-`C:/Users/Oldas/AndroidStudioProjects/tactus-gesture-data/2026-11-29-swipe-decoder/device-cs/` into
+`<projects>/tactus-gesture-data/2026-11-29-swipe-decoder/device-cs/` into
 `files/swipe` via `/data/local/tmp/swipe`, delete any stale `ab-report.txt`, then
 `adb shell am instrument -w -e class 'helium314.keyboard.swipe.GesturePolicyAbTest#howDeepTheAnswerSitsWhenItComesBackAtAll' cz.olda.keyboard.debug.test/androidx.test.runner.AndroidJUnitRunner`
 Expected: `OK (1 test)`, and a report whose per-length table can be compared against the baseline

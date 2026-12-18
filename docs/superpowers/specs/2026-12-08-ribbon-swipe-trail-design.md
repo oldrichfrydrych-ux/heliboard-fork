@@ -7,9 +7,9 @@ settings.
 ## Intent and the why
 
 Olda rebuilt the swipe-typing visual as a browser prototype, picked the "stuha" (ribbon) variant out
-of four, and asked for that look in the app. The prototype is at
-`C:\Users\Oldas\AppData\Local\Temp\claude\s\623641440788\scratchpad\stuha.html` and as a Claude
-artifact (`RGmVNVJFQx59MJRWQ2FNrQ`, "Swipe psaní stuhou").
+of four, and asked for that look in the app. The prototype was written to a scratch directory that
+has since been cleared; it survives as a Claude artifact (`RGmVNVJFQx59MJRWQ2FNrQ`, "Swipe psaní
+stuhou").
 
 The prototype's own criticism of today's trail turned out to be literally what the code does.
 `GestureTrailDrawingPoints.getWidth` ramps the stroke from `mTrailStartWidth` to `mTrailEndWidth` by
