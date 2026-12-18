@@ -178,7 +178,7 @@ git commit -m "feat: the per-app suggestion override decision and its stored lis
 
 **Interfaces:**
 - Consumes: `SuggestionOverride.forcedForApp(prefs, packageName)` and
-  `SuggestionOverride.rememberApp(packageName)` from Task 1.
+  `SuggestionOverride.rememberApp(packageName, ownPackageName)` from Task 1.
 - Produces: no new API. After this task `Settings.getValues().needsToLookupSuggestions()` is true
   for a listed app whose field sets `TYPE_TEXT_FLAG_NO_SUGGESTIONS`.
 
