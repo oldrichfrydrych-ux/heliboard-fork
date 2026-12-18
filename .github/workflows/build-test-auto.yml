@@ -9,8 +9,21 @@ on:
 #    paths:
 #      - 'app/**'
   pull_request:
+    # Everything that can change what the suite does. It used to be app/src/main/java** alone,
+    # which is narrower than it looks: a change to a test, to an asset, to a layout, to the
+    # dependencies or to the Gradle configuration all alter the result and none of them matched,
+    # so the suite stayed silent on exactly the pull requests most likely to break it. Three in a
+    # row that touched only build.gradle.kts ran no CI at all.
+    #
+    # The workflow is in the list so a change to this file is exercised by the run it describes.
     paths:
-      - 'app/src/main/java**'
+      - 'app/**'
+      - 'build.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - '.github/workflows/build-test-auto.yml'
   workflow_dispatch:
 
 jobs:
