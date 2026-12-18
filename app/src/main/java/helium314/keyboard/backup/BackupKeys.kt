@@ -35,6 +35,9 @@ import helium314.keyboard.latin.settings.Settings
  * treats as not worth a reload, this treats as not configuration. If upstream adds a sixth, the test
  * says so rather than the backup quietly carrying it.
  */
+/** Every preference this feature keeps for itself starts with this. */
+const val AUTO_BACKUP_PREFIX = "auto_backup_"
+
 object BackupKeys {
 
     /** Keys that are records of use rather than configuration, matched whole. */
@@ -46,10 +49,20 @@ object BackupKeys {
         Settings.PREF_DONT_SHOW_MISSING_DICTIONARY_DIALOG,
     )
 
-    /** The same, matched by prefix: one key per app and per window position, so they cannot be named. */
+    /**
+     * The same, matched by prefix: one key per app and per window position, so they cannot be named
+     * -- and this feature's own bookkeeping, which is the one that would have been a loop.
+     *
+     * [AutoBackup] records the time of the last success and the last error in these same
+     * preferences. Were those configuration, writing one would satisfy the listener, which would
+     * schedule a backup, which on finishing would write one again: a backup every thirty seconds for
+     * ever, from a feature whose entire purpose is to be unobtrusive. They are also not
+     * configuration in the plain sense -- they are a record of what happened.
+     */
     private val notConfigurationPrefixes = listOf(
         Settings.PREF_SAVED_APP_SUBTYPE_PREFIX,
         "floating_pos",
+        AUTO_BACKUP_PREFIX,
     )
 
     /**
@@ -59,7 +72,13 @@ object BackupKeys {
     fun isConfiguration(key: String): Boolean =
         key !in notConfiguration && notConfigurationPrefixes.none { key.startsWith(it) }
 
-    /** The preferences an automatic backup carries, from everything [android.content.SharedPreferences.getAll] holds. */
-    fun configurationOnly(all: Map<String, Any?>): Map<String, Any?> =
-        all.filterKeys { isConfiguration(it) }
+    /**
+     * The preferences an automatic backup carries, from everything `SharedPreferences.getAll` holds.
+     *
+     * Nullable keys in the result only because `settingsToJsonStream` takes `Map<String?, Any?>`,
+     * and Kotlin maps are invariant in their key, so a `Map<String, Any?>` will not pass. Built this
+     * way rather than cast at the call site.
+     */
+    fun configurationOnly(all: Map<String, Any?>): Map<String?, Any?> =
+        buildMap { for ((key, value) in all) if (isConfiguration(key)) put(key, value) }
 }

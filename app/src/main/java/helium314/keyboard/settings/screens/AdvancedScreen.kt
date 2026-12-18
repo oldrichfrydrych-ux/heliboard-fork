@@ -41,6 +41,8 @@ import helium314.keyboard.settings.preferences.SliderPreference
 import helium314.keyboard.settings.preferences.SwitchPreference
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.settings.dialogs.TextInputDialog
+import helium314.keyboard.backup.AutoBackup
+import helium314.keyboard.backup.AutoBackupPreference
 import helium314.keyboard.settings.preferences.BackupRestorePreference
 import helium314.keyboard.settings.preferences.LoadGestureLibPreference
 import helium314.keyboard.settings.preferences.TextInputPreference
@@ -232,6 +234,11 @@ fun createAdvancedSettings(context: Context) = listOf(
     },
     Setting(context, SettingsWithoutKey.BACKUP_RESTORE, R.string.backup_restore_title) {
         BackupRestorePreference(it)
+    },
+    // Tactus: the automatic backup (F1). Keyed on its own preference rather than a new
+    // SettingsWithoutKey entry, so this screen needs one Setting and an import, nothing upstream.
+    Setting(context, AutoBackup.KEY_FOLDER, R.string.auto_backup_title) {
+        AutoBackupPreference(it)
     },
     Setting(context, Settings.PREF_TIMESTAMP_FORMAT, R.string.timestamp_format_title) { setting ->
         TextInputPreference(setting, Defaults.PREF_TIMESTAMP_FORMAT, stringResource(R.string.timestamp_description)) { checkTimestampFormat(it) }

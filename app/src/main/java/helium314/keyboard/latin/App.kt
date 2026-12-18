@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import helium314.keyboard.keyboard.emoji.SupportedEmojis
+import helium314.keyboard.backup.AutoBackup
 import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.dictionary.ExpandableDictionaryUtils
 import helium314.keyboard.latin.settings.Defaults
@@ -63,6 +64,9 @@ class App : Application() {
         runBlocking { jobs.joinAll() } // word should be finished before anything else is started
 
         scope.launch { // do some uncritical work in background for faster startup
+            // Tactus: after the init jobs above on purpose. checkVersionUpgrade writes preferences,
+            // and watching from before it would schedule a backup on every upgraded start.
+            AutoBackup.watch(this@App)
             SupportedEmojis.load(this@App)
             ExpandableDictionaryUtils.initUpToDateDicts(this@App)
             LayoutUtilsCustom.removeMissingLayouts(this@App)

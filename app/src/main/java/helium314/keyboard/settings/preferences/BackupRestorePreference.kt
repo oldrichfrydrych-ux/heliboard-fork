@@ -285,7 +285,11 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
 }
 
 @Suppress("UNCHECKED_CAST") // it is checked... but whatever (except string set, because can't check for that))
-private fun settingsToJsonStream(settings: Map<String?, Any?>, out: OutputStream) {
+// Tactus: internal rather than private, so backup/BackupWriter.kt can write the same preferences
+// JSON the manual backup writes. Three widened declarations is the whole hook; the alternative was
+// either a second serialiser in the fork, or lifting upstream's own writer out of an upstream file,
+// which would enlarge the very diff this fork is trying to keep small.
+internal fun settingsToJsonStream(settings: Map<String?, Any?>, out: OutputStream) {
     val booleans = settings.filter { it.key is String && it.value is Boolean } as Map<String, Boolean>
     val ints = settings.filter { it.key is String && it.value is Int } as Map<String, Int>
     val longs = settings.filter { it.key is String && it.value is Long } as Map<String, Long>
@@ -339,6 +343,6 @@ private fun restoreEntryToDir(zip: ZipInputStream, baseDir: File, entryName: Str
     return true
 }
 
-private const val PREFS_FILE_NAME = "preferences.json"
-private const val PROTECTED_PREFS_FILE_NAME = "protected_preferences.json"
+internal const val PREFS_FILE_NAME = "preferences.json"
+internal const val PROTECTED_PREFS_FILE_NAME = "protected_preferences.json"
 

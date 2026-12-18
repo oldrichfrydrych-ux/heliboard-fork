@@ -58,6 +58,13 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
         <!-- specialUse rather than dataSync, which is runtime-capped from API 35, or shortService,
              which caps below the measured 275-second walk. Play's justification review does not
              apply: this app is never published. -->
+        <!-- Tactus: the automatic backup. BIND_JOB_SERVICE is what JobScheduler requires of a
+             JobService; it is a signature permission the platform holds, not one this app asks
+             for, so it adds nothing to what the keyboard may do. -->
+        <service android:name="helium314.keyboard.backup.BackupJobService"
+                 android:permission="android.permission.BIND_JOB_SERVICE"
+                 android:exported="false" />
+
         <service android:name="helium314.keyboard.swipe.SwipeIndexBuildService"
                  android:exported="false"
                  android:foregroundServiceType="specialUse">
