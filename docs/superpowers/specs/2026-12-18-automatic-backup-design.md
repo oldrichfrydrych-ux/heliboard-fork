@@ -82,8 +82,26 @@ The catch: **SAF cannot tell us where the folder is.** A tree URI from Drive, On
 sync-folder provider looks exactly like one from internal storage. If the design claims "local
 folder, therefore safe", it is claiming something it cannot check.
 
-**My recommendation: include the learned words and the personal dictionary; exclude the clipboard
-history.**
+**Decided by Olda on 2026-12-18: follow #23 to the letter. The learned words, the personal
+dictionary and the clipboard history all stay out.**
+
+So the automatic backup carries snippets, themes, settings, custom layouts, blacklists, the custom
+fonts and the background image — everything that is configuration — and nothing that is a record of
+what was typed or pasted. The settings screen says so, in those terms.
+
+That makes the SAF question moot, which is the quiet merit of the stricter answer: the design no
+longer has to claim anything about where the folder is, because nothing in the file would matter if
+the folder turned out to be a cloud one.
+
+The cost is real and worth stating plainly: **a restored phone comes back with its settings and
+snippets but relearns every word.** Olda keeps the manual backup for the full picture, and that one
+still includes the dictionaries.
+
+My recommendation had been the looser one — keep the learned words, drop only the clipboard — on the
+grounds that #23 was about a destination nobody chose. Overruled, and the stricter rule is easier to
+reason about: one sentence, no exceptions, no claim the code cannot check.
+
+For the record, the recommendation that was not taken:
 
 - Learned words are the single hardest thing to recreate — months of typing — and surviving a lost
   phone is the entire point of F1. Excluding them makes the feature mostly ceremonial.
@@ -92,9 +110,8 @@ history.**
 - The folder is chosen deliberately, by one person, for this purpose. That is a different act from
   a default-on cloud backup.
 
-**If you would rather follow #23 to the letter**, the alternative is to exclude the dictionaries too,
-leaving snippets, themes, settings, layouts and fonts. Say which; it is one entry in a list either
-way, and I will not guess.
+This is kept so that whoever reads this later sees the alternative was considered rather than
+missed.
 
 The settings screen names what is included, either way. A backup whose contents the user has to
 infer is worse than none.
@@ -155,8 +172,8 @@ in that folder is touched**, because the folder is the user's and may hold anyth
 That the picker remembers the folder across a reboot, and that a backup appears there after editing
 a snippet. A tree URI's persistence cannot be tested from here.
 
-## Answer these two and I will write the plan
+## Answered
 
-1. **Learned words and the personal dictionary: in or out?** (Clipboard history: out, unless you say
-   otherwise.)
-2. **Base F1 on #33, or wait for it to merge?**
+1. **Learned words, personal dictionary, clipboard history: all out**, per #23. Olda, 2026-12-18.
+2. **Based on #33**, not waiting for it to merge — waiting means building nothing, and the patterns
+   are the one thing F1 cannot work around.
