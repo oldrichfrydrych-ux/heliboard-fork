@@ -137,4 +137,19 @@ class SwipeEngineChoiceTest {
         assertEquals(SwipeEngineChoice.POLICY, SwipeEngineChoice.from("policy"))
         assertEquals(SwipeEngineChoice.AUTO, SwipeEngineChoice.from("nonsense"))
     }
+
+    /**
+     * A phone that had the policy engine selected must not lose gesture typing.
+     *
+     * The policy is archived (`specs/2026-12-18-native-decoder-archive-design.md`), so `POLICY`
+     * leaves the enum and a preference still holding `"policy"` stops matching — falling to
+     * [SwipeEngineChoice.AUTO] by the same path that handles a value written by a newer build.
+     *
+     * That behaviour is incidental. Nothing in `from` says this value in particular must keep a
+     * keyboard working, and the next person to touch the fallback would have no way of knowing it
+     * must not break. Hence a test of its own rather than one more line in the unknown-value one.
+     */
+    @Test fun aPhoneThatHadThePolicySelectedFallsBackToAuto() {
+        assertEquals(SwipeEngineChoice.AUTO, SwipeEngineChoice.from("policy"))
+    }
 }
