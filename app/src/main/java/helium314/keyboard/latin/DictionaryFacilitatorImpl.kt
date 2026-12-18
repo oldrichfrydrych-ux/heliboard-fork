@@ -577,6 +577,19 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
     }
 
     // Spell checker is using this, and has its own instance of DictionaryFacilitatorImpl,
+    /**
+     * Tactus (F3): the main dictionary's view of how likely [word] is after [ngramContext].
+     *
+     * Group zero, which is the main locale. A gesture is decoded against one keyboard and one
+     * index; asking every locale's dictionaries would make the number mean something else.
+     * Everything is caught: this sits on the decode path, and a re-rank is never worth a crash.
+     */
+    override fun getNgramProbability(ngramContext: NgramContext, word: String): Int =
+        runCatching {
+            dictionaryGroups[0].getDict(Dictionary.TYPE_MAIN)
+                ?.getNgramProbability(ngramContext, word)
+        }.getOrNull() ?: Dictionary.NOT_A_PROBABILITY
+
     // meaning that it always has default mConfidence. So we cannot choose to only check preferred
     // locale, and instead simply return true if word is in any of the available dictionaries
     override fun isValidSpellingWord(word: String): Boolean =

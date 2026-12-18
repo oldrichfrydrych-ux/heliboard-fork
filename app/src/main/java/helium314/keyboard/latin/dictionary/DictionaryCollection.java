@@ -39,6 +39,25 @@ public final class DictionaryCollection extends Dictionary {
         } else mWeights = weights;
     }
 
+
+    /**
+     * Tactus (F3): the best any member will admit to.
+     *
+     * The maximum rather than a weighted blend, because the weights here scale suggestion scores
+     * for mixing languages and a probability is not a score. One dictionary saying "common after
+     * that word" is the answer F3 wants, whichever dictionary said it.
+     */
+    @Override
+    public int getNgramProbability(final NgramContext ngramContext, final String word) {
+        int best = NOT_A_PROBABILITY;
+        final ArrayList<Dictionary> dictionaries = mDictionaries;
+        for (int i = 0; i < dictionaries.size(); ++i) {
+            final int p = dictionaries.get(i).getNgramProbability(ngramContext, word);
+            if (p > best) best = p;
+        }
+        return best;
+    }
+
     @Override
     public ArrayList<SuggestedWordInfo> getSuggestions(final ComposedData composedData,
             final NgramContext ngramContext, final long proximityInfoHandle,

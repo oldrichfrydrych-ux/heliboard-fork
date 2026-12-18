@@ -3,6 +3,7 @@ package helium314.keyboard.swipe
 
 import android.content.Context
 import helium314.keyboard.keyboard.Keyboard
+import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.common.ComposedData
 import helium314.keyboard.latin.settings.Defaults
@@ -146,6 +147,7 @@ object SwipeTyping {
         ngramContext: NgramContext,
         locale: Locale,
         nativeAnswered: Boolean,
+        probability: (String) -> Int = { Dictionary.NOT_A_PROBABILITY },
     ): SuggestionResults? {
         if (!composedData.mIsBatchMode) return null
         val choice = choice()
@@ -169,7 +171,7 @@ object SwipeTyping {
             pointers.xCoordinates, pointers.yCoordinates, pointers.times,
             pointers.pointerIds, pointers.pointerSize,
         )
-        val results = resultsWith(builtIn, points, keyboard, ngramContext, locale)
+        val results = resultsWith(builtIn, points, keyboard, ngramContext, locale, probability)
         // How many candidates survived, not which: a count says whether the decoder had anything,
         // and "nothing" is the answer we keep failing to distinguish from "never ran".
         SwipeLog.info(TAG, "gesture: builtIn offered ${results?.size ?: 0} from ${points.size} points")
@@ -191,12 +193,19 @@ object SwipeTyping {
         keyboard: Keyboard,
         ngramContext: NgramContext,
         locale: Locale,
+        probability: (String) -> Int = { Dictionary.NOT_A_PROBABILITY },
     ): SuggestionResults? = try {
         if (points.size < 2) null
         else {
-            val candidates = engine.decode(points, keyboard, SwipeSuggestions.CAPACITY)
+            val candidates = engine.decode(points, keyboard, SwipeSuggestions.DECODE_WIDTH)
             if (candidates.isEmpty()) null
-            else SwipeSuggestions.resultsFrom(candidates, ngramContext, locale)
+            else {
+                // Re-ranked wide, handed over whole: resultsFrom builds a TreeSet of CAPACITY that
+                // keeps the best by score, so the cut to three happens there, on the adjusted
+                // numbers, and nothing here has to do it.
+                val ranked = SwipeContextRanker.reranked(candidates, ngramContext.isValid, probability)
+                SwipeSuggestions.resultsFrom(ranked, ngramContext, locale)
+            }
         }
     } catch (t: Throwable) {
         SwipeLog.error(TAG, "could not turn a gesture into suggestions", t)

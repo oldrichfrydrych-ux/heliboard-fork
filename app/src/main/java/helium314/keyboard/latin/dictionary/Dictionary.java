@@ -115,6 +115,20 @@ public abstract class Dictionary {
     }
 
     /**
+     * The probability of [word] following [ngramContext], or [NOT_A_PROBABILITY].
+     *
+     * Tactus: added for F3, which re-ranks a gesture's candidates by how likely each is after the
+     * previous word. [com.android.inputmethod.latin.BinaryDictionary] already had this method with
+     * this exact signature, so declaring it here only turned it into an override; the wrappers that
+     * hide a binary dictionary behind a private field needed one each. Everything else inherits the
+     * answer "no idea", which is also what keeps F3 off the user history: those are
+     * [ExpandableBinaryDictionary] and do not override it.
+     */
+    public int getNgramProbability(final NgramContext ngramContext, final String word) {
+        return NOT_A_PROBABILITY;
+    }
+
+    /**
      * Compares the contents of the character array with the typed word and returns true if they
      * are the same.
      * @param word the array of characters that make up the word

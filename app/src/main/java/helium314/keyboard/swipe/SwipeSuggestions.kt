@@ -36,6 +36,20 @@ object SwipeSuggestions {
     const val CAPACITY = 3
 
     /**
+     * How many the decoder is asked for, so context has something to re-rank.
+     *
+     * Asking for [CAPACITY] and re-ranking three already-plausible words cannot surface the right
+     * word sitting fourth, which is the case F3 exists for. Widening is nearly free: `max` only
+     * sizes the decoder's bounded best-of list (`SwipeDecoder` line 122), and the scoring loop runs
+     * over the whole surviving index either way, so nothing extra is scored. The new cost is one
+     * dictionary lookup per candidate.
+     *
+     * **Not measured yet.** Eight is the conservative start; the number the phone agrees to is
+     * whatever `SwipeDecodeOnDeviceTest` says fits the 50 ms p95 budget.
+     */
+    const val DECODE_WIDTH = 8
+
+    /**
      * A decoder score of `1f` becomes this. Large enough to sit far above the suppression
      * threshold, and small enough that nothing downstream mistakes it for a native engine's score.
      */

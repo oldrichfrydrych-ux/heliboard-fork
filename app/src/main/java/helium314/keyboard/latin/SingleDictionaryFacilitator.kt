@@ -113,6 +113,10 @@ class SingleDictionaryFacilitator(private val dict: Dictionary) : DictionaryFaci
     override fun unlearnFromUserHistory(word: String, ngramContext: NgramContext,
         timeStampInSeconds: Long, event: DictionaryFacilitator.UnlearnEvent) {}
 
+
+    /** Tactus (F3): whatever the one dictionary says, which for a spell-checker session is nothing. */
+    override fun getNgramProbability(ngramContext: NgramContext, word: String): Int =
+        dict.getNgramProbability(ngramContext, word)
     override fun isValidSpellingWord(word: String): Boolean = dict.isValidWord(word)
 
     override fun isValidSuggestionWord(word: String) = isValidSpellingWord(word)
