@@ -115,11 +115,20 @@ control:
 
 | variant | median `WaitTime` | APK |
 |---|---|---|
-| `debug` | **663 ms**, and 730 ms on the control run | 36.4 MB, with `main_ro.dict` stripped to fit it |
-| `optimized` | **242 ms** | 22.5 MB, all dictionaries included |
+| `debug` | **663 ms**, and 730 ms on the control run | 25.8 MB, 17 dictionaries (`main_ro.dict` stripped to fit it) |
+| `optimized` | **242 ms** | 9.0 MB, 2 dictionaries |
 
 About 2.8× faster to start, and the two ranges (565–710 against 200–314) do not overlap. AGP also
 generates a baseline profile for it, which `debug` does not get.
+
+The APK sizes were re-measured on 2026-12-19 and are decimal MB; the earlier 36.4 and 22.5 predate
+`KEPT_DICTIONARIES` in `app/build.gradle.kts:76`, which ships **only `main_en-US.dict` and
+`main_en-GB.dict`** in `optimized` and drops the other sixteen. That is the bulk of the difference
+between the two rows, not R8. The files stay in `assets/`, so keeping one again is a line in that
+set, not a `git revert` — but it does mean a language whose dictionary is dropped gets no built-in
+suggestions in the variant that goes on the phone, only what the user dictionary has learned. The
+timings above were measured before the dictionaries were dropped; a smaller APK does not slow it
+down, so they stand.
 
 `optimized` uses the debug signing key and the same `.debug` applicationId suffix, so it installs
 *over* the debug build and keeps its settings, snippets and dictionaries. `release` is unsigned and
