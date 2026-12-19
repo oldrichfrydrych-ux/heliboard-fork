@@ -34,6 +34,7 @@ import helium314.keyboard.expander.Snippet;
 import helium314.keyboard.expander.TextExpanderController;
 import helium314.keyboard.expander.form.FormResult;
 import helium314.keyboard.expander.form.SnippetFormController;
+import helium314.keyboard.expander.form.SnippetFormKeys;
 import helium314.keyboard.keyboard.Keyboard;
 import helium314.keyboard.keyboard.KeyboardElement;
 import helium314.keyboard.keyboard.KeyboardLayoutSet;
@@ -257,6 +258,11 @@ public final class InputLogic {
         InputTransaction inputTransaction = new InputTransaction(settingsValues, event,
                 SystemClock.uptimeMillis(), mSpaceState,
                 getActualCapsMode(settingsValues, keyboardCapsMode));
+        // F7: committed text -- an emoji, or any key that types more than one character -- goes
+        // into the open form, not into the field, exactly as a single keystroke does.
+        if (SnippetFormController.isOpen() && SnippetFormController.onText(rawText)) {
+            return inputTransaction;
+        }
         mConnection.beginBatchEdit();
         if (GestureDataGatheringKt.useBackgroundGathering && mConnection.hasSelection())
             BackgroundGatheringCache.INSTANCE.onEditSelection(mConnection.getSelectedText(0), mConnection.getTextBeforeCursor(40, 0), mConnection.getTextAfterCursor(40, 0));
@@ -420,6 +426,9 @@ public final class InputLogic {
         // a revert undoes the expansion that just happened, which this no longer is — and with
         // suggestions resumed over the expansion, a revert here would not even be a revert.
         TextExpanderController.forget();
+        // F7: and the form goes with it. The counts it was opened with describe what used to be in
+        // front of the cursor; after a real cursor move they describe somebody else's characters.
+        SnippetFormController.cancel();
 
         // if all text is gone, we treat it like onStartInput
         if (GestureDataGatheringKt.useBackgroundGathering && newSelStart == 0 && newSelEnd == 0 && !mConnection.hasTextAfterCursor())
@@ -509,16 +518,22 @@ public final class InputLogic {
         // See helium314.keyboard.expander.form.SnippetFormController.
         if (SnippetFormController.isOpen()) {
             final boolean consumed;
-            if (event.getKeyCode() == KeyCode.DELETE) {
+            if (event.getKeyCode() == KeyCode.DELETE || event.getKeyCode() == KeyCode.DELETE_WORD) {
                 consumed = SnippetFormController.onBackspace();
             } else if (event.getCodePoint() == Constants.CODE_ENTER) {
                 // Swallowed, not acted on, and not typed into the answer either: the form is
                 // confirmed with its own Done button, and a newline in the user's text -- or in
                 // the number they are filling in -- is not what the key was pressed for.
                 consumed = true;
+            } else if (event.getCodePoint() > 0) {
+                consumed = SnippetFormController.onCodePoint(event.getCodePoint());
             } else {
-                final int codePoint = event.getCodePoint();
-                consumed = codePoint > 0 && SnippetFormController.onCodePoint(codePoint);
+                // A pass-list, not a block-list: see SnippetFormKeys. The keyboards go through,
+                // because an {input:Číslo} is filled in from the symbols layout; the arrows, the
+                // clipboard keys, undo and redo do not, because they would edit the field or move
+                // the cursor out from under a form whose Done still means "replace what is in
+                // front of the cursor".
+                consumed = !SnippetFormKeys.passesWhileFormOpen(event.getKeyCode());
             }
             if (consumed) {
                 return new InputTransaction(settingsValues, event, SystemClock.uptimeMillis(),
@@ -1257,6 +1272,10 @@ public final class InputLogic {
      * other path that puts text in the field without a keystroke.
      */
     public void insertSnippet(final Snippet snippet) {
+        // F7: tapping a row in the panel while a form is open means the user has moved on from it.
+        // Left open it would go on swallowing keystrokes, with counts describing text this
+        // insertion is about to replace.
+        SnippetFormController.cancel();
         final ImmediateExpansion insertion = TextExpanderController.panelInsertion(
                 mConnection, mWordComposer.getTypedWord(), snippet, mLatinIME);
         if (insertion == null) {

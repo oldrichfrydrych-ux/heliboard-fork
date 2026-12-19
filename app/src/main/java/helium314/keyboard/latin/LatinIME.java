@@ -1284,12 +1284,12 @@ public class LatinIME extends InputMethodService implements
         mInputLogic.insertSnippet(snippet);
     }
 
-    /** What the snippets panel narrows its list to: the word before the cursor. */
     /** Inserts the text of a snippet form the user filled in (F7). */
     public void insertSnippetForm(final FormResult result) {
         mInputLogic.insertSnippetForm(result);
     }
 
+    /** What the snippets panel narrows its list to: the word before the cursor. */
     public String snippetQuery() {
         return mInputLogic.snippetQuery();
     }

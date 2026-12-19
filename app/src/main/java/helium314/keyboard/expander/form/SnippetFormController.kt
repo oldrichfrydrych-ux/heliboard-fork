@@ -13,6 +13,35 @@ data class FormResult(
     val template: String,
     val composingToReplace: Int,
     val committedToReplace: Int,
+    /**
+     * The text that was in front of the cursor when the form opened, and that the insertion
+     * replaces: the abbreviation, with its separator on the delimiter path.
+     *
+     * Checked again at Done. The counts above were computed when the form opened and nothing stops
+     * the field from changing while it is open, so without this the insertion would delete that
+     * many characters wherever the cursor happens to be by then -- the user's own text.
+     */
+    val replacedText: String,
+    /** The trigger as the user typed it, for the case rule. */
+    val typedTrigger: String,
+    /** The trigger as the snippet stores it, the other half of the case rule. */
+    val storedTrigger: String,
+    val shiftWasPressed: Boolean,
+)
+
+/**
+ * What the form has to remember about the expansion that opened it.
+ *
+ * [replacedText] is what sat in front of the cursor then, and what the insertion replaces -- the
+ * abbreviation, with its separator on the delimiter path. [typedTrigger] is the abbreviation
+ * without that separator: the usage count is kept under it, and it is half of the case rule, whose
+ * other half is [storedTrigger], the trigger as the snippet stores it.
+ */
+data class FormTrigger(
+    val replacedText: String,
+    val typedTrigger: String,
+    val storedTrigger: String,
+    val shiftWasPressed: Boolean,
 )
 
 /**
@@ -31,6 +60,7 @@ object SnippetFormController {
     @Volatile private var form: SnippetForm? = null
     @Volatile private var composingToReplace: Int = 0
     @Volatile private var committedToReplace: Int = 0
+    @Volatile private var trigger: FormTrigger = FormTrigger("", "", "", false)
 
     /** Called after anything changes the form, so the strip can redraw. Set by the strip. */
     var onChanged: (() -> Unit)? = null
@@ -49,7 +79,12 @@ object SnippetFormController {
      * edit on Done, so a single backspace reverts it exactly as it reverts any other expansion.
      */
     @JvmStatic
-    fun open(template: String, composingToReplace: Int, committedToReplace: Int): Boolean {
+    fun open(
+        template: String,
+        composingToReplace: Int,
+        committedToReplace: Int,
+        trigger: FormTrigger,
+    ): Boolean {
         val fields = SnippetFormParser.fields(template)
         if (fields.isEmpty()) return false
         val candidate = SnippetForm(template, fields)
@@ -57,6 +92,7 @@ object SnippetFormController {
         form = candidate
         this.composingToReplace = composingToReplace
         this.committedToReplace = committedToReplace
+        this.trigger = trigger
         onChanged?.invoke()
         return true
     }
@@ -111,11 +147,26 @@ object SnippetFormController {
         onChanged?.invoke()
     }
 
+    /**
+     * Offers committed text -- an emoji, or any key that types more than one character -- to the
+     * form. It arrives through `onTextInput` rather than `onCodeInput`, so it needs its own door.
+     */
+    @JvmStatic
+    fun onText(text: String): Boolean {
+        val open = form ?: return false
+        open.type(text)
+        onChanged?.invoke()
+        return true
+    }
+
     /** Throws the form away. Nothing is inserted and the abbreviation is left as the user typed it. */
     @JvmStatic
     fun cancel() {
         form = null
+        // Dropped with the form: the strip that set it is on its way out, and a callback left here
+        // holds on to a view, and through it to a LatinIME, that is no longer anyone's.
         onChanged?.invoke()
+        onChanged = null
     }
 
     /**
@@ -126,9 +177,18 @@ object SnippetFormController {
     @JvmStatic
     fun finish(): FormResult? {
         val open = form ?: return null
-        val result = FormResult(open.resolved(), composingToReplace, committedToReplace)
+        val result = FormResult(
+            template = open.resolved(),
+            composingToReplace = composingToReplace,
+            committedToReplace = committedToReplace,
+            replacedText = trigger.replacedText,
+            typedTrigger = trigger.typedTrigger,
+            storedTrigger = trigger.storedTrigger,
+            shiftWasPressed = trigger.shiftWasPressed,
+        )
         form = null
         onChanged?.invoke()
+        onChanged = null
         return result
     }
 

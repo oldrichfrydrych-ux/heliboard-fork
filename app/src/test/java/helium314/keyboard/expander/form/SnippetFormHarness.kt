@@ -13,9 +13,11 @@ import helium314.keyboard.ShadowInputMethodService.Companion.selectionStart
 import helium314.keyboard.event.Event
 import helium314.keyboard.expander.Snippet
 import helium314.keyboard.expander.SnippetStore
+import helium314.keyboard.expander.SnippetUsage
 import helium314.keyboard.expander.TextExpanderController
 import helium314.keyboard.expander.TriggerMode
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.suggestions.SuggestionStripView
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.utils.prefs
 import org.robolectric.Robolectric
@@ -48,10 +50,34 @@ abstract class SnippetFormHarness {
         ShadowLog.stream = System.out
     }
 
+    /**
+     * Whether `LatinIME` is given a suggestion strip before each test.
+     *
+     * This harness never creates an input view, so the field is null and the real
+     * `hasSuggestionStripView()` answers false -- and the feature refuses to open a form where
+     * nothing could ever draw it, on purpose. A test that drives a form through a real expansion
+     * therefore needs one; `SnippetFormWithoutStripTest` turns this off to prove the refusal.
+     *
+     * Set by reflection rather than by shadowing `LatinIME`: `ShadowInputMethodService` already
+     * shadows its superclass, and Robolectric gives one instance one shadow.
+     */
+    protected open val hasSuggestionStrip: Boolean = true
+
+    private val stripField = LatinIME::class.java
+        .getDeclaredField("mSuggestionStripView").apply { isAccessible = true }
+
     @BeforeTest fun resetEverything() {
         ShadowInputMethodService.reset()
+        SnippetFormController.onChanged = null
+        stripField.set(
+            latinIME,
+            if (hasSuggestionStrip) SuggestionStripView(latinIME, null) else null,
+        )
         latinIME.prefs().edit { clear() }
         TextExpanderController.forget()
+        // Counted in a process-wide object, so without this a test reads the expansions of every
+        // test that ran before it in the same class.
+        SnippetUsage.resetForTest()
         SnippetFormController.cancel()
         setText("")
     }
@@ -71,6 +97,15 @@ abstract class SnippetFormHarness {
         ei.inputType = ShadowInputMethodService.currentInputType
         latinIME.mHandler.onStartInput(ei, false)
         latinIME.mHandler.onStartInputView(ei, false)
+        handleMessages()
+    }
+
+    protected fun setCursorPosition(start: Int, end: Int = start) {
+        val oldStart = selectionStart
+        val oldEnd = selectionEnd
+        selectionStart = start
+        selectionEnd = end
+        latinIME.onUpdateSelection(oldStart, oldEnd, start, end, composingStart, composingEnd)
         handleMessages()
     }
 

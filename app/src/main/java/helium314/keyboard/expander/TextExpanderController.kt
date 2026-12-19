@@ -3,10 +3,12 @@ package helium314.keyboard.expander
 
 import android.content.Context
 import helium314.keyboard.latin.RichInputConnection
+import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.stats.TypingStats
 import helium314.keyboard.expander.panel.SnippetPanel
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.expander.form.FormResult
+import helium314.keyboard.expander.form.FormTrigger
 import helium314.keyboard.expander.form.SnippetFormController
 import helium314.keyboard.expander.form.SnippetFormParser
 import helium314.keyboard.latin.utils.Log
@@ -204,7 +206,16 @@ object TextExpanderController {
         val found = match?.first
         // F7: a snippet whose body asks something is not inserted yet. The form opens, the
         // abbreviation stays in the field, and Done applies the expansion as one edit later.
-        if (found != null && openFormFor(match.second, found.composingToReplace, found.committedToReplace)) {
+        val replaced = if (found == null) "" else connection.getTextBeforeCursor(
+            found.composingToReplace + found.committedToReplace, 0
+        )?.toString() ?: ""
+        if (found != null && openFormFor(
+                context, match.second, found.composingToReplace, found.committedToReplace,
+                // Nothing separates the trigger from what is replaced on this path: the expansion
+                // fires on the trigger's own last character.
+                FormTrigger(replaced, replaced, match.third, shiftWasPressed),
+            )
+        ) {
             lastExpansion = null
             null
         } else {
@@ -311,19 +322,36 @@ object TextExpanderController {
         result: FormResult,
         context: Context,
     ): ImmediateExpansion? = try {
+        val length = result.composingToReplace + result.committedToReplace
+        val typed = connection.getTextBeforeCursor(length, 0)?.toString() ?: ""
+        if (typed != result.replacedText) {
+            // The field moved under the form -- a cursor move, an edit from somewhere else -- so
+            // what this was going to replace is no longer in front of the cursor. Inserting now
+            // would delete that many characters of whatever is, which is the user's own text.
+            Log.i(TAG, "the field changed while the form was open, inserting nothing")
+            lastExpansion = null
+            null
+        } else {
         val resolved = resolvePlaceholders(
             result.template, context, snippets = SnippetStore.getAll(context)
         )
-        val expansion = ExpanderEngine.expansionOf(resolved)
-        val length = result.composingToReplace + result.committedToReplace
-        val typed = connection.getTextBeforeCursor(length, 0)?.toString() ?: ""
-        remember(context, typed, typed, expansion.text, expansion.cursorOffsetFromEnd)
+        // The case rule is the fork's own and applies to every other expansion: a trigger typed in
+        // capitals expands in capitals. A form must not be the one path that drops it.
+        val cased = ExpanderEngine.applyCase(
+            result.typedTrigger, result.storedTrigger, resolved, result.shiftWasPressed
+        )
+        val expansion = ExpanderEngine.expansionOf(cased)
+        // `used` is the snippet's own trigger, not the text replaced: on the delimiter path that
+        // text carries the separator, and counting the use under ";zj " would leave ";zj" at zero
+        // and drop it out of the panel's most-used order.
+        remember(context, typed, result.typedTrigger, expansion.text, expansion.cursorOffsetFromEnd)
         ImmediateExpansion(
             text = expansion.text,
             cursorOffsetFromEnd = expansion.cursorOffsetFromEnd,
             composingToReplace = result.composingToReplace,
             committedToReplace = result.committedToReplace,
         )
+        }
     } catch (e: Throwable) {
         Log.e(TAG, "inserting a filled-in snippet form failed, skipping", e)
         lastExpansion = null
@@ -336,10 +364,21 @@ object TextExpanderController {
      * The one place both expansion paths ask the question, so neither can forget to.
      */
     private fun openFormFor(
+        context: Context,
         template: String,
         composingToReplace: Int,
         committedToReplace: Int,
-    ): Boolean = SnippetFormController.open(template, composingToReplace, committedToReplace)
+        trigger: FormTrigger,
+    ): Boolean {
+        // No strip, no form. The toolbar can be set to hidden, and emoji search takes the strip for
+        // itself; in both cases nothing would ever draw the form, while the open form would go on
+        // swallowing keystrokes -- a keyboard that looks frozen with no Done to tap. The snippet
+        // then expands as it did before this feature existed, placeholder and all, which is at
+        // least visible.
+        if (context is LatinIME && !context.hasSuggestionStripView()) return false
+        if (SnippetFormController.isOpen()) return false
+        return SnippetFormController.open(template, composingToReplace, committedToReplace, trigger)
+    }
 
     /**
      * The match, and the snippet body it came from.
@@ -354,7 +393,7 @@ object TextExpanderController {
         shiftWasPressed: Boolean,
         context: Context,
         inputType: Int,
-    ): Pair<ImmediateExpansion, String>? {
+    ): Triple<ImmediateExpansion, String, String>? {
         if (!SnippetStore.isEnabled(context) || isPasswordField(inputType)) return null
         // The gate: an immediate trigger can only complete on its own last character, and a
         // trigger ending in a separator is refused where the mode is chosen. So a keystroke whose
@@ -369,15 +408,21 @@ object TextExpanderController {
         if (text.last() !in gate) return null
         val snippets = SnippetStore.getAll(context)
         var body = ""
+        // The engine resolves exactly one template per match, the one it chose, so this records the
+        // body that won. It is the body the form is parsed from: `found.text` has already been
+        // resolved, and resolving before the answers are substituted puts `{cursor}` in the wrong
+        // place. The stored trigger comes the same way, for the case rule at Done.
+        var trigger = ""
         val found = ExpanderEngine.immediateMatch(
             text, composingWord.length, snippets, shiftWasPressed
         ) { template ->
             body = template
+            trigger = snippets.firstOrNull { it.expansion == template }?.trigger ?: ""
             // A field that answers itself is answered before anything else, so a single-option
             // {choice:} never reaches the text as written and never opens a form.
             resolvePlaceholders(SnippetFormParser.answerSelfEvident(template), context, snippets = snippets)
         }
-        return found?.let { it to SnippetFormParser.answerSelfEvident(body) }
+        return found?.let { Triple(it, SnippetFormParser.answerSelfEvident(body), trigger) }
     }
 
     /** A password box is not a place to paste a stored snippet. The spec only forbids *learning*
@@ -402,8 +447,10 @@ object TextExpanderController {
         val textBeforeSeparator = textWithSeparator.subSequence(0, textWithSeparator.length - 1)
 
         var body = ""
+        var storedTrigger = ""
         val match = ExpanderEngine.match(textBeforeSeparator, snippets, shiftWasPressed) { template ->
             body = template
+            storedTrigger = snippets.firstOrNull { it.expansion == template }?.trigger ?: ""
             resolvePlaceholders(SnippetFormParser.answerSelfEvident(template), context, snippets = snippets)
         }
         if (match == null) {
@@ -416,7 +463,21 @@ object TextExpanderController {
         // inserted. The separator rides along at the end of the template, where it cannot move any
         // field's span, so Done replaces the abbreviation and its separator in one edit and the
         // cursor offset is computed over the finished text, separator included.
-        if (openFormFor(SnippetFormParser.answerSelfEvident(body) + separator, 0, triggerLength + 1)) {
+        if (openFormFor(
+                context,
+                SnippetFormParser.answerSelfEvident(body) + separator,
+                0,
+                triggerLength + 1,
+                FormTrigger(
+                    // The separator is part of what this path replaces, but not part of the
+                    // trigger: the usage count and the case rule read the trigger alone.
+                    replacedText = textBeforeSeparator.takeLast(triggerLength).toString() + separator,
+                    typedTrigger = textBeforeSeparator.takeLast(triggerLength).toString(),
+                    storedTrigger = storedTrigger,
+                    shiftWasPressed = shiftWasPressed,
+                ),
+            )
+        ) {
             lastExpansion = null
             return
         }

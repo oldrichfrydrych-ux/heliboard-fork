@@ -5,6 +5,7 @@ import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowInputMethodService
 import helium314.keyboard.ShadowLocaleManagerCompat
 import helium314.keyboard.expander.ExpanderShadowKeyboardSwitcher
+import helium314.keyboard.expander.SnippetUsage
 import helium314.keyboard.expander.TriggerMode
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import org.junit.runner.RunWith
@@ -13,6 +14,7 @@ import org.robolectric.annotation.Config
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -99,6 +101,44 @@ class SnippetFormExpansionTest : SnippetFormHarness() {
         assertEquals("Zjištění č. 7 ", text)
     }
 
+    @Test fun `confirming after the field changed under the form inserts nothing`() {
+        // The abbreviation the expansion was going to replace is no longer in front of the cursor,
+        // so Done would delete somebody else's characters. It inserts nothing instead.
+        snippet(";zj", "Zjištění č. {input:Číslo}", TriggerMode.IMMEDIATE)
+        chainInput(";zj")
+        input('7')
+        setText("hello")
+        val result = SnippetFormController.finish()
+        if (result != null) latinIME.insertSnippetForm(result)
+        handleMessages()
+        assertEquals("hello", text)
+    }
+
+    @Test fun `a trigger typed in capitals expands in capitals through a form`() {
+        // The case rule is the fork's own and applies to every other expansion; a form must not be
+        // the one path that quietly drops it.
+        snippet(";zj", "zjištění č. {input:Číslo}", TriggerMode.IMMEDIATE)
+        chainInput(";ZJ")
+        input('7')
+        confirm()
+        assertEquals("ZJIŠTĚNÍ Č. 7", text)
+    }
+
+    @Test fun `a delimiter form counts its use under the snippet's own trigger`() {
+        // The separator is part of what this path replaces, so the text in front of the cursor is
+        // ";zj " -- counting the use under that string would leave the snippet itself at zero and
+        // drop it out of the panel's most-used order.
+        snippet(";zj", "Zjištění č. {input:Číslo}", TriggerMode.ON_DELIMITER)
+        chainInput(";zj ")
+        input('7')
+        confirm()
+        // Read rather than pendingFor: a flush can move the count to the file mid-test, and read
+        // merges both halves.
+        val counted = SnippetUsage.read(latinIME)
+        assertEquals(1, counted[";zj"]?.count)
+        assertNull(counted[";zj "])
+    }
+
     @Test fun `a nested snippet's own placeholder survives as written`() {
         // The spec says a nested snippet's fields join the outer form's list. They do not, as built:
         // the form is parsed from the template as stored and {snippet:} is resolved afterwards, so a
@@ -116,5 +156,40 @@ class SnippetFormExpansionTest : SnippetFormHarness() {
         val result = SnippetFormController.finish()!!
         latinIME.insertSnippetForm(result)
         handleMessages()
+    }
+}
+
+/**
+ * The same feature where no suggestion strip can exist -- the toolbar set to hidden, or emoji search
+ * holding the strip. No form opens, because nothing could draw it and an open form swallows every
+ * keystroke: a keyboard that looks frozen, with no Done to tap. The snippet expands as it did before
+ * the feature existed instead, placeholder and all, which is at least visible.
+ *
+ * It is the same harness with `hasSuggestionStrip` turned off, so `hasSuggestionStripView()` answers
+ * false, as it does on a phone whose toolbar is hidden.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(shadows = [
+    ShadowLocaleManagerCompat::class,
+    ShadowInputMethodManager2::class,
+    ShadowInputMethodService::class,
+    ExpanderShadowKeyboardSwitcher::class,
+    FormShadowHandler::class,
+])
+class SnippetFormWithoutStripTest : SnippetFormHarness() {
+
+    override val hasSuggestionStrip = false
+
+    @Test fun `no form opens when there is nowhere to draw it`() {
+        snippet(";zj", "Zjištění č. {input:Číslo}", TriggerMode.IMMEDIATE)
+        chainInput(";zj")
+        assertFalse(SnippetFormController.isOpen())
+        assertEquals("Zjištění č. {input:Číslo}", text)
+    }
+
+    @Test fun `a snippet with no form placeholder still expands`() {
+        snippet(";dk", "Děkuji", TriggerMode.IMMEDIATE)
+        chainInput(";dk")
+        assertEquals("Děkuji", text)
     }
 }
