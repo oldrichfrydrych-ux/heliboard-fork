@@ -158,6 +158,15 @@ Then check the second consequence in section 2 on the phone: type a nonsense wor
 offered, the user-history dictionary learned it — expected, and worth seeing once so the behaviour is
 not a surprise later.
 
+**Result, 2026-12-19.** Olda confirmed it works on the phone: with the global switch off and IDOS on
+the list, suggestions appear there. That is the finding this document was written for, and it holds.
+
+He did not say which of the other checks above he ran, so treat them as unconfirmed rather than
+passed: that the text is not mangled, that password fields still show nothing, that an unlisted app
+which declined suggestions still declines them, and that dictionary learning now reaches listed apps.
+The first three are the ones worth knowing about; none of them has been observed to fail, and none
+has been observed to hold.
+
 ## 9. Goals, non-goals
 
 - **Goal:** suggestions in named apps, global switch off.

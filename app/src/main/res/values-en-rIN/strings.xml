@@ -125,5 +125,8 @@
     <string name="expander_folder_hint">Folder (optional)</string>
     <string name="prefs_suggestion_override_apps">Force suggestions in these apps</string>
     <string name="prefs_suggestion_override_apps_summary">Show suggestions in apps that ask for them to be hidden. Applies only to the apps you choose, unlike “Always show suggestions”.</string>
-    <string name="prefs_suggestion_override_apps_count">%d apps chosen</string>
+    <plurals name="prefs_suggestion_override_apps_count">
+        <item quantity="one">1 app chosen</item>
+        <item quantity="other">%d apps chosen</item>
+    </plurals>
 </resources>

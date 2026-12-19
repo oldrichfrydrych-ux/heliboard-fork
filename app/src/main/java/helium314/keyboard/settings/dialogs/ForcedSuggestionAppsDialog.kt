@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -174,7 +175,7 @@ fun ForcedSuggestionAppsPreference(setting: Setting) {
     Preference(
         name = setting.title,
         description = if (chosen == 0) setting.description
-            else stringResource(R.string.prefs_suggestion_override_apps_count, chosen),
+            else pluralStringResource(R.plurals.prefs_suggestion_override_apps_count, chosen, chosen),
         onClick = { showDialog = true },
     )
     if (showDialog)
