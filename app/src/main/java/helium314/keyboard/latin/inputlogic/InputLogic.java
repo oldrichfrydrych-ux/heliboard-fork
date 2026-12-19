@@ -33,6 +33,7 @@ import helium314.keyboard.expander.ImmediateExpansion;
 import helium314.keyboard.expander.Snippet;
 import helium314.keyboard.expander.TextExpanderController;
 import helium314.keyboard.expander.form.FormResult;
+import helium314.keyboard.expander.form.SnippetFormController;
 import helium314.keyboard.keyboard.Keyboard;
 import helium314.keyboard.keyboard.KeyboardElement;
 import helium314.keyboard.keyboard.KeyboardLayoutSet;
@@ -502,6 +503,29 @@ public final class InputLogic {
             CapsMode keyboardCapsMode, LatinIME.UIHandler handler) {
         mJustRevertedACommit = false;
 
+        // F7: a snippet form being filled in takes the keystroke, so nothing reaches the user's
+        // field until they confirm. Everything else -- shift, the symbols layout, which an
+        // {input:} wanting digits needs -- still goes its ordinary way.
+        // See helium314.keyboard.expander.form.SnippetFormController.
+        if (SnippetFormController.isOpen()) {
+            final boolean consumed;
+            if (event.getKeyCode() == KeyCode.DELETE) {
+                consumed = SnippetFormController.onBackspace();
+            } else if (event.getCodePoint() == Constants.CODE_ENTER) {
+                // Swallowed, not acted on, and not typed into the answer either: the form is
+                // confirmed with its own Done button, and a newline in the user's text -- or in
+                // the number they are filling in -- is not what the key was pressed for.
+                consumed = true;
+            } else {
+                final int codePoint = event.getCodePoint();
+                consumed = codePoint > 0 && SnippetFormController.onCodePoint(codePoint);
+            }
+            if (consumed) {
+                return new InputTransaction(settingsValues, event, SystemClock.uptimeMillis(),
+                        mSpaceState, getActualCapsMode(settingsValues, keyboardCapsMode));
+            }
+        }
+
         if (GestureDataGatheringKt.useBackgroundGathering && mConnection.hasSelection())
             BackgroundGatheringCache.INSTANCE.onEditSelection(mConnection.getSelectedText(0), mConnection.getTextBeforeCursor(40, 0), mConnection.getTextAfterCursor(40, 0));
         if (GestureDataGatheringKt.useBackgroundGathering && mWordComposer.isComposingWord() && mWordComposer.isCursorFrontOrMiddleOfComposingWord())
@@ -550,6 +574,11 @@ public final class InputLogic {
     }
 
     public void onStartBatchInput(SettingsValues settingsValues, KeyboardSwitcher keyboardSwitcher, LatinIME.UIHandler handler) {
+        // F7: a swipe while a snippet form is open is ignored rather than routed into it. The
+        // decoder answers with whole words from the dictionaries, and an {input:Číslo} wants digits.
+        if (SnippetFormController.isOpen()) {
+            return;
+        }
         mInputLogicHandler.onStartBatchInput();
         handler.showGesturePreviewAndSetSuggestions(SuggestedWords.getEmptyBatchInstance(), false);
         handler.cancelUpdateSuggestionStrip();

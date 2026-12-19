@@ -43,6 +43,8 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.expander.Snippet;
 import helium314.keyboard.expander.form.FormResult;
+import helium314.keyboard.expander.form.SnippetFormController;
+import helium314.keyboard.expander.form.SnippetFormView;
 import helium314.keyboard.expander.chip.SnippetChipView;
 import helium314.keyboard.event.InputTransaction;
 import helium314.keyboard.keyboard.KeyboardId;
@@ -958,6 +960,10 @@ public class LatinIME extends InputMethodService implements
         super.onFinishInput();
         Log.i(TAG, "onFinishInput");
 
+        // F7: a form open when the field goes away is dropped and inserts nothing. A form restored
+        // into a different field would put text where it was never asked for.
+        SnippetFormController.dropOnFinishInput();
+
         mDictionaryFacilitator.onFinishInput();
         closeMainKeyboard();
     }
@@ -1424,6 +1430,13 @@ public class LatinIME extends InputMethodService implements
      */
     public boolean trySnippetSuggestion(final boolean whileTyping) {
         if (!hasSuggestionStripView()) return false;
+        // F7: a form being filled in owns the strip. The chip offers a snippet to expand, which is
+        // not a thing to offer while one is already open and waiting for its answers.
+        final View form = SnippetFormView.create(this, mSuggestionStripView);
+        if (form != null) {
+            mSuggestionStripView.setExternalSuggestionView(form, false);
+            return true;
+        }
         final View chip = SnippetChipView.create(this, mSuggestionStripView, whileTyping);
         if (chip == null) return false;
         mSuggestionStripView.setExternalSuggestionView(chip, false);
