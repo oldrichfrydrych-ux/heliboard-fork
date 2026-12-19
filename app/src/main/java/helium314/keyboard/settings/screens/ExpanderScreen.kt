@@ -46,6 +46,12 @@ import helium314.keyboard.latin.utils.previewDark
 @Composable
 fun ExpanderScreen(
     onClickBack: () -> Unit,
+    /**
+     * Tactus (F8): a clipboard entry the user asked to turn into a snippet. Not null means the add
+     * dialog opens at once with this in its expansion field; the trigger is left empty, because a
+     * trigger is short and personal and a guessed one is harder to notice than a blank field.
+     */
+    newSnippetText: String? = null,
 ) {
     val ctx = LocalContext.current
     // bump to force re-reading snippets from storage after an add/edit/delete or enable toggle
@@ -59,7 +65,10 @@ fun ExpanderScreen(
     // needs no Saver, and because looking it up again is the right answer if it has gone.
     var selectedTrigger: String? by rememberSaveable { mutableStateOf(null) }
     val selected = selectedTrigger?.let { t -> snippets.firstOrNull { it.trigger == t } }
-    var showAdd by rememberSaveable { mutableStateOf(false) }
+    // Saveable, so cancelling the dialog and then rotating does not bring it back, and so a
+    // rotation while it is open does not close it -- by then [newSnippetText] is long null, the
+    // holder having been emptied when the activity first read it.
+    var showAdd by rememberSaveable { mutableStateOf(newSnippetText != null) }
 
     fun refresh() { refreshKey++ }
 
@@ -126,7 +135,11 @@ fun ExpanderScreen(
         EditSnippetDialog(selected, onDismiss = { selectedTrigger = null; refresh() })
     }
     if (showAdd) {
-        EditSnippetDialog(Snippet("", ""), isNew = true, onDismiss = { showAdd = false; refresh() })
+        EditSnippetDialog(
+            Snippet("", newSnippetText ?: ""),
+            isNew = true,
+            onDismiss = { showAdd = false; refresh() },
+        )
     }
     // No Add button while the store cannot be read: the save would be refused, and a button that
     // does nothing is worse than no button.
@@ -274,7 +287,7 @@ private fun Preview() {
     initPreview(LocalContext.current)
     Theme(previewDark) {
         Surface {
-            ExpanderScreen {}
+            ExpanderScreen(onClickBack = {})
         }
     }
 }

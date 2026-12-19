@@ -47,6 +47,8 @@ import kotlinx.coroutines.launch
 fun SettingsNavHost(
     onClickBack: () -> Unit,
     startDestination: String? = null,
+    /** Tactus (F8): a clipboard entry to open the new-snippet dialog with. */
+    newSnippetText: String? = null,
 ) {
     val navController = rememberNavController()
     val dir = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
@@ -137,7 +139,7 @@ fun SettingsNavHost(
             DictionaryScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.Expander) {
-            ExpanderScreen(onClickBack = ::goBack)
+            ExpanderScreen(onClickBack = ::goBack, newSnippetText = newSnippetText)
         }
         composable(SettingsDestination.Theming) {
             ThemeEditorScreen(onClickBack = ::goBack)
