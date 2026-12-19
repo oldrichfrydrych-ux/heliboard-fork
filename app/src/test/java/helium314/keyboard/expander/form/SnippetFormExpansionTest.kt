@@ -5,6 +5,7 @@ import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowInputMethodService
 import helium314.keyboard.ShadowLocaleManagerCompat
 import helium314.keyboard.expander.ExpanderShadowKeyboardSwitcher
+import helium314.keyboard.expander.Snippet
 import helium314.keyboard.expander.SnippetUsage
 import helium314.keyboard.expander.TriggerMode
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
@@ -148,6 +149,54 @@ class SnippetFormExpansionTest : SnippetFormHarness() {
         snippet(";out", "A {snippet:;in} B", TriggerMode.IMMEDIATE)
         chainInput(";out")
         assertEquals("A {input:X} B", text)
+        assertFalse(SnippetFormController.isOpen())
+    }
+
+    // ------- the snippets panel -------
+
+    @Test fun `a panel tap on a snippet with a form placeholder opens a form`() {
+        // Before this, a tap inserted "Zjištění č. {input:Číslo}" with the placeholder as written --
+        // the one path where a raw placeholder still reached the text once typing a trigger asked.
+        val s = Snippet(";zj", "Zjištění č. {input:Číslo}", TriggerMode.ON_DELIMITER)
+        snippet(s.trigger, s.expansion, s.mode)
+        setText("")
+        insertSnippet(s)
+        assertEquals("", text)
+        assertTrue(SnippetFormController.isOpen())
+    }
+
+    @Test fun `confirming a form opened from the panel replaces what was typed of the query`() {
+        val s = Snippet(";zj", "Zjištění č. {input:Číslo}", TriggerMode.ON_DELIMITER)
+        snippet(s.trigger, s.expansion, s.mode)
+        chainInput("Zji")
+        insertSnippet(s)
+        input('7')
+        confirm()
+        // The query the panel was filtered by is what the insertion takes back out, form or no form.
+        assertEquals("Zjištění č. 7", text)
+    }
+
+    @Test fun `a form opened from the panel over a selection still wraps the selection`() {
+        // `{selection}` is resolved when the text is inserted, which with a form is at Done rather
+        // than at the tap -- the selection has to survive until then, and it does, because every
+        // keystroke goes to the form and a cursor move closes it.
+        val s = Snippet(";q", "„{selection}“ {input:Poznámka}", TriggerMode.ON_DELIMITER)
+        snippet(s.trigger, s.expansion, s.mode)
+        setText("ahoj")
+        setCursorPosition(0, 4)
+        insertSnippet(s)
+        assertTrue(SnippetFormController.isOpen())
+        input('!')
+        confirm()
+        assertEquals("„ahoj“ !", text)
+    }
+
+    @Test fun `a panel tap on a snippet with no form placeholder still inserts at once`() {
+        val s = Snippet(";dk", "Děkuji", TriggerMode.ON_DELIMITER)
+        snippet(s.trigger, s.expansion, s.mode)
+        setText("")
+        insertSnippet(s)
+        assertEquals("Děkuji", text)
         assertFalse(SnippetFormController.isOpen())
     }
 

@@ -264,7 +264,9 @@ object TextExpanderController {
      * in a panel they opened, and refusing it silently would look like the panel was broken.
      *
      * Returns the decision only; [helium314.keyboard.latin.inputlogic.InputLogic] performs it,
-     * for the same reason the immediate path works that way.
+     * for the same reason the immediate path works that way. `null` means there is nothing to
+     * insert *yet*: a snippet with an `{input:}` or a `{choice:}` opens a form instead, and
+     * [formInsertion] makes the insertion when the user taps Done.
      */
     @JvmStatic
     fun panelInsertion(
@@ -284,8 +286,36 @@ object TextExpanderController {
         // non-empty query, which a selection rules out.
         val selected = connection.getSelectedText(0)
         val snippets = SnippetStore.getAll(context)
+        // F7: a tap is the third way into an expansion, and placeholders that ask a question have
+        // to behave here the way they do on the two typing paths — a form, not `{input:Číslo}`
+        // committed to the field as written. The query split is the one [SnippetPanel.insertionFor]
+        // would have made, recomputed because the form performs the insertion later, out of reach
+        // of that function.
+        val answered = SnippetFormParser.answerSelfEvident(snippet.expansion)
+        val composing = minOf(query.length, composingWord.length)
+        val opened = SnippetFormParser.fields(answered).isNotEmpty() && openFormFor(
+            context,
+            answered,
+            composingToReplace = composing,
+            committedToReplace = query.length - composing,
+            // A tap carries no typed trigger and no shift, so the case rule has nothing to copy:
+            // passing the stored trigger as both sides makes [ExpanderEngine.applyCase] a no-op,
+            // which is what a tap should do — the user picked the snippet as it is written.
+            trigger = FormTrigger(
+                replacedText = query,
+                typedTrigger = snippet.trigger,
+                storedTrigger = snippet.trigger,
+                shiftWasPressed = false,
+            ),
+        )
+        if (opened) {
+            // Nothing reaches the field until Done. [formInsertion] does the rest, including the
+            // `remember` below — which must not run now, or a backspace after a form the user
+            // cancelled would revert an insertion that never happened.
+            null
+        } else {
         val insertion = SnippetPanel.insertionFor(snippet, query, composingWord.length) {
-            resolvePlaceholders(it, context, selected, snippets)
+            resolvePlaceholders(SnippetFormParser.answerSelfEvident(it), context, selected, snippets)
         }
         // What a revert puts back is what this insertion took away — the query the user had typed,
         // or the selection when it consumed one. Recording the query in the selection case would
@@ -300,6 +330,7 @@ object TextExpanderController {
             insertion.cursorOffsetFromEnd,
         )
         insertion
+        }
     } catch (e: Throwable) {
         Log.e(TAG, "inserting a snippet from the panel failed, skipping", e)
         lastExpansion = null
@@ -332,8 +363,13 @@ object TextExpanderController {
             lastExpansion = null
             null
         } else {
+        // A form opened from the panel can have been opened over a selection, and `{selection}` is
+        // resolved here rather than when the form opened, so the selection has to be read now. It
+        // is still there: an open form swallows keystrokes, so nothing could have replaced it. On
+        // the two typing paths there is never a selection and this reads null.
+        val selected = connection.getSelectedText(0)
         val resolved = resolvePlaceholders(
-            result.template, context, snippets = SnippetStore.getAll(context)
+            result.template, context, selected, SnippetStore.getAll(context)
         )
         // The case rule is the fork's own and applies to every other expansion: a trigger typed in
         // capitals expands in capitals. A form must not be the one path that drops it.
@@ -344,7 +380,15 @@ object TextExpanderController {
         // `used` is the snippet's own trigger, not the text replaced: on the delimiter path that
         // text carries the separator, and counting the use under ";zj " would leave ";zj" at zero
         // and drop it out of the panel's most-used order.
-        remember(context, typed, result.typedTrigger, expansion.text, expansion.cursorOffsetFromEnd)
+        // Same rule as the panel's own insertion: what a revert puts back is the selection when one
+        // was consumed, and the typed text otherwise.
+        remember(
+            context,
+            selected?.toString()?.ifEmpty { typed } ?: typed,
+            result.typedTrigger,
+            expansion.text,
+            expansion.cursorOffsetFromEnd,
+        )
         ImmediateExpansion(
             text = expansion.text,
             cursorOffsetFromEnd = expansion.cursorOffsetFromEnd,
@@ -361,7 +405,8 @@ object TextExpanderController {
     /**
      * Opens a form for [template] if it asks anything, and reports whether it did.
      *
-     * The one place both expansion paths ask the question, so neither can forget to.
+     * The one place all three expansion paths -- immediate, delimiter, panel tap -- ask the
+     * question, so none of them can forget to.
      */
     private fun openFormFor(
         context: Context,

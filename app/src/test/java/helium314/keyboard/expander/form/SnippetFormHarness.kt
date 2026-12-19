@@ -100,6 +100,12 @@ abstract class SnippetFormHarness {
         handleMessages()
     }
 
+    /** A tap on a row in the snippets panel, which is all the panel itself does. */
+    protected fun insertSnippet(snippet: Snippet) {
+        latinIME.insertSnippet(snippet)
+        handleMessages()
+    }
+
     protected fun setCursorPosition(start: Int, end: Int = start) {
         val oldStart = selectionStart
         val oldEnd = selectionEnd
