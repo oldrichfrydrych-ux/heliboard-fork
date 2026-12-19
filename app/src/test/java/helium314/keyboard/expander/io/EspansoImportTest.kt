@@ -125,4 +125,62 @@ class EspansoImportTest {
                   - trigger: ":x"
                     replace: "y"
             """).snippets)
+
+    // --- fixes from the whole-branch review -----------------------------------------------
+
+    /** The flush style: the sequence sits at the same column as `matches:`. Valid YAML, and the
+     *  style espanso's own documentation uses, so reading nothing from it is not an option. */
+    @Test fun `a flush sequence at the same indent as matches is read`() =
+        assertEquals(
+            listOf(Snippet(":a", "b", TriggerMode.ON_DELIMITER)),
+            read("""
+                matches:
+                - trigger: ":a"
+                  replace: "b"
+            """).snippets)
+
+    /** A comment used as a group separator sits at column 0 in hand-kept espanso files. Ending the
+     *  section there dropped every entry after it without a word, which is the one thing an import
+     *  must never do. */
+    @Test fun `a comment at column zero does not end the section`() =
+        assertEquals(listOf(":a", ":c"),
+            read("""
+                matches:
+                  - trigger: ":a"
+                    replace: "1"
+                # druhá skupina
+                  - trigger: ":c"
+                    replace: "2"
+            """).snippets.map { it.trigger })
+
+    @Test fun `an entry opened by a bare dash is read`() =
+        assertEquals(listOf(":a"),
+            read("""
+                matches:
+                  -
+                    trigger: ":a"
+                    replace: "b"
+            """).snippets.map { it.trigger })
+
+    @Test fun `a file with no matches section says so`() {
+        assertEquals(false, EspansoImport.read("version: 2\nlabel: moje\n").hasMatches)
+        assertEquals(true, read("""
+            matches:
+              - trigger: ":a"
+                replace: "b"
+        """).hasMatches)
+    }
+
+    /** A quoted value running onto the next line is YAML this reader does not handle. Keeping the
+     *  first line of it would import a snippet whose text is quietly half missing. */
+    @Test fun `an unterminated quote is reported rather than truncated`() {
+        val result = read("""
+            matches:
+              - trigger: ":a"
+                replace: "první
+                  druhý"
+        """)
+        assertEquals(emptyList(), result.snippets)
+        assertEquals(listOf(EspansoSkip(":a", EspansoSkipReason.UNRECOGNISED)), result.skipped)
+    }
 }

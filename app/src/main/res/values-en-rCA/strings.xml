@@ -134,8 +134,8 @@
     <string name="expander_import_none">Nothing was imported. The file could not be read.</string>
     <!-- Import report: the file was written by a newer version of the app -->
     <string name="expander_import_too_new">This file was written by a newer version (format %d) and cannot be read.</string>
-    <!-- Import report: heading above the list of records that were not imported -->
-    <string name="expander_import_skipped">Skipped:</string>
+    <!-- Import report: heading above the list of records that were not imported, %d of them -->
+    <string name="expander_import_skipped">Skipped (%d):</string>
     <!-- Import report line: %1$s is the abbreviation in the file, %2$s the text of the snippet that already uses it -->
     <string name="expander_import_skipped_duplicate">%1$s — a snippet with this abbreviation already exists (%2$s)</string>
     <!-- Import report line: the record has no abbreviation or no text -->
@@ -146,6 +146,8 @@
     <string name="expander_import_skipped_not_text">%s — not plain text (variables, a form, an image or markup)</string>
     <!-- Import report line: the reader could not make sense of the entry -->
     <string name="expander_import_skipped_unreadable">%s — could not be read</string>
+    <!-- Import report: snippets whose abbreviation could not fire on its own, so they now expand after a space -->
+    <string name="expander_import_demoted">%d of the imported snippets now expand after a space: their abbreviation could not fire on its own.</string>
     <!-- Import report: espanso variables were kept as written, because they do nothing here -->
     <string name="expander_import_variables">%d of the imported snippets use espanso variables, which do nothing here.</string>
     <!-- Shown when the chosen file could not be written -->

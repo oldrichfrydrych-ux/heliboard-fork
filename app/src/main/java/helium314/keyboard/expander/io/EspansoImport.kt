@@ -29,6 +29,11 @@ data class EspansoResult(
     val snippets: List<Snippet>,
     val skipped: List<EspansoSkip>,
     val withVariables: Int,
+    /** Whether the file had a `matches:` key at all. False means this was not an espanso file --
+     *  a different config file, an export of some other program, the wrong file entirely -- which
+     *  the caller must say out loud, because "no entries read" and "not this kind of file" look
+     *  identical to the person otherwise. */
+    val hasMatches: Boolean,
 )
 
 /**
@@ -44,6 +49,11 @@ data class EspansoResult(
  * not agree on everything, and this fork has already been taken down once by a pattern that the
  * test machine accepted and the phone did not (see `Placeholders.kt`). A parser that only fails on
  * the phone is the worst kind, so this one uses no patterns at all.
+ *
+ * Known limits, all of them reported rather than guessed at: a quoted value running onto the next
+ * line is skipped, not truncated; anchors, aliases and merge keys are not resolved; and the first
+ * line reading exactly `matches:` is taken as the key, so one sitting inside another key's block
+ * scalar would be mistaken for it. A file built by espanso itself holds none of these.
  */
 object EspansoImport {
     /** Keys whose presence means the entry is not plain text, whatever else it holds. */
@@ -51,7 +61,8 @@ object EspansoImport {
 
     fun read(text: String): EspansoResult {
         val lines = text.replace("\r\n", "\n").replace('\r', '\n').split('\n')
-        val section = matchesSection(lines) ?: return EspansoResult(emptyList(), emptyList(), 0)
+        val section = matchesSection(lines)
+            ?: return EspansoResult(emptyList(), emptyList(), 0, hasMatches = false)
 
         val snippets = mutableListOf<Snippet>()
         val skipped = mutableListOf<EspansoSkip>()
@@ -61,6 +72,7 @@ object EspansoImport {
             val keys = keysOf(entry)
             val trigger = keys["trigger"]?.let { scalar(it) }
             val replace = keys["replace"]
+            val expansion = replace?.let { scalar(it) }
             val label = trigger?.takeIf { it.isNotEmpty() }
                 ?: keys["triggers"]?.let { firstOfInlineList(it) }
                 ?: "entry ${index + 1}"
@@ -71,19 +83,23 @@ object EspansoImport {
                     skipped += EspansoSkip(label, EspansoSkipReason.NOT_PLAIN_TEXT)
                 replace != null && isBlockScalar(replace) ->
                     skipped += EspansoSkip(label, EspansoSkipReason.NOT_PLAIN_TEXT)
-                trigger.isNullOrEmpty() || replace == null ->
+                trigger.isNullOrEmpty() || expansion.isNullOrEmpty() ->
                     skipped += EspansoSkip(label, EspansoSkipReason.UNRECOGNISED)
                 else -> {
-                    val expansion = scalar(replace)
                     snippets += Snippet(trigger, expansion, TriggerMode.ON_DELIMITER)
                     if (expansion.contains("{{")) withVariables++
                 }
             }
         }
-        return EspansoResult(snippets, skipped, withVariables)
+        return EspansoResult(snippets, skipped, withVariables, hasMatches = true)
     }
 
-    /** The lines indented under the file's `matches:` key, or null where there is no such key. */
+    /** The lines belonging to the file's `matches:` key, or null where there is no such key.
+     *
+     *  A sequence may be indented under its key or sit at the same column as it -- the flush style
+     *  espanso's own documentation uses -- so an entry at that column belongs to the section, and
+     *  so does a comment, which hand-kept files use as a group separator. Only a line that is
+     *  neither, at that column or further left, ends the section. */
     private fun matchesSection(lines: List<String>): List<String>? {
         val start = lines.indexOfFirst { it.trim() == "matches:" }
         if (start < 0) return null
@@ -91,7 +107,7 @@ object EspansoImport {
         val section = mutableListOf<String>()
         for (line in lines.drop(start + 1)) {
             if (line.isBlank()) { section += line; continue }
-            if (indentOf(line) <= indent) break
+            if (indentOf(line) <= indent && !isEntryStart(line) && !isComment(line)) break
             section += line
         }
         return section
@@ -103,12 +119,18 @@ object EspansoImport {
         val entries = mutableListOf<MutableList<String>>()
         var entryIndent = -1
         for (line in section) {
-            if (line.isBlank()) continue
+            if (line.isBlank() || isComment(line)) continue
             val indent = indentOf(line)
-            val isNew = line.trimStart().startsWith("- ") && (entryIndent < 0 || indent <= entryIndent)
+            val isNew = isEntryStart(line) && (entryIndent < 0 || indent <= entryIndent)
             if (isNew) {
                 entryIndent = indent
-                entries += mutableListOf(line.replaceFirst("- ", "  "))
+                // The dash becomes blanks so the key beside it lines up with the entry's others.
+                // A bare dash holds no key, and is the only case where blanking every dash on the
+                // line is safe -- a value such as `":e-mail"` must keep its own.
+                entries += mutableListOf(
+                    if (line.trim() == "-") line.replace('-', ' ')
+                    else line.replaceFirst("- ", "  ")
+                )
             } else if (entries.isNotEmpty() && indent > entryIndent) {
                 entries.last() += line
             }
@@ -132,6 +154,12 @@ object EspansoImport {
 
     private fun indentOf(line: String) = line.takeWhile { it == ' ' }.length
 
+    /** A sequence item: `- key: value`, or a bare `-` with the entry's keys on the lines below. */
+    private fun isEntryStart(line: String): Boolean =
+        line.trimStart().let { it.startsWith("- ") || it.trimEnd() == "-" }
+
+    private fun isComment(line: String) = line.trimStart().startsWith("#")
+
     private fun colonOutsideQuotes(line: String): Int? {
         var quote = ' '
         line.forEachIndexed { i, c ->
@@ -150,22 +178,25 @@ object EspansoImport {
     /** The first element of an inline list such as `[":a", ":b"]`, for naming a skipped entry. */
     private fun firstOfInlineList(value: String): String? =
         value.removePrefix("[").substringBefore(',').substringBefore(']')
-            .trim().let { scalar(it) }.takeIf { it.isNotEmpty() }
+            .trim().let { scalar(it) }?.takeIf { it.isNotEmpty() }
 
     /**
      * One scalar value, by its quoting style. Double-quoted understands `\n`, `\t`, `\\` and `\"`,
      * because espanso signatures are full of `\n`; single-quoted takes `''` for a quote and keeps
      * every backslash as written; a bare value ends at a ` #` comment.
      */
-    private fun scalar(value: String): String = when {
-        value.startsWith("\"") -> unescape(closedAt(value, '"'))
-        value.startsWith("'") -> closedAt(value, '\'').replace("''", "'")
+    private fun scalar(value: String): String? = when {
+        value.startsWith("\"") -> closedAt(value, '"')?.let { unescape(it) }
+        value.startsWith("'") -> closedAt(value, '\'')?.replace("''", "'")
         else -> value.substringBefore(" #").trim()
     }
 
     /** The text between [value]'s opening [quote] and its closing one, anything after it dropped
-     *  (a trailing comment, usually). An unterminated quote gives up and keeps the rest. */
-    private fun closedAt(value: String, quote: Char): String {
+     *  (a trailing comment, usually), or null where the quote is never closed -- a value running
+     *  onto the following lines, which this reader does not join. Keeping the first line of one
+     *  would import a snippet whose text is quietly half missing, so the entry is reported
+     *  instead. */
+    private fun closedAt(value: String, quote: Char): String? {
         var i = 1
         while (i < value.length) {
             val c = value[i]
@@ -177,7 +208,7 @@ object EspansoImport {
             }
             i++
         }
-        return value.substring(1)
+        return null
     }
 
     private fun unescape(text: String): String {

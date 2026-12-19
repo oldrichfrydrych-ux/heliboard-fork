@@ -104,7 +104,10 @@ fun ExpanderScreen(
 
     val exportPicker = filePicker { uri ->
         val failed = runCatching {
-            ctx.contentResolver.openOutputStream(uri)?.use { out ->
+            // "wt" truncates. Without it a provider that hands back an existing document leaves
+            // the tail of the old file behind, and the export the user keeps as a backup is a
+            // JSON file that will not import.
+            ctx.contentResolver.openOutputStream(uri, "wt")?.use { out ->
                 out.write(SnippetFile.encode(SnippetStore.getAll(ctx)).toByteArray())
             } ?: error("no output stream for the chosen file")
         }.isFailure
@@ -122,9 +125,13 @@ fun ExpanderScreen(
     }
     val espansoPicker = filePicker { uri ->
         val text = readFileText(ctx, uri)
-        report = if (text == null) ctx.getString(R.string.expander_import_none)
-        else EspansoImport.read(text).let { file ->
-            importInto(
+        val file = text?.let { EspansoImport.read(it) }
+        report = when {
+            // Unreadable, and a file with no `matches:` at all, mean the same thing to the person:
+            // this is not a file to import from. Saying "0 snippets added" would leave them
+            // wondering which of their entries the reader disliked.
+            file == null || !file.hasMatches -> ctx.getString(R.string.expander_import_none)
+            else -> importInto(
                 ctx, file.snippets,
                 extraSkips = file.skipped.map { reportLine(ctx, it) },
                 notes = if (file.withVariables == 0) emptyList()
@@ -396,6 +403,9 @@ private fun exportIntent(ctx: Context) =
 private fun readFileText(ctx: Context, uri: Uri): String? =
     runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.reader().readText() } }
         .getOrNull()
+        // A file saved by a Windows editor can open with a byte order mark, which neither the JSON
+        // parser nor the espanso reader would see past -- the import would simply do nothing.
+        ?.removePrefix("\uFEFF")
 
 /**
  * Merges [incoming] into the store, writes what may be added, and builds the report.
@@ -416,9 +426,11 @@ private fun importInto(
     return buildString {
         append(ctx.getString(R.string.expander_import_added, result.added.size))
         if (skips.isNotEmpty()) {
-            append("\n\n").append(ctx.getString(R.string.expander_import_skipped))
+            append("\n\n").append(ctx.getString(R.string.expander_import_skipped, skips.size))
             skips.forEach { append('\n').append(it) }
         }
+        if (result.demoted.isNotEmpty())
+            append("\n\n").append(ctx.getString(R.string.expander_import_demoted, result.demoted.size))
         notes.forEach { append("\n\n").append(it) }
     }
 }
