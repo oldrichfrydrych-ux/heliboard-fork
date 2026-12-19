@@ -8,4 +8,7 @@ interface OnKeyEventListener {
 
     fun onKeyUp(clipId: Long)
 
+    /** Tactus (F8): the user tapped the action that turns this entry into a snippet. */
+    fun onSnippetFromClip(clipId: Long)
+
 }

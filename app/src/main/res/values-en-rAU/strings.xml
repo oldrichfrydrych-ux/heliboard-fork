@@ -150,4 +150,6 @@
     <string name="snippet_form_cancel">Cancel</string>
     <!-- Prompt for an {input:} field whose label was left empty. -->
     <string name="snippet_form_unlabelled">Enter text</string>
+    <!-- Content description of the action at a clipboard entry that turns it into a snippet. -->
+    <string name="clipboard_entry_to_snippet">Save as snippet</string>
 </resources>
