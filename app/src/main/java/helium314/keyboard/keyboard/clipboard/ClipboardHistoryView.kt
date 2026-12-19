@@ -162,6 +162,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         // Tactus (F8): once per opening rather than once per bound row -- it is a preference read,
         // and the clipboard list binds a row for every entry.
         clipboardAdapter.snippetActionEnabled = SnippetStore.isEnabled(context)
+        clipboardAdapter.snippetStoreWritable = !SnippetStore.isUnreadable(context)
         setupBottomRowKeyboard(editorInfo, keyboardActionListener)
 
         placeholderView.apply {

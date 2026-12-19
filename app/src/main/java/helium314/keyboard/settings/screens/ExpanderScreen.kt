@@ -18,6 +18,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -69,6 +72,11 @@ fun ExpanderScreen(
     // rotation while it is open does not close it -- by then [newSnippetText] is long null, the
     // holder having been emptied when the activity first read it.
     var showAdd by rememberSaveable { mutableStateOf(newSnippetText != null) }
+    // The clipboard text, consumed by the dialog it opened. [newSnippetText] stays non-null for
+    // the life of the composition, so without this the Add button would hand back the same
+    // clipboard text every time it was tapped afterwards -- the text the user had just cancelled,
+    // or just saved -- while the same button in a rebuilt activity gave an empty field.
+    var pendingText: String? by rememberSaveable { mutableStateOf(newSnippetText) }
 
     fun refresh() { refreshKey++ }
 
@@ -136,9 +144,9 @@ fun ExpanderScreen(
     }
     if (showAdd) {
         EditSnippetDialog(
-            Snippet("", newSnippetText ?: ""),
+            Snippet("", pendingText ?: ""),
             isNew = true,
-            onDismiss = { showAdd = false; refresh() },
+            onDismiss = { showAdd = false; pendingText = null; refresh() },
         )
     }
     // No Add button while the store cannot be read: the save would be refused, and a button that
@@ -208,6 +216,13 @@ private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismis
         )
     }
 
+    // The trigger is the one field a new snippet always needs typed, and F8 exists to save taps:
+    // arriving at a dialog that is already filled in and still having to tap into the empty field
+    // would give one of them straight back. Only for a new snippet -- an edit opens with every
+    // field already filled, and nothing there is more obviously next than anything else.
+    val triggerFocus = remember { FocusRequester() }
+    if (isNew) LaunchedEffect(Unit) { triggerFocus.requestFocus() }
+
     ThreeButtonAlertDialog(
         onDismissRequest = onDismiss,
         onConfirmed = { save() },
@@ -221,7 +236,7 @@ private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismis
                 TextField(
                     value = trigger,
                     onValueChange = { trigger = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(triggerFocus),
                     singleLine = true,
                     label = { Text(stringResource(R.string.expander_trigger_hint)) },
                 )

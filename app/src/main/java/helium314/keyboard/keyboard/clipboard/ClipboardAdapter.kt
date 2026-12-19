@@ -29,10 +29,12 @@ class ClipboardAdapter(
     var pinnedIconResId = 0
 
     /**
-     * Tactus (F8): whether an entry may offer to become a snippet. Read once per opening of the
-     * panel by [ClipboardHistoryView] rather than per bound row, since it is a preference read.
+     * Tactus (F8): whether an entry may offer to become a snippet, and whether a new one could
+     * actually be saved. Both read once per opening of the panel by [ClipboardHistoryView] rather
+     * than per bound row, since both are preference reads.
      */
     var snippetActionEnabled = false
+    var snippetStoreWritable = false
     var itemBackgroundId = 0
     var itemTypeFace: Typeface? = null
     var itemTextColor = 0
@@ -106,7 +108,9 @@ class ClipboardAdapter(
             // Tactus (F8): asked per bound row, so switching the expander off and reopening the
             // panel hides it on rows whose holders are recycled.
             toSnippetView.visibility =
-                if (ClipToSnippet.offers(historyEntry.text, historyEntry.filename, snippetActionEnabled))
+                if (ClipToSnippet.offers(
+                        historyEntry.text, historyEntry.filename,
+                        snippetActionEnabled, snippetStoreWritable))
                     View.VISIBLE else View.GONE
             contentImageView.visibility = if (historyEntry.filename != null) View.VISIBLE else View.GONE
             contentTextView.visibility = if (contentTextView.text.isNullOrEmpty()) View.GONE else View.VISIBLE
