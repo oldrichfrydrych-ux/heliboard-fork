@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
 import helium314.keyboard.compat.locale
+import helium314.keyboard.expander.ClipToSnippet
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.latin.BuildConfig
@@ -96,6 +97,11 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
             jobs.add(lifecycleScope.launch(Dispatchers.Default) { KeyboardIconsSet.instance.loadIcons(ctx) }) // otherwise we may crash when displaying toolbar keys
 
         val spellchecker = intent?.getBooleanExtra("spellchecker", false) ?: false
+        // Tactus (F8): a clipboard entry the user asked to turn into a snippet. Taken here, once,
+        // before anything composes: the read empties the holder, so the clipboard text is held
+        // only until this point however the composition then goes. Not an intent extra -- this
+        // activity is exported, so an extra would let any app pre-fill the dialog.
+        val clipSnippetText = ClipToSnippet.take()
 
         val cv = runBlocking { cvDeferred.await() }
         runBlocking { jobs.joinAll() }
@@ -128,7 +134,15 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                     else if (showWelcomeWizard) {
                         OnboardingScreen(close = { showWelcomeWizard = false }, finish = this::finish)
                     } else {
-                        SettingsNavHost(onClickBack = { this.finish() })
+                        SettingsNavHost(
+                            onClickBack = { this.finish() },
+                            // Straight to the Text expander screen, with no main settings screen
+                            // behind it: the user came from the keyboard, so Back belongs out of
+                            // the activity rather than further into it.
+                            startDestination =
+                                if (clipSnippetText != null) SettingsDestination.Expander else null,
+                            newSnippetText = clipSnippetText,
+                        )
                         if (crashReports.isNotEmpty()) {
                             val ctx = LocalContext.current
                             ConfirmationDialog(
