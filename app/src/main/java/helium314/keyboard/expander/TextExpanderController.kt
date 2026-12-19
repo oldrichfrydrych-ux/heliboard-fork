@@ -7,6 +7,8 @@ import helium314.keyboard.stats.TypingStats
 import helium314.keyboard.expander.panel.SnippetPanel
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.expander.form.FormResult
+import helium314.keyboard.expander.form.SnippetFormController
+import helium314.keyboard.expander.form.SnippetFormParser
 import helium314.keyboard.latin.utils.Log
 
 /**
@@ -198,17 +200,25 @@ object TextExpanderController {
         context: Context,
         inputType: Int,
     ): ImmediateExpansion? = try {
-        val found = findImmediate(connection, composingWord, shiftWasPressed, context, inputType)
-        // the caller always performs a non-null result, so this is where the record belongs; and
-        // a keystroke that expanded nothing is exactly what must clear it
-        if (found == null) {
+        val match = findImmediate(connection, composingWord, shiftWasPressed, context, inputType)
+        val found = match?.first
+        // F7: a snippet whose body asks something is not inserted yet. The form opens, the
+        // abbreviation stays in the field, and Done applies the expansion as one edit later.
+        if (found != null && openFormFor(match.second, found.composingToReplace, found.committedToReplace)) {
             lastExpansion = null
+            null
         } else {
-            val length = found.composingToReplace + found.committedToReplace
-            val typed = connection.getTextBeforeCursor(length, 0)?.toString() ?: ""
-            remember(context, typed, typed, found.text, found.cursorOffsetFromEnd)
+            // the caller always performs a non-null result, so this is where the record belongs;
+            // and a keystroke that expanded nothing is exactly what must clear it
+            if (found == null) {
+                lastExpansion = null
+            } else {
+                val length = found.composingToReplace + found.committedToReplace
+                val typed = connection.getTextBeforeCursor(length, 0)?.toString() ?: ""
+                remember(context, typed, typed, found.text, found.cursorOffsetFromEnd)
+            }
+            found
         }
-        found
     } catch (e: Throwable) {
         Log.e(TAG, "immediate expansion failed, skipping", e)
         lastExpansion = null
@@ -320,13 +330,31 @@ object TextExpanderController {
         null
     }
 
+    /**
+     * Opens a form for [template] if it asks anything, and reports whether it did.
+     *
+     * The one place both expansion paths ask the question, so neither can forget to.
+     */
+    private fun openFormFor(
+        template: String,
+        composingToReplace: Int,
+        committedToReplace: Int,
+    ): Boolean = SnippetFormController.open(template, composingToReplace, committedToReplace)
+
+    /**
+     * The match, and the snippet body it came from.
+     *
+     * The body is needed unresolved: a form is parsed from it, and its answers are substituted into
+     * it before the placeholders are resolved, so that a `{cursor}` after an `{input:}` still lands
+     * where it was written.
+     */
     private fun findImmediate(
         connection: RichInputConnection,
         composingWord: String,
         shiftWasPressed: Boolean,
         context: Context,
         inputType: Int,
-    ): ImmediateExpansion? {
+    ): Pair<ImmediateExpansion, String>? {
         if (!SnippetStore.isEnabled(context) || isPasswordField(inputType)) return null
         // The gate: an immediate trigger can only complete on its own last character, and a
         // trigger ending in a separator is refused where the mode is chosen. So a keystroke whose
@@ -340,9 +368,16 @@ object TextExpanderController {
         if (text.isNullOrEmpty()) return null
         if (text.last() !in gate) return null
         val snippets = SnippetStore.getAll(context)
-        return ExpanderEngine.immediateMatch(
+        var body = ""
+        val found = ExpanderEngine.immediateMatch(
             text, composingWord.length, snippets, shiftWasPressed
-        ) { resolvePlaceholders(it, context, snippets = snippets) }
+        ) { template ->
+            body = template
+            // A field that answers itself is answered before anything else, so a single-option
+            // {choice:} never reaches the text as written and never opens a form.
+            resolvePlaceholders(SnippetFormParser.answerSelfEvident(template), context, snippets = snippets)
+        }
+        return found?.let { it to SnippetFormParser.answerSelfEvident(body) }
     }
 
     /** A password box is not a place to paste a stored snippet. The spec only forbids *learning*
@@ -366,14 +401,25 @@ object TextExpanderController {
         val separator = textWithSeparator.last()
         val textBeforeSeparator = textWithSeparator.subSequence(0, textWithSeparator.length - 1)
 
-        val match = ExpanderEngine.match(textBeforeSeparator, snippets, shiftWasPressed) {
-            resolvePlaceholders(it, context, snippets = snippets)
+        var body = ""
+        val match = ExpanderEngine.match(textBeforeSeparator, snippets, shiftWasPressed) { template ->
+            body = template
+            resolvePlaceholders(SnippetFormParser.answerSelfEvident(template), context, snippets = snippets)
         }
         if (match == null) {
             lastExpansion = null
             return
         }
         val (expansion, triggerLength) = match
+
+        // F7: as on the immediate path, a body that asks something opens a form instead of being
+        // inserted. The separator rides along at the end of the template, where it cannot move any
+        // field's span, so Done replaces the abbreviation and its separator in one edit and the
+        // cursor offset is computed over the finished text, separator included.
+        if (openFormFor(SnippetFormParser.answerSelfEvident(body) + separator, 0, triggerLength + 1)) {
+            lastExpansion = null
+            return
+        }
 
         // The separator is part of what this path inserts, so the record covers it and the
         // abbreviation comes back with it: reverting `;dk ` leaves `;dk `.

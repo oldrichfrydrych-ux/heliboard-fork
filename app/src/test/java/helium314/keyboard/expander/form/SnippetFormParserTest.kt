@@ -63,6 +63,27 @@ class SnippetFormParserTest {
         assertTrue(SnippetFormParser.fields("Zjištění č. {input:Číslo").isEmpty())
     }
 
+    @Test fun `a single option choice is substituted without a form`() {
+        // The spec: one option is not a question, it resolves straight to that value. Something has
+        // to do the resolving, or the placeholder would reach the text as written.
+        assertEquals(
+            "Ozvu se zítra.",
+            SnippetFormParser.answerSelfEvident("Ozvu se {choice:zítra}."),
+        )
+    }
+
+    @Test fun `a real question is left for the form`() {
+        val template = "Ozvu se {choice:zítra|do konce týdne}, č. {input:Číslo}"
+        assertEquals(template, SnippetFormParser.answerSelfEvident(template))
+    }
+
+    @Test fun `self-evident answers are substituted alongside real questions`() {
+        assertEquals(
+            "a {input:X} b",
+            SnippetFormParser.answerSelfEvident("{choice:a} {input:X} {choice:b}"),
+        )
+    }
+
     @Test fun `template that is only a placeholder`() {
         val template = "{input:Číslo}"
         val field = SnippetFormParser.fields(template).single()

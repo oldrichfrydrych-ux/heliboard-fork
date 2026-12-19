@@ -37,6 +37,27 @@ object SnippetFormParser {
     private const val INPUT_OPEN = "{input:"
     private const val CHOICE_OPEN = "{choice:"
 
+    /**
+     * [template] with every field that answers itself already answered.
+     *
+     * Today that is a `{choice:}` with one option: the spec reads one option as not a question, so
+     * it resolves straight to that value and no form is shown for it. Something has to do the
+     * resolving or the placeholder would reach the user's text as written. Real questions -- an
+     * `{input:}`, a choice with alternatives -- are left exactly as they are, for the form.
+     */
+    @JvmStatic
+    fun answerSelfEvident(template: String): String {
+        val fields = fields(template)
+        val out = StringBuilder(template)
+        // Back to front, so an earlier substitution cannot move a later span.
+        for (field in fields.reversed()) {
+            if (field.kind == FormField.Kind.CHOICE && field.choices.size == 1) {
+                out.replace(field.start, field.end, field.choices[0])
+            }
+        }
+        return out.toString()
+    }
+
     /** The fields of [template], in the order they appear; empty when it has none. */
     @JvmStatic
     fun fields(template: String): List<FormField> {
