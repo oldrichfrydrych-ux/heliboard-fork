@@ -126,7 +126,10 @@ The APK sizes were re-measured on 2026-12-19 and are decimal MB; the earlier 36.
 `main_en-GB.dict`** in `optimized` and drops the other sixteen. That is the bulk of the difference
 between the two rows, not R8. The files stay in `assets/`, so keeping one again is a line in that
 set, not a `git revert` — but it does mean a language whose dictionary is dropped gets no built-in
-suggestions in the variant that goes on the phone, only what the user dictionary has learned. The
+suggestions in the variant that goes on the phone, only what the user dictionary has learned. Czech
+has no bundled dictionary upstream and never did, so the one on the phone was added by hand and lives
+in app data; German is dropped on purpose and stays dropped — Olda confirmed on 2026-12-19 that he
+does not type German on the phone, whatever its locale list suggests. Don't raise that one again. The
 timings above were measured before the dictionaries were dropped; a smaller APK does not slow it
 down, so they stand.
 
