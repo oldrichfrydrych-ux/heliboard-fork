@@ -42,6 +42,7 @@ import helium314.keyboard.keyboard.internal.KeyboardIconsSet;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.expander.Snippet;
+import helium314.keyboard.expander.form.FormResult;
 import helium314.keyboard.expander.chip.SnippetChipView;
 import helium314.keyboard.event.InputTransaction;
 import helium314.keyboard.keyboard.KeyboardId;
@@ -1278,6 +1279,11 @@ public class LatinIME extends InputMethodService implements
     }
 
     /** What the snippets panel narrows its list to: the word before the cursor. */
+    /** Inserts the text of a snippet form the user filled in (F7). */
+    public void insertSnippetForm(final FormResult result) {
+        mInputLogic.insertSnippetForm(result);
+    }
+
     public String snippetQuery() {
         return mInputLogic.snippetQuery();
     }

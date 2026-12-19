@@ -6,6 +6,7 @@ import helium314.keyboard.latin.RichInputConnection
 import helium314.keyboard.stats.TypingStats
 import helium314.keyboard.expander.panel.SnippetPanel
 import helium314.keyboard.latin.utils.InputTypeUtils
+import helium314.keyboard.expander.form.FormResult
 import helium314.keyboard.latin.utils.Log
 
 /**
@@ -280,6 +281,41 @@ object TextExpanderController {
         insertion
     } catch (e: Throwable) {
         Log.e(TAG, "inserting a snippet from the panel failed, skipping", e)
+        lastExpansion = null
+        null
+    }
+
+    /**
+     * What a filled-in snippet form should insert.
+     *
+     * The form held the answers while it was open and the field was never touched, so this runs at
+     * Done: it resolves the remaining placeholders -- `{cursor}`, `{date}` and the rest belong to
+     * [resolvePlaceholders], which never saw this template while the form was collecting answers --
+     * and records the expansion so the next backspace reverts it, exactly as it reverts one that
+     * fired without a form. The two replace counts are the ones the expansion computed before the
+     * form opened: the abbreviation is still in the field, untouched, waiting to be replaced.
+     */
+    @JvmStatic
+    fun formInsertion(
+        connection: RichInputConnection,
+        result: FormResult,
+        context: Context,
+    ): ImmediateExpansion? = try {
+        val resolved = resolvePlaceholders(
+            result.template, context, snippets = SnippetStore.getAll(context)
+        )
+        val expansion = ExpanderEngine.expansionOf(resolved)
+        val length = result.composingToReplace + result.committedToReplace
+        val typed = connection.getTextBeforeCursor(length, 0)?.toString() ?: ""
+        remember(context, typed, typed, expansion.text, expansion.cursorOffsetFromEnd)
+        ImmediateExpansion(
+            text = expansion.text,
+            cursorOffsetFromEnd = expansion.cursorOffsetFromEnd,
+            composingToReplace = result.composingToReplace,
+            committedToReplace = result.committedToReplace,
+        )
+    } catch (e: Throwable) {
+        Log.e(TAG, "inserting a filled-in snippet form failed, skipping", e)
         lastExpansion = null
         null
     }

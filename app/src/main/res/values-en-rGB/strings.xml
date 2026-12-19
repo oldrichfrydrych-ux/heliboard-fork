@@ -211,4 +211,10 @@
         <item quantity="one">1 app chosen</item>
         <item quantity="other">%d apps chosen</item>
     </plurals>
+    <!-- The strip shown while a snippet's {input:} and {choice:} fields are being filled in. -->
+    <string name="snippet_form_done">Done</string>
+    <string name="snippet_form_next">Next</string>
+    <string name="snippet_form_cancel">Cancel</string>
+    <!-- Prompt for an {input:} field whose label was left empty. -->
+    <string name="snippet_form_unlabelled">Enter text</string>
 </resources>

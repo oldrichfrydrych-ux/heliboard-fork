@@ -32,6 +32,7 @@ import helium314.keyboard.event.InputTransaction;
 import helium314.keyboard.expander.ImmediateExpansion;
 import helium314.keyboard.expander.Snippet;
 import helium314.keyboard.expander.TextExpanderController;
+import helium314.keyboard.expander.form.FormResult;
 import helium314.keyboard.keyboard.Keyboard;
 import helium314.keyboard.keyboard.KeyboardElement;
 import helium314.keyboard.keyboard.KeyboardLayoutSet;
@@ -1246,6 +1247,33 @@ public final class InputLogic {
         KeyboardSwitcher.getInstance().updateShiftState(
                 getCurrentAutoCapsState(settingsValues), getCurrentRecapitalizeState());
         // The strip still holds suggestions for a trigger that is no longer in the field.
+        mLatinIME.mHandler.postUpdateSuggestionStrip(InputStyle.TYPING);
+    }
+
+    /**
+     * Inserts the text of a snippet form the user has just filled in (F7).
+     *
+     * The same shape as {@link #insertSnippet}, and for the same reason: it is called from the
+     * form's own strip rather than from {@link #onCodeInput}, so everything that method would have
+     * done around an insertion happens here. The form held its answers while it was open, so this
+     * is the first and only time the field is touched.
+     */
+    public void insertSnippetForm(final FormResult result) {
+        final ImmediateExpansion insertion = TextExpanderController.formInsertion(
+                mConnection, result, mLatinIME);
+        if (insertion == null) {
+            return;
+        }
+        final SettingsValues settingsValues = Settings.getValues();
+        mConnection.beginBatchEdit();
+        if (SpaceState.PHANTOM == mSpaceState) {
+            insertAutomaticSpaceIfOptionsAndTextAllow(settingsValues);
+        }
+        performExpansion(insertion);
+        mConnection.endBatchEdit();
+        mSpaceState = SpaceState.NONE;
+        KeyboardSwitcher.getInstance().updateShiftState(
+                getCurrentAutoCapsState(settingsValues), getCurrentRecapitalizeState());
         mLatinIME.mHandler.postUpdateSuggestionStrip(InputStyle.TYPING);
     }
 
