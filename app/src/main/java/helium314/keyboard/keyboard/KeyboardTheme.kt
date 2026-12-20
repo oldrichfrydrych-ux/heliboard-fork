@@ -28,6 +28,7 @@ import helium314.keyboard.latin.utils.isGoodContrast
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.theming.ThemeSlots
+import helium314.keyboard.theming.perapp.AppThemes
 import helium314.keyboard.theming.ThemeStore
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -138,7 +139,11 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             // Otherwise ThemeSlots decides, so the four-way mode and the schedule apply here too;
             // its FOLLOW_SYSTEM branch is the expression this line used to hold.
             val isNight = SettingsActivity.forceNight ?: ThemeSlots.isNight(context)
-            val themeName = SettingsActivity.forceTheme ?: if (isNight)
+            // AppThemes is the per-app override: the app being typed into may name its own theme
+            // for this slot. Below forceTheme, so the settings preview still wins, and above the
+            // slots, which it replaces only where an entry exists. See ThemeResolver.activeThemeName,
+            // which resolves the same order for the fork's own tokens.
+            val themeName = SettingsActivity.forceTheme ?: AppThemes.activeOverride(context, isNight) ?: if (isNight)
                 prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)
             else
                 prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)

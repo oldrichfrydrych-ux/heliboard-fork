@@ -8,7 +8,9 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.theming.perapp.AppThemes
 
 /**
  * The one question upstream code asks this module: is a theme active, and what does it say for
@@ -31,15 +33,46 @@ import helium314.keyboard.latin.utils.prefs
  * being set first would be racy, and all eight call sites already have a `Context` in scope.
  */
 object ThemeResolver {
-    /** The theme name in whichever slot the current night state selects, or null if unset.
+    private const val TAG = "ThemeResolver"
+
+    /** The theme name the keyboard should use now: the current app's own, where it has one, and
+     *  otherwise whichever slot the current night state selects. Null if unset.
+     *
+     *  It deliberately does **not** read `SettingsActivity.forceTheme`. Only
+     *  [helium314.keyboard.keyboard.KeyboardTheme.getColorsForCurrentTheme] does, so during a colour
+     *  preview the colours belong to the previewed theme while the tokens belong to the resolved
+     *  one. That mismatch predates the per-app override and is its own fix; the override does not
+     *  widen it, because [AppThemes] clears the current app for the keyboard's own package, so in
+     *  the settings this answers exactly what it answered before.
      *
      *  Night comes from [ThemeSlots], the same source
-     *  [helium314.keyboard.keyboard.KeyboardTheme.getColorsForCurrentTheme] now uses, so the
-     *  bundle and the colours can never disagree about which slot is live. */
+     *  [helium314.keyboard.keyboard.KeyboardTheme.getColorsForCurrentTheme] uses, so the bundle and
+     *  the colours can never disagree about which slot is live -- and the schedule therefore still
+     *  chooses the slot inside an app that has an entry. */
     fun activeThemeName(context: Context, night: Boolean = ThemeSlots.isNight(context)): String? {
+        AppThemes.activeOverride(context, night)?.let { return it }
         val prefs = context.prefs()
         return if (night) prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)
         else prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
+    }
+
+    /**
+     * Whether the theme a keyboard view was built for is no longer the one that would be resolved
+     * now. [builtForTheme] is [activeThemeName]'s answer when the view was built, or null if nothing
+     * has been built yet.
+     *
+     * The comparison is of **names**, not of apps: two apps naming the same theme never cost a
+     * rebuild, and that is the whole reason the gate is written this way. Called on the keyboard's
+     * build path, beside [ThemeSlots.slotChanged], so it answers false whenever nothing has moved.
+     *
+     * The log line is deliberate and is what `tools/measure-keyboard-show.sh` counts: over a run of
+     * app switches, one line per *theme change*, never one per switch.
+     */
+    fun themeChanged(builtForTheme: String?, context: Context): Boolean {
+        val live = activeThemeName(context)
+        if (builtForTheme == live) return false
+        Log.i(TAG, "theme changed: $builtForTheme -> $live")
+        return true
     }
 
     /** The active theme's bundle, or null when the active slot names a theme with no bundle —
