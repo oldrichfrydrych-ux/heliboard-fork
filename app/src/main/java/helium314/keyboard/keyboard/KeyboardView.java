@@ -213,6 +213,7 @@ public class KeyboardView extends View {
                 : Settings.getValues().mFontSizeMultiplier;
         mHintFontSizeMultiplier = Settings.getValues().mHintFontSizeMultiplier;
         mCenteredHints = ThemeResolver.INSTANCE.hintCentered(getContext(), true);
+        mKeyDrawParams.mTypeface = ThemeResolver.INSTANCE.labelTypeface(mKeyDrawParams.mTypeface, ThemeResolver.INSTANCE.labelBold(getContext()));
         mKeyMotion.clear(); // the old keyboard's keys are gone; nothing may still be springing
         mKeyMotion.setMotion(MotionSpec.INSTANCE.of(getContext()));
     }

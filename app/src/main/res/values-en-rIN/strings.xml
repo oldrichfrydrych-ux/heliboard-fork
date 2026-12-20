@@ -177,4 +177,8 @@
     <string name="theming_schedule_active_day">The day theme is active now.</string>
     <!-- Shown under the two schedule times when both are set to the same time. -->
     <string name="theming_schedule_empty">Both times are the same, so the night theme is never selected.</string>
+    <!-- Switch in the theme editor: draw the key labels in the bold weight. -->
+    <string name="theming_label_bold">Bold key labels</string>
+    <!-- Note under the "Bold key labels" switch. -->
+    <string name="theming_label_bold_note">Draws key labels in the bold weight of the same typeface.</string>
 </resources>

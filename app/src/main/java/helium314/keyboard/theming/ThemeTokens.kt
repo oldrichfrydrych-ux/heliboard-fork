@@ -29,10 +29,11 @@ data class ShapeTokens(
     // borderWidthDp is schema-only: nothing reads it yet, and it only has meaning with borders on
 )
 
-/** [labelBold] is schema-only for now, like [MotionTokens]: the key label typeface comes from
- *  `KeyVisualAttributes` via `KeyDrawParams`, which nothing here hooks, so there is no control
- *  for it and no preset sets it. It stays in the schema so a `.kbtheme` written now keeps working
- *  once a hook exists.
+/** [labelBold] derives the bold weight of whatever typeface `KeyVisualAttributes` left in
+ *  `KeyDrawParams`, rather than replacing it, so a custom font survives it. Null means the theme
+ *  does not set it and the typeface is left exactly as upstream leaves it; false puts the normal
+ *  weight back, which matters because `KeyDrawParams` outlives one keyboard. See
+ *  [ThemeResolver.labelTypeface] and `KeyboardView.setKeyboard`.
  *
  *  [hintCentered] is the one token whose fall-through is **not** upstream's behaviour. Upstream
  *  draws the more-keys hint -- the accented letter shown above a key -- in the key's top-right

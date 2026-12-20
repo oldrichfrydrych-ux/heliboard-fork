@@ -2,6 +2,7 @@
 package helium314.keyboard.theming
 
 import android.content.Context
+import android.graphics.Typeface
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import helium314.keyboard.latin.settings.Settings
@@ -14,6 +15,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 @RunWith(RobolectricTestRunner::class)
 class ThemeResolverTest {
@@ -119,6 +121,41 @@ class ThemeResolverTest {
         ThemeStore.put(context, "T", KbTheme(typography = TypographyTokens(hintScale = 1.2f)))
         context.prefs().edit { putString(Settings.PREF_THEME_COLORS, "T") }
         assertEquals(true, ThemeResolver.hintCentered(context, true))
+    }
+
+    // --- labelBold (F10) ------------------------------------------------------------------
+
+    @Test fun labelBoldIsNullWhenNoThemeIsActive() {
+        assertNull(ThemeResolver.labelBold(context))
+    }
+
+    @Test fun labelBoldReadsTheActiveThemesToken() {
+        ThemeStore.put(context, "T", KbTheme(typography = TypographyTokens(labelBold = true)))
+        context.prefs().edit { putString(Settings.PREF_THEME_COLORS, "T") }
+        assertEquals(true, ThemeResolver.labelBold(context))
+    }
+
+    /** null and false stay distinguishable: null means "touch nothing", which is what upstream
+     *  does, while false means "put the normal weight back". */
+    @Test fun labelBoldReadsATokenSetToFalse() {
+        ThemeStore.put(context, "T", KbTheme(typography = TypographyTokens(labelBold = false)))
+        context.prefs().edit { putString(Settings.PREF_THEME_COLORS, "T") }
+        assertEquals(false, ThemeResolver.labelBold(context))
+    }
+
+    @Test fun aNullTokenLeavesTheTypefaceAlone() {
+        assertSame(Typeface.MONOSPACE, ThemeResolver.labelTypeface(Typeface.MONOSPACE, null))
+    }
+
+    /** Review Focus 4: KeyDrawParams is one long-lived object whose updateParams only overwrites
+     *  mTypeface when the key's attributes carry one, so a token that cannot be turned back off
+     *  would stick until the keyboard process restarted. */
+    @Test fun theTokenTurnedOffReturnsTheNormalWeight() {
+        assertEquals(Typeface.NORMAL, ThemeResolver.labelTypeface(Typeface.DEFAULT_BOLD, false).style)
+    }
+
+    @Test fun theTokenTurnedOnReturnsTheBoldWeight() {
+        assertEquals(Typeface.BOLD, ThemeResolver.labelTypeface(Typeface.DEFAULT, true).style)
     }
 
     private fun putBothSlots() {

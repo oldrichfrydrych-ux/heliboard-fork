@@ -221,9 +221,12 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                 checked = theme.typography.hintCentered != false,
                 enabled = editable,
             ) { save(theme.copy(typography = theme.typography.copy(hintCentered = it))) }
-            // No "Bold labels" control: nothing reads TypographyTokens.labelBold yet. The key
-            // label typeface comes from KeyVisualAttributes via KeyDrawParams, which this change
-            // does not hook, so a switch here would be a knob that does nothing.
+            TokenSwitch(
+                label = stringResource(R.string.theming_label_bold),
+                note = stringResource(R.string.theming_label_bold_note),
+                checked = theme.typography.labelBold == true,
+                enabled = editable,
+            ) { save(theme.copy(typography = theme.typography.copy(labelBold = it))) }
 
             PreferenceCategory(stringResource(R.string.theming_category_motion))
             Text(

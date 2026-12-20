@@ -873,6 +873,10 @@ New dictionary:
     <string name="theming_hint_size">Hint size</string>
     <string name="theming_hint_centered">Centre hints</string>
     <string name="theming_hint_centered_note">Draws the accented letter above the key label instead of in the top-right corner.</string>
+    <!-- Switch in the theme editor: draw the key labels in the bold weight. -->
+    <string name="theming_label_bold">Bold key labels</string>
+    <!-- Note under the "Bold key labels" switch. -->
+    <string name="theming_label_bold_note">Draws key labels in the bold weight of the same typeface.</string>
     <string name="theming_category_motion">Motion</string>
     <string name="theming_motion_profile">Profile</string>
     <string name="theming_motion_expressive">Expressive</string>
