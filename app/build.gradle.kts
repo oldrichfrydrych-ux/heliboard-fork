@@ -291,18 +291,22 @@ android {
 
 dependencies {
     // androidx
-    implementation("androidx.core:core-ktx:1.17.0") // 1.18.0 requires minSdk 23
+    implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.recyclerview:recyclerview:1.4.0")
     implementation("androidx.autofill:autofill:1.3.0")
     implementation("androidx.viewpager2:viewpager2:1.1.0")
-    implementation("androidx.dynamicanimation:dynamicanimation:1.0.0") // springs for the motion layer; newer requires minSdk 23
+    implementation("androidx.dynamicanimation:dynamicanimation:1.1.0") // springs for the motion layer
 
     // kotlin
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
 
     // compose
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
-    implementation(platform("androidx.compose:compose-bom:2025.11.01")) // newer requires minSdk 23
+    // Not the newest BOM: 2026.11.01 and 2026.12.00 pull in compose animation 1.13.x, whose AAR
+    // metadata demands compileSdk 37.1 or later, and this project compiles against 37.0. Raising
+    // compileSdk is a decision of its own, not a dependency bump. The old comment here blamed
+    // minSdk 23, which stopped being the reason when minSdk went to 24.
+    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     // Pinned past the BOM's 1.4.0 on purpose. Material 3 Expressive ships in 1.4.0 as well, but
     // MaterialExpressiveTheme, MotionScheme and their opt-in annotation are `internal` there --
     // the classes are in the artifact and the compiler refuses them. 1.5.0 makes them public,
@@ -311,9 +315,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     "debugNoMinifyImplementation"("androidx.compose.ui:ui-tooling")
-    implementation("androidx.navigation:navigation-compose:2.9.8")
+    implementation("androidx.navigation:navigation-compose:2.10.2")
     implementation("sh.calvin.reorderable:reorderable:3.1.0") // for easier re-ordering
-    implementation("com.github.skydoves:colorpicker-compose:1.1.3") // for user-defined colors, newer requires minSdk 23
+    implementation("com.github.skydoves:colorpicker-compose:1.3.0") // for user-defined colors
 
     // test
     testImplementation(kotlin("test"))
