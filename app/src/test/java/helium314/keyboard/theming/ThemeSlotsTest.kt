@@ -153,4 +153,64 @@ class ThemeSlotsTest {
         val now = ThemeSlots.currentMinuteOfDay()
         assertTrue(now in 0..1439, "minute of day out of range: $now")
     }
+
+    // --- the boundary redraw (F10) --------------------------------------------------------
+
+    private fun schedule() = ThemeSlots.setMode(context, ThemeSlots.Mode.SCHEDULE)
+
+    /** The check is on the keyboard's build path. If it answered "changed" when nothing had moved,
+     *  every single keyboard open would rebuild the view. */
+    @Test fun nothingMovedIsNotASlotChange() {
+        schedule()
+        assertFalse(ThemeSlots.slotChanged(false, context, 21 * 60 + 30))
+    }
+
+    @Test fun crossingIntoTheNightWindowIsASlotChange() {
+        schedule()
+        assertTrue(ThemeSlots.slotChanged(false, context, 22 * 60 + 30))
+    }
+
+    /** `isNight` is `>= from`, so the opening minute is already night. */
+    @Test fun theOpeningMinuteIsAlreadyNight() {
+        schedule()
+        assertTrue(ThemeSlots.slotChanged(false, context, 22 * 60))
+    }
+
+    /** `isNight` is `< to`, so the closing minute is already day. */
+    @Test fun theClosingMinuteIsAlreadyDay() {
+        schedule()
+        assertTrue(ThemeSlots.slotChanged(true, context, 6 * 60))
+    }
+
+    @Test fun aBuildInsideTheWindowIsNotAChangeWhileItLasts() {
+        schedule()
+        assertFalse(ThemeSlots.slotChanged(true, context, 23 * 60))
+    }
+
+    @Test fun nothingBuiltYetIsAlwaysAChange() {
+        schedule()
+        assertTrue(ThemeSlots.slotChanged(null, context, 12 * 60))
+    }
+
+    @Test fun aWindowOfASingleMinuteStillChanges() {
+        schedule()
+        ThemeSlots.setSchedule(context, 9 * 60, 9 * 60 + 1)
+        assertTrue(ThemeSlots.slotChanged(false, context, 9 * 60))
+    }
+
+    /** The settings screen's live preview wins inside `isNight`, so a keyboard built while it
+     *  forced the other slot has to count as changed once the preview is gone -- otherwise it
+     *  keeps showing what was being previewed. */
+    @Test fun theSettingsPreviewComingAndGoingIsASlotChange() {
+        schedule()
+        SettingsActivity.forceNight = true
+        assertTrue(ThemeSlots.slotChanged(false, context, 12 * 60))
+        SettingsActivity.forceNight = null
+        assertTrue(ThemeSlots.slotChanged(true, context, 12 * 60))
+    }
+
+    @Test fun alwaysLightNeverReportsAChange() {
+        ThemeSlots.setMode(context, ThemeSlots.Mode.ALWAYS_LIGHT)
+        assertFalse(ThemeSlots.slotChanged(false, context, 23 * 60))
+    }
 }
