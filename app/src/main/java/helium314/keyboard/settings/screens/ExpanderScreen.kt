@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -75,6 +76,10 @@ fun ExpanderScreen(
     newSnippetText: String? = null,
 ) {
     val ctx = LocalContext.current
+    // Resources, not ctx.getString, for anything read inside a picker callback: lint rejects
+    // LocalContext.current.getString as not configuration-aware (LocalContextGetResourceValueCall),
+    // and a callback cannot call stringResource because it is not a composable scope.
+    val res = LocalResources.current
     // bump to force re-reading snippets from storage after an add/edit/delete or enable toggle
     var refreshKey by remember { mutableIntStateOf(0) }
     val snippets = remember(refreshKey) { SnippetStore.getAll(ctx) }
@@ -112,14 +117,14 @@ fun ExpanderScreen(
             } ?: error("no output stream for the chosen file")
         }.isFailure
         // Nothing to say on success: the user chose the folder and the name themselves.
-        report = if (failed) ctx.getString(R.string.expander_export_failed) else null
+        report = if (failed) res.getString(R.string.expander_export_failed) else null
     }
     val importPicker = filePicker { uri ->
         report = when (val read = readFileText(ctx, uri)?.let { SnippetFile.decode(it) }) {
             is SnippetFileRead.Snippets -> importInto(ctx, read.snippets)
             is SnippetFileRead.TooNew ->
-                ctx.getString(R.string.expander_import_too_new, read.version)
-            else -> ctx.getString(R.string.expander_import_none)
+                res.getString(R.string.expander_import_too_new, read.version)
+            else -> res.getString(R.string.expander_import_none)
         }
         refresh()
     }
@@ -130,12 +135,12 @@ fun ExpanderScreen(
             // Unreadable, and a file with no `matches:` at all, mean the same thing to the person:
             // this is not a file to import from. Saying "0 snippets added" would leave them
             // wondering which of their entries the reader disliked.
-            file == null || !file.hasMatches -> ctx.getString(R.string.expander_import_none)
+            file == null || !file.hasMatches -> res.getString(R.string.expander_import_none)
             else -> importInto(
                 ctx, file.snippets,
                 extraSkips = file.skipped.map { reportLine(ctx, it) },
                 notes = if (file.withVariables == 0) emptyList()
-                else listOf(ctx.getString(R.string.expander_import_variables, file.withVariables)),
+                else listOf(res.getString(R.string.expander_import_variables, file.withVariables)),
             )
         }
         refresh()
@@ -284,7 +289,7 @@ private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismis
         refusal == ImmediateRefusal.EXTENDED_BY_ANOTHER ->
             stringResource(R.string.expander_mode_immediate_extended_error)
         extendedImmediate != null ->
-            stringResource(R.string.expander_trigger_extends_immediate_error, extendedImmediate.trigger, extendedImmediate.trigger)
+            stringResource(R.string.expander_trigger_extends_immediate_error, extendedImmediate.trigger)
         else -> null
     }
 
