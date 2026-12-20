@@ -126,7 +126,14 @@ for spec in "$spec_a" "$spec_b"; do
 done
 
 ime_shown() {
-    "${dev[@]}" shell dumpsys input_method 2>/dev/null | tr -d '\r' | grep -q 'mInputShown=true'
+    # NOT `... | grep -q`: grep exits at its first match, adb and tr then die of SIGPIPE, and under
+    # `set -o pipefail` the pipeline's status becomes 141 even though the match SUCCEEDED. That made
+    # this function answer "the keyboard is not up" every single time, and the first real run of this
+    # script -- 2026-12-20, 48 switches -- reported zero opens on a phone where the keyboard was in
+    # fact coming up every time. Match against a captured string, so nothing closes the pipe early.
+    local out
+    out="$("${dev[@]}" shell dumpsys input_method 2>/dev/null | tr -d '\r')"
+    case "$out" in *mInputShown=true*) return 0 ;; *) return 1 ;; esac
 }
 
 hide_keyboard() {
@@ -165,19 +172,36 @@ open_once() {
     fi
     sleep 0.3  # let the last frames of the show animation land in the buffer
 
-    # framestats is CSV: Flags,IntendedVsync,...,FrameCompleted (14 columns, nanoseconds). Every
-    # frame is kept, flagged ones included -- see the header -- and tagged: F for a frame time, S
-    # for this open's span, L for how many of its frames HWUI flagged.
+    # framestats is CSV in nanoseconds, and its column count and order depend on the Android
+    # version, so the two columns it needs are looked up by name below. Every frame is kept,
+    # flagged ones included -- see the header -- and tagged: F for a frame time, S for this open's
+    # span, L for how many of its frames HWUI flagged.
     "${dev[@]}" shell dumpsys gfxinfo "$pkg" framestats 2>/dev/null | tr -d '\r' \
         | awk -F, '
-            NF >= 14 && $14 > $2 {
-                printf "F %.2f\n", ($14 - $2) / 1000000
-                if (n == 0 || $2 + 0 < lo) lo = $2 + 0
-                if ($14 + 0 > hi) hi = $14 + 0
+            # The column layout is NOT fixed. AOSP framestats had 14 columns with IntendedVsync 2nd
+            # and FrameCompleted 14th; Android 16 on this phone prints 24, with FrameTimelineVsyncId
+            # inserted 2nd, so the two sit at 3 and 18. Hardcoding the old indices made every frame
+            # read as a ~74-hour span on 2026-12-20 -- it was subtracting a vsync ID from a boot
+            # timestamp. So read the header framestats prints and look both up BY NAME.
+            $1 == "Flags" {
+                iv = fc = 0
+                for (i = 1; i <= NF; i++) {
+                    if ($i == "IntendedVsync")  iv = i
+                    if ($i == "FrameCompleted") fc = i
+                }
+                next
+            }
+            iv && fc && NF >= fc && $1 ~ /^[0-9]+$/ && $fc > $iv {
+                printf "F %.2f\n", ($fc - $iv) / 1000000
+                if (n == 0 || $iv + 0 < lo) lo = $iv + 0
+                if ($fc + 0 > hi) hi = $fc + 0
                 if ($1 + 0 != 0) flagged++
                 n++
             }
-            END { if (n > 0) printf "S %.2f\nL %d\n", (hi - lo) / 1000000, flagged + 0 }'
+            END {
+                if (!iv || !fc) print "  (framestats printed no header -- cannot find the columns)" > "/dev/stderr"
+                if (n > 0) printf "S %.2f\nL %d\n", (hi - lo) / 1000000, flagged + 0
+            }'
 }
 
 # Median and worst of the tagged lines of one kind ($1: F or S), read from the file named in $2.

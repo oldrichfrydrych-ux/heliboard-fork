@@ -148,8 +148,15 @@ version_before="$(installed_version || true)"
 echo "Installing (keeping app data)..."
 "${dev[@]}" install -r "$(cygpath -w "$app_apk" 2>/dev/null || echo "$app_apk")" >/dev/null
 "${dev[@]}" install -r "$(cygpath -w "$test_apk" 2>/dev/null || echo "$test_apk")" >/dev/null
-"${dev[@]}" shell pm list packages | tr -d '\r' | grep -qx "package:$test_pkg" \
-    || { echo "The test package $test_pkg is not installed after install -r." >&2; exit 1; }
+# Captured and matched line by line, NOT `| grep -qx`: grep exits at its first match, adb dies of
+# SIGPIPE behind it, and `set -o pipefail` turns a SUCCESSFUL match into status 141 -- so this
+# check could abort the run just after installing, claiming the test package is missing when it is
+# there. Same trap that made measure-keyboard-show.sh see zero keyboard opens on 2026-12-20.
+installed_packages="$("${dev[@]}" shell pm list packages | tr -d '\r')"
+case $'\n'"$installed_packages"$'\n' in
+    *$'\n'"package:$test_pkg"$'\n'*) : ;;
+    *) echo "The test package $test_pkg is not installed after install -r." >&2; exit 1 ;;
+esac
 
 version_after="$(installed_version || true)"
 dicts_wiped=0
