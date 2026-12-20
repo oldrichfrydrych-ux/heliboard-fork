@@ -74,6 +74,14 @@ different slots.
   there is no API that gives another app's palette.
 - An entry that also pins the slot ("always dark in this app"). Olda chose the pair instead; the
   same effect comes from naming the same theme in both halves of a pair.
+- Editing the **tokens** of a theme that only an app uses. `ThemeEditorScreen` edits whichever theme
+  the live global slot names (`:83-87`), so shape, typography and motion can be tuned only for a
+  theme that currently sits in a slot; colours can be edited for any theme through the existing
+  picker. A theme chosen only for one app is therefore recolourable but not tunable, and the way
+  round it is to put it in a slot for as long as the tuning takes. Teaching the editor to open on a
+  named theme means a route with an argument in `SettingsNavHost.kt`, which is exactly the cost this
+  design avoids by choosing a dialog; it is a clean separate item for when this starts to bite.
+  (Olda's call, 2026-12-20.)
 - Per-app background images. `Settings.readUserBackgroundImage` is keyed by night and orientation
   only, and reaching into it is its own change.
 
