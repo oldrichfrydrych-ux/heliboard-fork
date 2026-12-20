@@ -472,6 +472,12 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                 if (prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) == from)
                     putString(Settings.PREF_THEME_COLORS_NIGHT, to)
             }
+            // Per-app entries name a theme the same way the two slots above do, so they move with
+            // it. Without this they would be the only holders left pointing at a name that no
+            // longer exists, and the per-app dialog -- which drops a half whose theme is gone --
+            // would then delete a setting the user made. Inside the early-return guards, like
+            // ThemeStore.rename below, so a refused rename moves nothing.
+            AppThemes.renameTheme(prefs, from, to)
             // A theme's non-colour tokens are keyed by the same name, so move them too. Placed
             // after the early returns above, so a refused rename never moves the bundle. A name
             // with no bundle is a no-op, which is the common case.

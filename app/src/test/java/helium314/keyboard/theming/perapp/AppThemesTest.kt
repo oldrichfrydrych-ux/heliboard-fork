@@ -4,6 +4,7 @@ package helium314.keyboard.theming.perapp
 import android.content.Context
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
+import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.utils.prefs
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -31,7 +32,16 @@ class AppThemesTest {
         AppThemes.rememberApp(null, own)
         val prefs = context.prefs()
         prefs.edit {
-            prefs.all.keys.filter { it.startsWith("theme_app_") }.forEach { remove(it) }
+            // The theme names too, not only the entries: the rename tests below create a user
+            // theme and rename it, and a leftover "Ink 2" from one of them makes renameUserColors
+            // refuse the next as a collision.
+            prefs.all.keys
+                .filter {
+                    it.startsWith("theme_app_") || it.startsWith("theme_bundle_") ||
+                        it.startsWith("user_colors_") || it.startsWith("user_all_colors_") ||
+                        it.startsWith("user_more_colors_")
+                }
+                .forEach { remove(it) }
         }
     }
 
@@ -124,6 +134,49 @@ class AppThemesTest {
         AppThemes.rememberApp("cz.x", own)
         AppThemes.rememberApp(null, own)
         assertNull(AppThemes.current)
+    }
+
+    // --- renaming a theme carries its entries ----------------------------------------------
+
+    /** Goes through the real rename rather than calling [AppThemes.renameTheme] directly: what is
+     *  being pinned is that `KeyboardTheme.renameUserColors`, which already rewrites both global
+     *  slots and moves the token bundle, carries the per-app entries too. Without that call the
+     *  entries are the only holders left naming a theme that no longer exists, and the settings
+     *  dialog -- which drops a half whose theme is gone -- then deletes them. */
+    private fun rename(from: String, to: String) =
+        KeyboardTheme.renameUserColors(from, to, context.prefs())
+
+    @Test fun renamingAThemeMovesEveryEntryNamingIt() {
+        KeyboardTheme.writeUserColors(context.prefs(), "Ink", emptyList())
+        AppThemes.setThemeFor(context, "cz.x", night = false, themeName = "Ink")
+        AppThemes.setThemeFor(context, "cz.y", night = true, themeName = "Ink")
+        AppThemes.setThemeFor(context, "cz.z", night = false, themeName = "Other")
+
+        assertTrue(rename("Ink", "Ink 2"))
+
+        assertEquals("Ink 2", AppThemes.themeFor(context.prefs(), "cz.x", night = false))
+        assertEquals("Ink 2", AppThemes.themeFor(context.prefs(), "cz.y", night = true))
+        assertEquals("Other", AppThemes.themeFor(context.prefs(), "cz.z", night = false))
+    }
+
+    @Test fun renamingMovesOneHalfOfAPairOnly() {
+        KeyboardTheme.writeUserColors(context.prefs(), "Ink", emptyList())
+        AppThemes.setThemeFor(context, "cz.x", night = false, themeName = "Ink")
+        AppThemes.setThemeFor(context, "cz.x", night = true, themeName = "Other")
+
+        assertTrue(rename("Ink", "Ink 2"))
+
+        assertEquals("Ink 2" to "Other", AppThemes.pairFor(context.prefs(), "cz.x"))
+    }
+
+    @Test fun renamingSomethingNoEntryNamesChangesNothing() {
+        KeyboardTheme.writeUserColors(context.prefs(), "Unused", emptyList())
+        AppThemes.setThemeFor(context, "cz.x", night = false, themeName = "Ink")
+        val before = context.prefs().all.filterKeys { it.startsWith("theme_app_") }
+
+        assertTrue(rename("Unused", "Unused 2"))
+
+        assertEquals(before, context.prefs().all.filterKeys { it.startsWith("theme_app_") })
     }
 
     @Test fun activeOverrideFollowsTheCurrentApp() {
