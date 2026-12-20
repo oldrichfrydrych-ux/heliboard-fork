@@ -109,3 +109,39 @@ learned word with a low prior cannot be evicted by the cap and evicts nothing it
 true at any cap; the only difference is that the base those words sit on is three times larger. The
 layered index is never the one written to the cache file — `SwipeIndexService` persists the merged
 base — so it never meets `MAX_WORDS` either.
+
+## Confirmed on the phone
+
+The shipped tuning was re-run through `tools/run-device-tests.sh`, where
+`SwipeIndexOnDeviceTest` builds its decoder on the defaults and therefore picks the new ones up by
+itself. The device and the JVM agree **to four decimals at both caps checked**:
+
+| cap | JVM sweep (shape 1.0, prior 0.15) | phone, shipped defaults |
+|---|---|---|
+| 100 000 | 0.4588 / 0.5871 | 0.4588 / 0.5871 |
+| 300 000 | **0.6200 / 0.8094** | **0.6200 / 0.8094** |
+
+There is no margin to argue about: the same decoder over the same gestures and the same index
+returns the same answers on both machines.
+
+### The timings moved, and the weights did not move them
+
+| run | 100 000 | 300 000 |
+|---|---|---|
+| 22:31, before the change | 1 068 / 3 452 / 16 828 µs | 3 173 / 12 725 / 32 155 µs |
+| 22:34, before the change | 1 105 / 3 594 / 14 774 µs | 3 111 / 12 297 / 43 168 µs |
+| 23:21, after the change | 1 640 / 5 441 / 23 760 µs | 4 883 / 19 283 / 54 812 µs |
+
+**The words scored per gesture are identical in every run** — 225/1 000 at cap 100 000 and
+631/3 063 at 300 000 — so the decoder is doing exactly the same work, and the weights cannot be the
+cause: the gates never read them. The slowdown is uniform across all six caps at about 1.5×, which
+is what a phone an hour into a run of instrumented tests looks like. The JVM sweep agrees: its
+decode medians sit between 1 234 and 1 297 µs across all thirty weight points at cap 300 000.
+
+**What this does leave is a worst-gesture figure that is no longer comfortably inside the budget.**
+The p95 is 12.3–19.3 ms against 50 ms, which is the budget as the spec states it and is met with
+headroom in any state the phone was measured in. The single worst gesture is 32–55 ms depending on
+how warm the phone is, and the warmest reading is over the line. The cap is what governs it:
+150 000 reads 8.3 ms p95 and 45 ms worst in the same warm run, for 9.3 points less top-1. That is
+the trade to revisit if a stutter is ever actually felt — it is recorded here rather than acted on,
+because nothing in the measurement says the p95 budget is breached.
