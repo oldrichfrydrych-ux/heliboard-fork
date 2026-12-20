@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import helium314.keyboard.expander.ClipToSnippet
 import helium314.keyboard.latin.ClipboardHistoryEntry
 import helium314.keyboard.latin.ClipboardHistoryManager
 import helium314.keyboard.latin.R
@@ -26,6 +27,14 @@ class ClipboardAdapter(
     var clipboardHistoryManager: ClipboardHistoryManager? = null
 
     var pinnedIconResId = 0
+
+    /**
+     * Tactus (F8): whether an entry may offer to become a snippet, and whether a new one could
+     * actually be saved. Both read once per opening of the panel by [ClipboardHistoryView] rather
+     * than per bound row, since both are preference reads.
+     */
+    var snippetActionEnabled = false
+    var snippetStoreWritable = false
     var itemBackgroundId = 0
     var itemTypeFace: Typeface? = null
     var itemTextColor = 0
@@ -52,6 +61,7 @@ class ClipboardAdapter(
         private val pinnedIconView: ImageView
         private val contentTextView: TextView
         private val contentImageView: ImageView
+        private val toSnippetView: ImageView
 
         init {
             view.apply {
@@ -75,6 +85,15 @@ class ClipboardAdapter(
             clipboardLayoutParams.setItemProperties(view)
             val colors = Settings.getValues().mColors
             colors.setColor(pinnedIconView, ColorType.CLIPBOARD_PIN)
+            // Tactus (F8). The click listener is on the icon rather than on the row: a child that
+            // handles a touch keeps the row's own listeners from firing, so a tap here opens the
+            // snippet dialog instead of also pasting the entry. It is why the icon gives no key
+            // haptic either -- the row's OnTouchListener is what plays that.
+            toSnippetView = view.findViewById<ImageView>(R.id.clipboard_entry_to_snippet).apply {
+                setImageResource(R.drawable.ic_plus)
+                setOnClickListener { keyEventListener.onSnippetFromClip(itemView.tag as Long) }
+            }
+            colors.setColor(toSnippetView, ColorType.KEY_ICON)
         }
 
         fun setContent(historyEntry: ClipboardHistoryEntry?) {
@@ -86,6 +105,13 @@ class ClipboardAdapter(
                 contentTextView.text = historyEntry.text?.take(1000) // truncate displayed text for performance reasons
             }
             pinnedIconView.visibility = if (historyEntry.isPinned) View.VISIBLE else View.GONE
+            // Tactus (F8): asked per bound row, so switching the expander off and reopening the
+            // panel hides it on rows whose holders are recycled.
+            toSnippetView.visibility =
+                if (ClipToSnippet.offers(
+                        historyEntry.text, historyEntry.filename,
+                        snippetActionEnabled, snippetStoreWritable))
+                    View.VISIBLE else View.GONE
             contentImageView.visibility = if (historyEntry.filename != null) View.VISIBLE else View.GONE
             contentTextView.visibility = if (contentTextView.text.isNullOrEmpty()) View.GONE else View.VISIBLE
         }

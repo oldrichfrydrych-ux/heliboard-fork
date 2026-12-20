@@ -69,25 +69,28 @@ New theming work should extend these (motion/animation tokens, background images
 
 ## What this fork changes in upstream's own files
 
-**110 upstream files, 2390 changed lines** (counted against `10638635`, after the native-decoder
-archive; 121 and 2621 before it). A third of the added lines are comment. Another 168 files are
-fork-new and can never conflict.
+**129 upstream files, 3362 changed lines**, re-counted against `10638635` on 2026-12-20
+(`git diff --numstat 10638635`, added plus deleted, keeping only paths that exist at the fork
+point). A third of the added lines are comment. The 110 files / 2390 lines this section used to
+quote were measured on 2026-12-18, before F7 to F10; the dry-run note below still holds that
+snapshot and its reasoning, not today's figures. **Re-measure before quoting these.**
 
 The full ranked list, with hunk counts, is in
-`docs/superpowers/notes/2026-12-18-upstream-merge-dry-run.md`. It is 110 paths long, which is why it
-is not pasted here — a file loaded into every session should say where the list is, not be the list.
+`docs/superpowers/notes/2026-12-18-upstream-merge-dry-run.md` — as of its own date. A file loaded
+into every session should say where the list is, not be the list.
 
 **Ranked by merge risk** — hunks, not lines, because twenty scattered one-line changes conflict more
 readily than one block of two hundred:
 
 | file | lines | hunks |
 |---|---|---|
-| `keyboard/KeyboardSwitcher.kt` | 119 | **22** |
-| `latin/inputlogic/InputLogic.java` | 162 | 14 |
-| `keyboard/KeyboardView.java` | 109 | 13 |
-| `latin/LatinIME.java` | 59 | 13 |
-| `latin/utils/Theme.kt` | 63 | 9 |
-| `settings/SearchScreen.kt` | 80 | 8 |
+| `keyboard/KeyboardSwitcher.kt` | 125 | **26** |
+| `latin/inputlogic/InputLogic.java` | 256 | 19 |
+| `latin/LatinIME.java` | 83 | 15 |
+| `settings/dialogs/ColorThemePickerDialog.kt` | 54 | 14 |
+| `latin/settings/SettingsValues.java` | 41 | 14 |
+| `keyboard/KeyboardView.java` | 115 | 14 |
+| `latin/settings/Settings.java` | 36 | 13 |
 
 `settings/WelcomeWizard.kt` is larger still at 269 lines, but it is one hunk and all deletion —
 replaced by `settings/onboarding/`.
@@ -147,7 +150,25 @@ generates a fresh one — the APK comes back signed with a key that is not the o
 Android refuses an update across a signature change, so installing it would mean uninstalling the
 keyboard first and losing its settings, snippets and learned dictionaries. To install over an
 existing Tactus build, build on the machine that holds the debug keystore, or attach that APK to a
-release. The workflow carries the same warning in a comment above its build step; keep the two in
+release.
+
+**The same trap catches a cloud session, and "attach it to a release" does not escape it.** A
+Claude Code cloud container is reclaimed when the session ends; `~/.android/debug.keystore` goes
+with it, and the next container's first build generates a new one. Every release from
+`tactus-20261207-full` to `tactus-2026-12-18` is signed with certificate SHA-256
+`a3038f37504af0663fbd9cc9ff8abe33b36e5b8b61c7a3d429c468ddd085c4d3`; the container of 2026-12-18
+17:58 signs with `03088dcd…` instead, so an APK it builds cannot update the keyboard on the phone,
+whatever it is attached to. **Check the signature before publishing an APK as a release**, against
+the previous release and not against a memory of it:
+
+```
+apksigner verify --print-certs <apk> | grep -i 'SHA-256 digest'
+```
+
+The fix is not to commit the keystore (the repository is public) or to put it in GitHub Secrets
+(same reason, and deliberately not done). It is to build on the machine that holds the key, or to
+hand that keystore to the session that is cutting the release, and to keep a copy of it somewhere
+durable: it is the only thing standing between an update and an uninstall. The workflow carries the same warning in a comment above its build step; keep the two in
 step. Putting the debug keystore into GitHub Secrets would make the CI artifact installable, and is
 deliberately **not** done: this repository is public.
 

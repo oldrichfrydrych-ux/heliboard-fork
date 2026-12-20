@@ -122,10 +122,78 @@
     <string name="expander_name_hint">Name (optional)</string>
     <!-- Optional group a snippet is filed under, used by the snippets panel filter -->
     <string name="expander_folder_hint">Folder (optional)</string>
+    <!-- Text expander menu: writes every snippet to a JSON file the user chooses -->
+    <string name="expander_export">Export snippets</string>
+    <!-- Text expander menu: reads snippets back from a file written by Export snippets -->
+    <string name="expander_import">Import snippets</string>
+    <!-- Text expander menu: reads the basic abbreviation and text pairs of an espanso YAML file -->
+    <string name="expander_import_espanso">Import from espanso</string>
+    <!-- Import report: how many snippets the file added -->
+    <string name="expander_import_added">%d snippets added.</string>
+    <!-- Import report: the file could not be read at all, so nothing was imported from it -->
+    <string name="expander_import_none">Nothing was imported. The file could not be read.</string>
+    <!-- Import report: the file was written by a newer version of the app -->
+    <string name="expander_import_too_new">This file was written by a newer version (format %d) and cannot be read.</string>
+    <!-- Import report: heading above the list of records that were not imported, %d of them -->
+    <string name="expander_import_skipped">Skipped (%d):</string>
+    <!-- Import report line: %1$s is the abbreviation in the file, %2$s the text of the snippet that already uses it -->
+    <string name="expander_import_skipped_duplicate">%1$s — a snippet with this abbreviation already exists (%2$s)</string>
+    <!-- Import report line: the record has no abbreviation or no text -->
+    <string name="expander_import_skipped_blank">%s — the abbreviation or the text is empty</string>
+    <!-- Import report line: an espanso entry that fires on several abbreviations at once -->
+    <string name="expander_import_skipped_triggers">%s — more than one abbreviation in one entry</string>
+    <!-- Import report line: an espanso entry whose replacement is not plain text -->
+    <string name="expander_import_skipped_not_text">%s — not plain text (variables, a form, an image or markup)</string>
+    <!-- Import report line: the reader could not make sense of the entry -->
+    <string name="expander_import_skipped_unreadable">%s — could not be read</string>
+    <!-- Import report: snippets whose abbreviation could not fire on its own, so they now expand after a space -->
+    <string name="expander_import_demoted">%d of the imported snippets now expand after a space: their abbreviation could not fire on its own.</string>
+    <!-- Import report: espanso variables were kept as written, because they do nothing here -->
+    <string name="expander_import_variables">%d of the imported snippets use espanso variables, which do nothing here.</string>
+    <!-- Shown when the chosen file could not be written -->
+    <string name="expander_export_failed">The file could not be written.</string>
     <string name="prefs_suggestion_override_apps">Force suggestions in these apps</string>
     <string name="prefs_suggestion_override_apps_summary">Show suggestions in apps that ask for them to be hidden. Applies only to the apps you choose, unlike “Always show suggestions”.</string>
     <plurals name="prefs_suggestion_override_apps_count">
         <item quantity="one">1 app chosen</item>
         <item quantity="other">%d apps chosen</item>
     </plurals>
+    <!-- The strip shown while a snippet's {input:} and {choice:} fields are being filled in. -->
+    <string name="snippet_form_done">Done</string>
+    <string name="snippet_form_next">Next</string>
+    <string name="snippet_form_cancel">Cancel</string>
+    <!-- Prompt for an {input:} field whose label was left empty. -->
+    <string name="snippet_form_unlabelled">Enter text</string>
+    <!-- Content description of the action at a clipboard entry that turns it into a snippet. -->
+    <string name="clipboard_entry_to_snippet">Save as snippet</string>
+    <!-- Start of the night-theme window in the "Schedule" light/dark mode. -->
+    <string name="theming_schedule_from">Night theme from</string>
+    <!-- End of the night-theme window in the "Schedule" light/dark mode. -->
+    <string name="theming_schedule_to">Night theme until</string>
+    <!-- Shown under the two schedule times when the night theme is the one in use. -->
+    <string name="theming_schedule_active_night">The night theme is active now.</string>
+    <!-- Shown under the two schedule times when the day theme is the one in use. -->
+    <string name="theming_schedule_active_day">The day theme is active now.</string>
+    <!-- Shown under the two schedule times when both are set to the same time. -->
+    <string name="theming_schedule_empty">Both times are the same, so the night theme is never selected.</string>
+    <!-- Switch in the theme editor: draw the key labels in the bold weight. -->
+    <string name="theming_label_bold">Bold key labels</string>
+    <!-- Note under the "Bold key labels" switch. -->
+    <string name="theming_label_bold_note">Draws key labels in the bold weight of the same typeface.</string>
+    <!-- Row in the theme editor opening the list of apps with their own themes. -->
+    <string name="theming_per_app">Theme per app</string>
+    <!-- Note under the "Theme per app" row and at the top of its dialog. -->
+    <string name="theming_per_app_note">Apps listed here use their own themes. Everywhere else the themes above apply.</string>
+    <!-- Shown in place of the list while no app has its own theme. -->
+    <string name="theming_per_app_empty">No app has its own theme yet.</string>
+    <!-- Opens the app picker from the list of apps with their own themes. -->
+    <string name="theming_per_app_add">Add app</string>
+    <!-- Label of the day half of one app's pair of themes. -->
+    <string name="theming_per_app_day">Day</string>
+    <!-- Label of the night half of one app's pair of themes. -->
+    <string name="theming_per_app_night">Night</string>
+    <!-- Choice that clears one half of an app's pair, so that half falls back to the themes above. -->
+    <string name="theming_per_app_none">None</string>
+    <!-- Marks a row whose app is no longer installed, or has no launcher icon. -->
+    <string name="theming_per_app_not_installed">Not installed</string>
 </resources>

@@ -281,6 +281,18 @@ class KbThemeFileTest {
         assertEquals(0xFFECE9F5.toInt(), background?.color)
     }
 
+    /**
+     * A border width needs a border colour, and the token model deliberately holds no colour, so
+     * the token came out rather than being finished. Files written while it existed must still
+     * import: the reader has `ignoreUnknownKeys`, and this is what pins that.
+     */
+    @Test fun aFileStillCarryingBorderWidthImportsWithoutIt() {
+        val json = specExample.replace("\"keyRadius\":12", "\"keyRadius\":12,\"borderWidthDp\":2")
+        val shape = ThemeStore.get(context, okName(json))?.shape
+        assertEquals(12f, shape?.keyRadiusDp)
+        assertEquals(1.15f, shape?.keyGapScale)
+    }
+
     /** `night` decides how an auto colour is derived, so the caller passes which slot it is
      *  exporting rather than having it guessed from slot assignment — a theme can sit in both
      *  slots, or neither. */
