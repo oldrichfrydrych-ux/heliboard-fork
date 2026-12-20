@@ -91,3 +91,21 @@ Both files come off the phone in `build/device-tests/<run>/files/swipe/` after
 `tools/run-device-tests.sh`. Stop the Gradle daemon first: a test JVM inherits its environment from
 whichever daemon is alive, so variables exported for one invocation may never reach it — the same
 trap `ReplayData`'s pointer file exists to avoid.
+
+## What the cap is load-bearing for
+
+Two places read `DEFAULT_CAP` for something other than building an index, and both were checked
+before it was tripled.
+
+**`WordIndex.MAX_WORDS` is `4 × DEFAULT_CAP`**, so it widens from 400 000 to 1 200 000. It is not a
+capacity limit but a corrupt-header guard: a declared word count past it is treated as corruption,
+because allocating for it throws `OutOfMemoryError`, which is an `Error` and would escape the
+`catch` below it. The guard's ratio — four times the largest legitimate index — is what the author
+chose and is unchanged; what changes is that a corrupt header can now ask for three times the
+allocation it could before it is refused.
+
+**`PersonalWords.layered` merges at `base.words.size + overlay.size`**, deliberately, so that a
+learned word with a low prior cannot be evicted by the cap and evicts nothing itself. That stays
+true at any cap; the only difference is that the base those words sit on is three times larger. The
+layered index is never the one written to the cache file — `SwipeIndexService` persists the merged
+base — so it never meets `MAX_WORDS` either.

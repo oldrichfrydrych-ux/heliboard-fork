@@ -39,25 +39,34 @@ object IndexBuilder {
      * | **100 000** | **0.557** | **0.719** | **9.3 ms** | **39.5 ms** |
      * | 150 000 | 0.600 | 0.782 | 13.8 ms | 56.3 ms |
      *
-     * 100 000 is the largest that fits the spec's 50 ms budget at the p95, with headroom. The
-     * planned 150 000 misses it at 56 ms and stutters at 116 ms in the worst case, which is the
-     * spec's own anti-goal — a pause while a finger is still moving. It costs 4.3 points of top-1
-     * and 6.4 of top-3, and that is a real cost, paid because a budget is a requirement and because
-     * every figure here is far enough from the spec's targets that the cap is not what decides
-     * whether this feature is good — only whether it is smooth.
+     * **That table is stale in both columns, and it is kept because it is why this was 100 000.**
+     * Its latency said 100 000 was the largest cap fitting the spec's 50 ms p95 budget, with
+     * 150 000 missing it at 56 ms. It also predates [BEST_FIRST], so its recall figures were
+     * measured while ties were broken by heap layout and are not reproducible from this code.
+     *
+     * **Re-measured on the phone on 2026-12-20**, after the scorer's rewrite dropped roughly a
+     * quarter of a million allocations per decode, over 850 recorded gestures against an index
+     * built from `cs/main_user.dict` and `en-US/main.dict`:
+     *
+     * | cap | top-1 | top-3 | decode p95 | worst |
+     * |---|---|---|---|---|
+     * | 100 000 | 0.4412 | 0.5824 | 3.5 ms | 16.8 ms |
+     * | 150 000 | 0.4847 | 0.6553 | 5.6 ms | 25.8 ms |
+     * | **300 000** | **0.5129** | **0.7094** | **12.7 ms** | **32.2 ms** |
+     *
+     * The budget that bought 100 000 is gone: 150 000 costs 5.6 ms at the p95 where it once cost
+     * 56. 300 000 is a quarter of the budget and buys 7.2 points of top-1 over the old cap. It is
+     * also where the vocabulary runs out — the two dictionaries offer 306 085 indexable words
+     * between them — so there is no next step worth taking. The figures are at the weights shipped
+     * before `ScoreWeights`' own re-sweep; both changes together are in
+     * `docs/superpowers/notes/2026-12-20-real-index-weight-sweep.md`.
      *
      * **It does not bound build time.** Walking the dictionary visits every word whatever the cap;
      * on this phone that is 275 seconds for one 15 MB dictionary, which is why the walk now runs in
-     * a foreground service.
-     *
-     * **The table predates [BEST_FIRST].** It was measured when ties were broken by heap layout,
-     * and the cut at 100 000 is almost all ties — so the explicit tie-break changes *which*
-     * equally-probable words survive, and these recall figures are no longer reproducible from this
-     * code. The latency figures are unaffected, since they depend on how many words are scored and
-     * not on which. Re-measuring needs the recorded gesture set, whose location was lost with the
-     * git-ignored pointer; `SwipeIndexOnDeviceTest` runs it in one command once that is restored.
+     * a foreground service. The two dictionaries actually installed take 4.3 seconds between them,
+     * unchanged by tripling the cap.
      */
-    const val DEFAULT_CAP = 100_000
+    const val DEFAULT_CAP = 300_000
 
     /** Rarer than this and the dictionary's own tail is mostly noise — upstream's walk uses the
      *  same floor, with the same comment about unknown and rare words. */
