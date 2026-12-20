@@ -22,6 +22,8 @@ class ThemeSlotsTest {
 
     /** Robolectric does not reset HeliBoard's SharedPreferences between test methods. */
     @BeforeTest fun clearModeState() {
+        // a static, so a test that fails after setting it would otherwise poison every later one
+        SettingsActivity.forceNight = null
         val prefs = context.prefs()
         prefs.edit {
             prefs.all.keys

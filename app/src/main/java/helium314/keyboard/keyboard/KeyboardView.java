@@ -76,6 +76,8 @@ public class KeyboardView extends View {
      *  every draw, and resolving a theme reads preferences and parses JSON. A theme change goes
      *  through KeyboardSwitcher.setThemeNeedsReload, which rebuilds the view, so this cannot go
      *  stale. */
+    /** theming/: the label weight, applied after KeyboardTypeface.resolve because a custom font replaces mTypeface outright. */
+    private Boolean mLabelBold;
     private boolean mCenteredHints = true;
     /** Per view, never static: {@link Key} has value equality on position and code, so the main
      *  keyboard and an open accent panel would collide in a shared map. */
@@ -213,7 +215,8 @@ public class KeyboardView extends View {
                 : Settings.getValues().mFontSizeMultiplier;
         mHintFontSizeMultiplier = Settings.getValues().mHintFontSizeMultiplier;
         mCenteredHints = ThemeResolver.INSTANCE.hintCentered(getContext(), true);
-        mKeyDrawParams.mTypeface = ThemeResolver.INSTANCE.labelTypeface(mKeyDrawParams.mTypeface, ThemeResolver.INSTANCE.labelBold(getContext()));
+        mLabelBold = ThemeResolver.INSTANCE.labelBold(getContext());
+        mKeyDrawParams.mTypeface = ThemeResolver.INSTANCE.labelTypeface(mKeyDrawParams.mTypeface, mLabelBold);
         mKeyMotion.clear(); // the old keyboard's keys are gone; nothing may still be springing
         mKeyMotion.setMotion(MotionSpec.INSTANCE.of(getContext()));
     }
@@ -467,7 +470,7 @@ public class KeyboardView extends View {
         float labelBaseline = centerY;
         final String label = key.getLabel();
         if (label != null) {
-            paint.setTypeface(KeyboardTypeface.resolve(label, key.selectTypeface(params)));
+            paint.setTypeface(ThemeResolver.INSTANCE.labelTypeface(KeyboardTypeface.resolve(label, key.selectTypeface(params)), mLabelBold));
             paint.setTextSize(key.selectTextSize(params) * mFontSizeMultiplier);
             final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
             final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);

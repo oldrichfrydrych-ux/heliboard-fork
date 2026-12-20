@@ -27,11 +27,17 @@ data class ShapeTokens(
     val sidePaddingScale: Float? = null,
 )
 
-/** [labelBold] derives the bold weight of whatever typeface `KeyVisualAttributes` left in
- *  `KeyDrawParams`, rather than replacing it, so a custom font survives it. Null means the theme
- *  does not set it and the typeface is left exactly as upstream leaves it; false puts the normal
- *  weight back, which matters because `KeyDrawParams` outlives one keyboard. See
- *  [ThemeResolver.labelTypeface] and `KeyboardView.setKeyboard`.
+/** [labelBold] derives the bold weight of whatever typeface the key label would otherwise be drawn
+ *  in, rather than replacing it, so a custom font survives it. It is applied *after*
+ *  `KeyboardTypeface.resolve`, because a custom font replaces `KeyDrawParams.mTypeface` outright
+ *  and a weight written before the resolve would be discarded.
+ *
+ *  Null means the theme does not set it and the typeface is left exactly as upstream leaves it;
+ *  false forces the normal weight, which matters because `KeyDrawParams` outlives one keyboard.
+ *  The switch in the theme editor writes null rather than false when turned off: false would
+ *  override a style whose own `keyTypeface` is bold (Holo's is) with no way back from that screen,
+ *  so an explicit false only ever arrives from an imported `.kbtheme`. See
+ *  [ThemeResolver.labelTypeface], `KeyboardView.setKeyboard` and `KeyboardView.onDrawKeyTopVisuals`.
  *
  *  [hintCentered] is the one token whose fall-through is **not** upstream's behaviour. Upstream
  *  draws the more-keys hint -- the accented letter shown above a key -- in the key's top-right

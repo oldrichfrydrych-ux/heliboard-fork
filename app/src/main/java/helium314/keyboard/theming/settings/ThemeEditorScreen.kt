@@ -226,7 +226,12 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                 note = stringResource(R.string.theming_label_bold_note),
                 checked = theme.typography.labelBold == true,
                 enabled = editable,
-            ) { save(theme.copy(typography = theme.typography.copy(labelBold = it))) }
+            ) {
+                // Off writes null, not false: false means "force the normal weight", which would
+                // override a style whose own keyTypeface is bold (Holo's is) with no way back from
+                // this screen. An explicit false only arrives from an imported .kbtheme.
+                save(theme.copy(typography = theme.typography.copy(labelBold = if (it) true else null)))
+            }
 
             PreferenceCategory(stringResource(R.string.theming_category_motion))
             Text(
@@ -275,7 +280,7 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
             if (remember(refreshKey) { ThemeSlots.mode(ctx) } == ThemeSlots.Mode.SCHEDULE) {
                 val (from, to) = remember(refreshKey) { ThemeSlots.schedule(ctx) }
                 // null = no dialog, true = editing the window's start, false = its end
-                var editing by remember { mutableStateOf<Boolean?>(null) }
+                var editing by rememberSaveable { mutableStateOf<Boolean?>(null) }
                 ScheduleRow(stringResource(R.string.theming_schedule_from), timeOfDay(ctx, from)) { editing = true }
                 ScheduleRow(stringResource(R.string.theming_schedule_to), timeOfDay(ctx, to)) { editing = false }
                 // Read at composition and after each save, so it does not tick over on its own
@@ -414,9 +419,11 @@ private fun ScheduleRow(label: String, value: String, onClick: () -> Unit) {
 
 /** [minutes] since midnight in the phone's own time format. */
 private fun timeOfDay(ctx: Context, minutes: Int): String {
+    // A fixed, transition-free date: on today's date a lenient Calendar shifts a local time that
+    // does not exist, so 02:30 would render as 03:30 on the spring-forward Sunday.
     val calendar = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, minutes / 60)
-        set(Calendar.MINUTE, minutes % 60)
+        clear()
+        set(2000, Calendar.JANUARY, 1, minutes / 60, minutes % 60)
     }
     return DateFormat.getTimeFormat(ctx).format(calendar.time)
 }
