@@ -25,8 +25,6 @@ data class ShapeTokens(
     val bottomRowScale: Float? = null,
     val bottomPaddingScale: Float? = null,
     val sidePaddingScale: Float? = null,
-    val borderWidthDp: Float? = null,
-    // borderWidthDp is schema-only: nothing reads it yet, and it only has meaning with borders on
 )
 
 /** [labelBold] derives the bold weight of whatever typeface `KeyVisualAttributes` left in
