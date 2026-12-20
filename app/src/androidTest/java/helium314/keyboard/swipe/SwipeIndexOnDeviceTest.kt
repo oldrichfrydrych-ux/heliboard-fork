@@ -142,7 +142,7 @@ class SwipeIndexOnDeviceTest {
         val FINGERPRINT = RealIndexFixture.FINGERPRINT
 
         /** Matches the decode measurement's warm-up, so the two are comparable. */
-        const val WARMUP = 150
+        val WARMUP = RealIndexFixture.WARMUP
 
         /** The cap list lives in RealIndexFixture, where the JVM sweep reads the same one. */
         val CAPS = RealIndexFixture.CAPS

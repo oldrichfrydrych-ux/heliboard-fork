@@ -21,6 +21,11 @@ object RealIndexFixture {
      *  past where it stopped. */
     val CAPS = listOf(25_000, 50_000, 75_000, 100_000, 150_000, 300_000)
 
+    /** How many gestures the measurement discards before counting, so a JIT or a cold cache is not
+     *  charged to the decoder. Shared for the same reason as [CAPS]: the device report and the JVM
+     *  sweep are read row against row, and a different warm-up makes them different measurements. */
+    const val WARMUP = 150
+
     /** Ties `real-index.bin` to the cap it was built to. Not `recorded-batch-replay`, which is the
      *  fixture written from a batch's own vocabulary and is a different file and a different claim. */
     val FINGERPRINT = "on-device-measurement-cap-${CAPS.max()}"
