@@ -5,7 +5,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.text.format.DateFormat
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,6 +51,7 @@ import helium314.keyboard.theming.ThemeSlots
 import helium314.keyboard.theming.ThemeStore
 import helium314.keyboard.theming.motion.MotionProfile
 import helium314.keyboard.theming.motion.MotionSpec
+import java.util.Calendar
 
 /**
  * Edits the non-colour half of a theme: the shape and typography tokens, the day/night mode and
@@ -264,6 +267,48 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                 }
             }
 
+            // The two ends of the night window, only where they mean anything. Both are stored as
+            // minutes since midnight and shown in the phone's own time format.
+            if (remember(refreshKey) { ThemeSlots.mode(ctx) } == ThemeSlots.Mode.SCHEDULE) {
+                val (from, to) = remember(refreshKey) { ThemeSlots.schedule(ctx) }
+                // null = no dialog, true = editing the window's start, false = its end
+                var editing by remember { mutableStateOf<Boolean?>(null) }
+                ScheduleRow(stringResource(R.string.theming_schedule_from), timeOfDay(ctx, from)) { editing = true }
+                ScheduleRow(stringResource(R.string.theming_schedule_to), timeOfDay(ctx, to)) { editing = false }
+                // Read at composition and after each save, so it does not tick over on its own
+                // while the screen sits open. The moment that matters is right after setting a
+                // time, and there it is correct.
+                val night = remember(refreshKey) { ThemeSlots.isNight(ctx) }
+                Text(
+                    stringResource(
+                        when {
+                            from == to -> R.string.theming_schedule_empty
+                            night -> R.string.theming_schedule_active_night
+                            else -> R.string.theming_schedule_active_day
+                        }
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+                val editingStart = editing
+                if (editingStart != null) {
+                    TimeOfDayDialog(
+                        title = stringResource(
+                            if (editingStart) R.string.theming_schedule_from else R.string.theming_schedule_to
+                        ),
+                        initialMinutes = if (editingStart) from else to,
+                        onDismissRequest = { editing = null },
+                    ) { minutes ->
+                        if (editingStart) ThemeSlots.setSchedule(ctx, minutes, to)
+                        else ThemeSlots.setSchedule(ctx, from, minutes)
+                        KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                        editing = null
+                        refreshKey++
+                    }
+                }
+            }
+
             PreferenceCategory(stringResource(R.string.theming_category_share))
             val copied = stringResource(R.string.theming_export_copied)
             val saved = stringResource(R.string.theming_export_saved)
@@ -351,6 +396,27 @@ private fun modeLabel(mode: ThemeSlots.Mode): String = stringResource(
         ThemeSlots.Mode.SCHEDULE -> R.string.theming_mode_schedule
     }
 )
+
+/** One tappable row in the shape of [TokenSwitch]'s: a label and the value it holds. */
+@Composable
+private fun ScheduleRow(label: String, value: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f))
+        Text(value, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** [minutes] since midnight in the phone's own time format. */
+private fun timeOfDay(ctx: Context, minutes: Int): String {
+    val calendar = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, minutes / 60)
+        set(Calendar.MINUTE, minutes % 60)
+    }
+    return DateFormat.getTimeFormat(ctx).format(calendar.time)
+}
 
 @Composable
 private fun TokenSwitch(

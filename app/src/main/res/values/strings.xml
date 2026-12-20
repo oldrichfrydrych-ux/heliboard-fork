@@ -882,7 +882,17 @@ New dictionary:
     <string name="theming_mode_follow_system">Follow system</string>
     <string name="theming_mode_always_light">Always light</string>
     <string name="theming_mode_always_dark">Always dark</string>
-    <string name="theming_mode_schedule">Schedule (22:00–06:00)</string>
+    <string name="theming_mode_schedule">Schedule</string>
+    <!-- Start of the night-theme window in the "Schedule" light/dark mode. -->
+    <string name="theming_schedule_from">Night theme from</string>
+    <!-- End of the night-theme window in the "Schedule" light/dark mode. -->
+    <string name="theming_schedule_to">Night theme until</string>
+    <!-- Shown under the two schedule times when the night theme is the one in use. -->
+    <string name="theming_schedule_active_night">The night theme is active now.</string>
+    <!-- Shown under the two schedule times when the day theme is the one in use. -->
+    <string name="theming_schedule_active_day">The day theme is active now.</string>
+    <!-- Shown under the two schedule times when both are set to the same time. -->
+    <string name="theming_schedule_empty">Both times are the same, so the night theme is never selected.</string>
     <string name="theming_category_share">Share</string>
     <string name="theming_export">Copy this theme</string>
     <string name="theming_export_note">Copies the whole theme — colours, shape, typography and motion — as a .kbtheme. Paste it back with Load in Theme colors, here or on another phone.</string>
