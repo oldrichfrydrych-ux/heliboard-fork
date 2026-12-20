@@ -42,8 +42,12 @@ object ThemeResolver {
      *  [helium314.keyboard.keyboard.KeyboardTheme.getColorsForCurrentTheme] does, so during a colour
      *  preview the colours belong to the previewed theme while the tokens belong to the resolved
      *  one. That mismatch predates the per-app override and is its own fix; the override does not
-     *  widen it, because [AppThemes] clears the current app for the keyboard's own package, so in
-     *  the settings this answers exactly what it answered before.
+     *  widen it: the one place a preview reads this is through `ThemeDrawables`, which already
+     *  resolved "whatever is active" rather than the theme being rendered. [AppThemes] clears the
+     *  current app for the keyboard's own package, but `SettingsActivity.onCreate` skips
+     *  `loadSettings` when values are already loaded, so opening the settings from inside a
+     *  configured app does not necessarily clear it; the Compose previews do not go through here,
+     *  they are handed their name and bundle explicitly.
      *
      *  Night comes from [ThemeSlots], the same source
      *  [helium314.keyboard.keyboard.KeyboardTheme.getColorsForCurrentTheme] uses, so the bundle and
@@ -65,11 +69,18 @@ object ThemeResolver {
      * rebuild, and that is the whole reason the gate is written this way. Called on the keyboard's
      * build path, beside [ThemeSlots.slotChanged], so it answers false whenever nothing has moved.
      *
+     * [night] is passed in by the gate so that the check and the value it records afterwards read
+     * one clock, not two: at a minute that crosses the schedule boundary they would otherwise
+     * disagree about which slot the view was built for.
+     *
      * The log line is deliberate and is what `tools/measure-keyboard-show.sh` counts: over a run of
-     * app switches, one line per *theme change*, never one per switch.
+     * app switches, one line per *theme change*, never one per switch. It is not reached when an
+     * earlier term of the gate is already true -- a theme change that coincides with the first open
+     * after process start, an orientation change or a pending reload logs nothing -- so the count is
+     * a floor, which is what the script's own text says.
      */
-    fun themeChanged(builtForTheme: String?, context: Context): Boolean {
-        val live = activeThemeName(context)
+    fun themeChanged(builtForTheme: String?, context: Context, night: Boolean = ThemeSlots.isNight(context)): Boolean {
+        val live = activeThemeName(context, night)
         if (builtForTheme == live) return false
         Log.i(TAG, "theme changed: $builtForTheme -> $live")
         return true

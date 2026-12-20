@@ -246,6 +246,16 @@ class ThemeResolverTest {
         assertTrue(ThemeResolver.themeChanged(null, context))
     }
 
+    /** The gate passes the slot in rather than letting the function re-derive it, so that the check
+     *  and the value recorded right after it read one clock. A minute that crosses the schedule
+     *  boundary between the two would otherwise record the night half against builtForNight=false. */
+    @Test fun theGateAnswersForTheSlotItIsGiven() {
+        putBothSlots()
+        assertFalse(ThemeResolver.themeChanged("Night", context, night = true))
+        assertTrue(ThemeResolver.themeChanged("Night", context, night = false))
+        assertEquals("Night", ThemeResolver.activeThemeName(context, night = true))
+    }
+
     private fun putBothSlots() {
         ThemeStore.put(context, "Day", KbTheme(shape = ShapeTokens(keyGapScale = 1.1f)))
         ThemeStore.put(context, "Night", KbTheme(shape = ShapeTokens(keyGapScale = 1.9f)))

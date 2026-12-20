@@ -72,6 +72,11 @@ fun AppThemesDialog(onDismissRequest: () -> Unit) {
     var adding by rememberSaveable { mutableStateOf(false) }
     // package to slot; null while no theme is being picked
     var editing by rememberSaveable { mutableStateOf<Pair<String, Boolean>?>(null) }
+    // An app that has only just been picked has no preference key yet, so configuredApps cannot
+    // know about it. It is held here until one of its halves is set. Without this, backing out of
+    // the theme picker -- or choosing None in it, which removes a key that was never written --
+    // drops the app the user just added without a word, and a night-only pair is unreachable.
+    var pending by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -97,8 +102,19 @@ fun AppThemesDialog(onDismissRequest: () -> Unit) {
     val labels = remember(packageInfos) { packageInfos.associate { it.first to it.second } }
     val icons = remember(packageInfos) { packageInfos.associate { it.first to it.third } }
 
+    // configuredApps is keyed by package, which is deliberately not what the rows show, so the
+    // order has to come from the label instead; an app with no label left (uninstalled) sorts by
+    // the package, which is also what its row prints.
+    val rows = remember(entries, pending, labels) {
+        val extra = pending?.takeIf { it !in entries }?.let { mapOf(it to (null to null)) }.orEmpty()
+        (entries + extra).entries.sortedBy { (labels[it.key] ?: it.key).lowercase() }
+    }
+
     fun write(packageName: String, night: Boolean, themeName: String?) {
         AppThemes.setThemeFor(ctx, packageName, night, themeName)
+        // Clearing a half of the app just added takes the placeholder row with it, so an app whose
+        // halves are both cleared disappears whether or not it was added in this sitting.
+        if (themeName == null && packageName == pending) pending = null
         KeyboardSwitcher.getInstance().setThemeNeedsReload()
         refreshKey++
     }
@@ -118,10 +134,10 @@ fun AppThemesDialog(onDismissRequest: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.height(6.dp))
-                if (entries.isEmpty()) {
+                if (rows.isEmpty()) {
                     Text(stringResource(R.string.theming_per_app_empty), Modifier.padding(vertical = 6.dp))
                 } else {
-                    entries.forEach { (packageName, pair) ->
+                    rows.forEach { (packageName, pair) ->
                         AppRow(
                             label = labels[packageName] ?: packageName,
                             installed = packageName in labels,
@@ -141,10 +157,14 @@ fun AppThemesDialog(onDismissRequest: () -> Unit) {
     if (adding) {
         AddAppDialog(
             packageInfos = packageInfos,
-            already = entries.keys,
+            // The keyboard is itself a launcher app, so it appears in this list; an entry for it
+            // would never apply, because AppThemes.rememberApp clears the current app for its own
+            // package on purpose. Excluded the same way an app that already has a row is.
+            already = rows.map { it.key }.toSet() + ctx.packageName,
             onDismissRequest = { adding = false },
         ) { packageName ->
             adding = false
+            pending = packageName
             editing = packageName to false
         }
     }

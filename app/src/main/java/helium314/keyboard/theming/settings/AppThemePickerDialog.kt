@@ -61,6 +61,12 @@ fun AppThemePickerDialog(
                     onPicked(null)
                     onDismissRequest()
                 }
+                // A name this slot does not offer, but which is still a real theme, would otherwise
+                // leave every radio off and hide what the half is set to. Day-only built-ins in a
+                // night half are the case that reaches this.
+                if (selected != null && selected !in names) {
+                    ThemeRow(selected, true) { onDismissRequest() }
+                }
                 names.forEach { name ->
                     ThemeRow(name, name == selected) {
                         onPicked(name)
@@ -105,4 +111,9 @@ internal fun knownThemeNames(prefs: SharedPreferences): Set<String> =
     userThemeNames(prefs).toMutableSet().apply {
         addAll(KeyboardTheme.getAvailableDefaultColors(prefs, false))
         addAll(KeyboardTheme.getAvailableDefaultColors(prefs, true))
+        // getAvailableDefaultColors drops holoWhite unless the key style is Holo, and the style can
+        // be changed back. This set only answers "is that still a real theme", so the gate does not
+        // belong in it: without this line, switching the style away silently clears every per-app
+        // half naming holoWhite, while a global slot naming it survives the same move.
+        add(KeyboardTheme.THEME_HOLO_WHITE)
     }

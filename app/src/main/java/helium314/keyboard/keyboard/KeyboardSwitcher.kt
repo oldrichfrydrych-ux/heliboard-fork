@@ -225,11 +225,11 @@ class KeyboardSwitcher private constructor() {
             || (themeContext.resources != res)
             || Settings.getValues().mColors.haveColorsChanged(context)
             || ThemeSlots.slotChanged(builtForNight, context, now)
-            || ThemeResolver.themeChanged(builtForTheme, context)
+            || ThemeResolver.themeChanged(builtForTheme, context, ThemeSlots.isNight(context, now))
         ) {
             themeNeedsReload = false
             builtForNight = ThemeSlots.isNight(context, now)
-            builtForTheme = ThemeResolver.activeThemeName(context)
+            builtForTheme = ThemeResolver.activeThemeName(context, ThemeSlots.isNight(context, now))
             keyboardTheme = theme
             themeContext = ContextThemeWrapper(context, theme.mStyleId)
             currentUiMode = conf.uiMode

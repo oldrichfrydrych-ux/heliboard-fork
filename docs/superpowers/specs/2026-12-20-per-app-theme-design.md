@@ -238,12 +238,18 @@ rewrites. The `prefs.all` scan it needs runs once, in the settings, never on the
 path. This is the one place where the colour hook's file gains a second hunk, and it is worth it:
 losing a setting without being told is the kind of failure that makes a feature untrustworthy.
 
-**A stored name whose theme has since been deleted** is left to behave exactly as a global slot
-naming a deleted theme behaves today: the tokens fall back (`ThemeStore.get` returns null) and the
-colours go through `getThemeColors`' user-theme branch with nothing to read. Validating at read time
-would mean `prefs.all` — a copy of every preference — on the keyboard's build path, which is
-anti-goal 3. The dialog validates instead: it offers only names that exist, and drops a half whose
-theme is gone when it opens.
+**A stored name whose theme has since been deleted** keeps the keyboard working — the tokens fall
+back (`ThemeStore.get` returns null) and the colours go through `getThemeColors`' user-theme branch
+with nothing to read — but it is *not* quite the global slots' behaviour, which this design
+originally claimed and which the F11 branch review corrected. `ColorThemePickerDialog` clears the
+live slot when the theme it names is deleted (`if (isSelected) remove(prefKey)`), so a global slot
+recovers at once, while a per-app half keeps naming the deleted theme until **Theme per app** is
+next opened, and until then that app types on a default-coloured keyboard with nothing on screen to
+explain it. Matching the global behaviour would mean a fourth hunk in `ColorThemePickerDialog.kt`,
+already 14 hunks of upstream's own code, so it stays as it is: the dialog validates on open, it
+offers only names that exist, and it drops a half whose theme is gone. Validating at read time would
+mean `prefs.all` — a copy of every preference — on the keyboard's build path, which is
+anti-goal 3.
 
 ## Left to the builder
 

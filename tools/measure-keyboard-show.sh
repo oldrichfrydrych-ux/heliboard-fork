@@ -22,9 +22,23 @@
 # WHAT IT MEASURES
 #   For each round it brings an app to the front, taps its text field, waits for the IME window,
 #   and reads the KEYBOARD process's own frames from `dumpsys gfxinfo <keyboard pkg> framestats`.
-#   Frame time is FrameCompleted - IntendedVsync, which is what the user waits through: a flash on
-#   switching apps shows up as one long frame, not as a higher median. gfxinfo is reset before each
-#   measured open so the ring buffer holds only that open's frames.
+#   gfxinfo is reset before each measured open, so the ring buffer holds only that open's frames,
+#   and two numbers come out of them:
+#
+#     show span   last FrameCompleted - first IntendedVsync over the whole open. This is the one
+#                 that answers F11's question ("must not slow the keyboard coming up"): a rebuilt
+#                 view costs an inflation, and an inflation lengthens the span.
+#     frame time  FrameCompleted - IntendedVsync per frame. The worst one is the flash.
+#
+#   Frames HWUI flags (column 1 non-zero: first draw after the reset, window layout changed) are
+#   KEPT and counted separately, not dropped. The conventional advice is to drop them as outliers,
+#   but a freshly inflated input view produces exactly such a frame -- dropping them would throw
+#   away the only frame in which a rebuild differs from a no-rebuild open, and both conditions would
+#   then measure the same thing by construction.
+#
+#   What it does NOT see: onCreateInputView runs from an IME handler message, before the first frame
+#   for the new view is intended, so part of the inflation cost falls between frames. Treat the span
+#   as a lower bound on what a rebuild costs, not as the whole of it.
 #
 #   Then it runs the whole thing again with the two apps in the opposite order, as a control, and
 #   prints both -- the shape CLAUDE.md uses for its debug/optimized rows. Two runs that disagree
@@ -96,6 +110,9 @@ esac
 
 # Screen centre, for a tap with no coordinates of its own.
 size="$("${dev[@]}" shell wm size | tr -d '\r' | sed -n 's/.*: *\([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)"
+# Without this, an unrecognised `wm size` leaves $size empty and the arithmetic below aborts with
+# bash's own "operand expected" instead of saying what went wrong.
+[ -n "$size" ] || { echo "Could not read the screen size from 'wm size'. Pass tap coordinates as pkg:x,y." >&2; exit 1; }
 mid_x="$(( ${size% *} / 2 ))"
 mid_y="$(( ${size#* } / 2 ))"
 
@@ -113,10 +130,13 @@ ime_shown() {
 }
 
 hide_keyboard() {
-    # Back dismisses the IME window first, so this leaves the app in front without a keyboard. Poll
-    # rather than sleep a fixed time: a round that starts with the keyboard still up measures the
-    # second half of the previous open.
+    # Only when the keyboard is actually up. BACK with no IME window goes to the app instead, and
+    # one second after a cold launch the keyboard is normally NOT up -- so an unconditional keyevent
+    # navigates the app back or drops to the launcher, and everything measured after it is about
+    # whatever ended up in front. Then poll rather than sleep a fixed time: a round that starts with
+    # the keyboard still up measures the second half of the previous open.
     local i
+    ime_shown || return 0
     "${dev[@]}" shell input keyevent 4 >/dev/null 2>&1 || true
     for i in $(seq 1 20); do ime_shown || return 0; sleep 0.2; done
     return 0
@@ -145,21 +165,40 @@ open_once() {
     fi
     sleep 0.3  # let the last frames of the show animation land in the buffer
 
-    # framestats is CSV: Flags,IntendedVsync,...,FrameCompleted (14 columns, nanoseconds). Flags
-    # non-zero marks a frame HWUI itself says not to judge (first draw after a reset, window
-    # layout), so those rows are dropped rather than counted as jank.
+    # framestats is CSV: Flags,IntendedVsync,...,FrameCompleted (14 columns, nanoseconds). Every
+    # frame is kept, flagged ones included -- see the header -- and tagged: F for a frame time, S
+    # for this open's span, L for how many of its frames HWUI flagged.
     "${dev[@]}" shell dumpsys gfxinfo "$pkg" framestats 2>/dev/null | tr -d '\r' \
-        | awk -F, 'NF >= 14 && $1 == 0 && $14 > $2 { printf "%.2f\n", ($14 - $2) / 1000000 }'
+        | awk -F, '
+            NF >= 14 && $14 > $2 {
+                printf "F %.2f\n", ($14 - $2) / 1000000
+                if (n == 0 || $2 + 0 < lo) lo = $2 + 0
+                if ($14 + 0 > hi) hi = $14 + 0
+                if ($1 + 0 != 0) flagged++
+                n++
+            }
+            END { if (n > 0) printf "S %.2f\nL %d\n", (hi - lo) / 1000000, flagged + 0 }'
 }
 
+# Median and worst of the tagged lines of one kind ($1: F or S), read from the file named in $2.
 stats() {
-    sort -g | awk '
+    sed -n "s/^$1 //p" "$2" | sort -g | awk '
         { v[NR] = $1 }
         END {
-            if (NR == 0) { print "no frames"; exit }
+            if (NR == 0) { printf "    n/a  "; exit }
             m = (NR % 2) ? v[(NR + 1) / 2] : (v[NR / 2] + v[NR / 2 + 1]) / 2
-            printf "median %6.2f ms   worst %6.2f ms   (%d frames)\n", m, v[NR], NR
+            printf "%6.2f / %6.2f", m, v[NR]
         }'
+}
+
+# One app's two lines of output. Every number is median / worst, in milliseconds.
+report() {
+    local label="$1" f="$2" frames flagged opens
+    frames="$(grep -c '^F ' "$f" || true)"
+    flagged="$(sed -n 's/^L //p' "$f" | awk '{ t += $1 } END { print t + 0 }')"
+    opens="$(grep -c '^S ' "$f" || true)"
+    printf '  %-34s show span %s ms\n' "$label" "$(stats S "$f")"
+    printf '  %-34s frame     %s ms   (%s opens, %s frames, %s flagged)\n' "" "$(stats F "$f")" "$opens" "$frames" "$flagged"
 }
 
 # One run: `rounds` alternations between the two apps, in the order given.
@@ -174,8 +213,9 @@ run_pair() {
         open_once "$second" >> "$out_second" || true
     done
     printf '                    \r'
-    printf '  %-40s %s' "$(pkg_of "$first")" "$(stats < "$out_first")"
-    printf '  %-40s %s' "$(pkg_of "$second")" "$(stats < "$out_second")"
+    echo "  (median / worst, milliseconds)"
+    report "$(pkg_of "$first")"  "$out_first"
+    report "$(pkg_of "$second")" "$out_second"
     rm -f "$out_first" "$out_second"
 }
 
@@ -196,10 +236,16 @@ echo
 echo "app switches:   $switches"
 echo "theme changes:  $changes   (ThemeResolver \"theme changed\" lines)"
 echo
+echo "The count is a FLOOR, not an exact total: ThemeResolver.themeChanged sits last in the rebuild"
+echo "gate, so a theme change that coincides with the first open after process start, an orientation"
+echo "change or a pending reload rebuilds without logging. A count below the number of real changes"
+echo "is therefore fine; a count that tracks the SWITCHES is not."
+echo
 if [ "$changes" -eq 0 ]; then
-    echo "No theme change at all: right when the two apps resolve to the same theme, or when neither"
-    echo "has one configured. Wrong if you configured different themes -- then the hook is not firing."
+    echo "Zero: right when the two apps resolve to the same theme, or when neither has one configured"
+    echo "-- that is the anti-goal 1 check passing. Wrong if you configured two different themes, and"
+    echo "then the show spans above will differ too."
 else
-    echo "Expect one line per THEME change, not per app switch. More than $switches, or a count that"
-    echo "tracks the switches when both apps share a theme, means the gate is rebuilding needlessly."
+    echo "Expect roughly one line per THEME change. A count near $switches, with both apps on the same"
+    echo "theme, means the gate is comparing something other than the resolved name."
 fi
