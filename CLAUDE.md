@@ -150,7 +150,25 @@ generates a fresh one — the APK comes back signed with a key that is not the o
 Android refuses an update across a signature change, so installing it would mean uninstalling the
 keyboard first and losing its settings, snippets and learned dictionaries. To install over an
 existing Tactus build, build on the machine that holds the debug keystore, or attach that APK to a
-release. The workflow carries the same warning in a comment above its build step; keep the two in
+release.
+
+**The same trap catches a cloud session, and "attach it to a release" does not escape it.** A
+Claude Code cloud container is reclaimed when the session ends; `~/.android/debug.keystore` goes
+with it, and the next container's first build generates a new one. Every release from
+`tactus-20261207-full` to `tactus-2026-12-18` is signed with certificate SHA-256
+`a3038f37504af0663fbd9cc9ff8abe33b36e5b8b61c7a3d429c468ddd085c4d3`; the container of 2026-12-18
+17:58 signs with `03088dcd…` instead, so an APK it builds cannot update the keyboard on the phone,
+whatever it is attached to. **Check the signature before publishing an APK as a release**, against
+the previous release and not against a memory of it:
+
+```
+apksigner verify --print-certs <apk> | grep -i 'SHA-256 digest'
+```
+
+The fix is not to commit the keystore (the repository is public) or to put it in GitHub Secrets
+(same reason, and deliberately not done). It is to build on the machine that holds the key, or to
+hand that keystore to the session that is cutting the release, and to keep a copy of it somewhere
+durable: it is the only thing standing between an update and an uninstall. The workflow carries the same warning in a comment above its build step; keep the two in
 step. Putting the debug keystore into GitHub Secrets would make the CI artifact installable, and is
 deliberately **not** done: this repository is public.
 
