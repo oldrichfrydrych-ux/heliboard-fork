@@ -23,9 +23,7 @@ enum class TriggerMode { ON_DELIMITER, IMMEDIATE }
  * as the trigger is complete, per [mode].
  *
  * Triggers are matched case-insensitively, and the case the user typed carries into the
- * expansion — see [ExpanderEngine.applyCase]. The spec's remaining expander features
- * (`{input:}`/`{choice:}`/`{snippet:}` placeholders, the suggestion chip, the snippets panel and
- * espanso import) are not built; see the project's spec doc.
+ * expansion — see [ExpanderEngine.applyCase].
  */
 @Serializable
 data class Snippet(

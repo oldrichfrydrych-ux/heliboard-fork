@@ -28,6 +28,7 @@ import helium314.keyboard.latin.utils.isGoodContrast
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.theming.ThemeSlots
+import helium314.keyboard.theming.perapp.AppThemes
 import helium314.keyboard.theming.ThemeStore
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -138,7 +139,11 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             // Otherwise ThemeSlots decides, so the four-way mode and the schedule apply here too;
             // its FOLLOW_SYSTEM branch is the expression this line used to hold.
             val isNight = SettingsActivity.forceNight ?: ThemeSlots.isNight(context)
-            val themeName = SettingsActivity.forceTheme ?: if (isNight)
+            // AppThemes is the per-app override: the app being typed into may name its own theme
+            // for this slot. Below forceTheme, so the settings preview still wins, and above the
+            // slots, which it replaces only where an entry exists. See ThemeResolver.activeThemeName,
+            // which resolves the same order for the fork's own tokens.
+            val themeName = SettingsActivity.forceTheme ?: AppThemes.activeOverride(context, isNight) ?: if (isNight)
                 prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)
             else
                 prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
@@ -467,6 +472,12 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                 if (prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) == from)
                     putString(Settings.PREF_THEME_COLORS_NIGHT, to)
             }
+            // Per-app entries name a theme the same way the two slots above do, so they move with
+            // it. Without this they would be the only holders left pointing at a name that no
+            // longer exists, and the per-app dialog -- which drops a half whose theme is gone --
+            // would then delete a setting the user made. Inside the early-return guards, like
+            // ThemeStore.rename below, so a refused rename moves nothing.
+            AppThemes.renameTheme(prefs, from, to)
             // A theme's non-colour tokens are keyed by the same name, so move them too. Placed
             // after the early returns above, so a refused rename never moves the bundle. A name
             // with no bundle is a no-op, which is the common case.
