@@ -43,4 +43,16 @@
             android:maxLines="4"/>
     </LinearLayout>
 
+    <!-- Tactus (F8): turns this entry into a snippet. Gone unless the entry has text and the text
+         expander is on, so there is never an icon here whose tap does nothing. It carries its own
+         click listener, which is what keeps a tap on it from pasting the entry as well. -->
+    <ImageView
+            android:id="@+id/clipboard_entry_to_snippet"
+            android:contentDescription="@string/clipboard_entry_to_snippet"
+            android:layout_width="32dp"
+            android:layout_height="match_parent"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:visibility="gone"/>
+
 </LinearLayout>

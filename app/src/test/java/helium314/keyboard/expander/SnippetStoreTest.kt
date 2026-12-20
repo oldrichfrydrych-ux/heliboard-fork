@@ -191,4 +191,36 @@ class SnippetStoreTest {
         )
         SnippetUsage.resetForTest()
     }
+
+    // --- addAll: one write per import -----------------------------------------------------
+
+    @Test fun `addAll adds every snippet in one write`() {
+        SnippetStore.addAll(context, listOf(Snippet(";a", "1"), Snippet(";b", "2")))
+        assertEquals(listOf(";a", ";b"), SnippetStore.getAll(context).map { it.trigger })
+    }
+
+    @Test fun `addAll keeps what is already stored`() {
+        SnippetStore.upsert(context, null, Snippet(";adr", "Adresa"))
+        SnippetStore.addAll(context, listOf(Snippet(";a", "1")))
+        assertEquals(2, SnippetStore.getAll(context).size)
+    }
+
+    @Test fun `addAll sorts by trigger as the store does`() {
+        SnippetStore.addAll(context, listOf(Snippet(";z", "1"), Snippet(";a", "2")))
+        assertEquals(listOf(";a", ";z"), SnippetStore.getAll(context).map { it.trigger })
+    }
+
+    /** The unreadable store refuses every write, and an import must not be the exception that
+     *  replaces snippets nobody has managed to parse with a list built from nothing. */
+    @Test fun `addAll writes nothing while the store is unreadable`() {
+        writeRaw("not json")
+        SnippetStore.addAll(context, listOf(Snippet(";a", "1")))
+        assertEquals(emptyList(), SnippetStore.getAll(context))
+    }
+
+    @Test fun `addAll with an empty list changes nothing`() {
+        SnippetStore.upsert(context, null, Snippet(";adr", "Adresa"))
+        SnippetStore.addAll(context, emptyList())
+        assertEquals(";adr", SnippetStore.getAll(context).single().trigger)
+    }
 }

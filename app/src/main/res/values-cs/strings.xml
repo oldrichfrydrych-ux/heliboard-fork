@@ -559,7 +559,14 @@
     <string name="gesture_data_single_instance_per_word">Zobrazit pouze jednu položku na slovo</string>
     <string name="prefs_suggestion_override_apps">Vynutit návrhy v těchto aplikacích</string>
     <string name="prefs_suggestion_override_apps_summary">Zobrazovat návrhy i v aplikacích, které si je nepřejí. Platí jen pro vybrané aplikace, na rozdíl od „Vždy zobrazovat návrhy“.</string>
+    <!-- Czech needs one, few, many and other, and lint fails the build without all four
+         (MissingQuantity). The wording here is genuinely count-independent, an impersonal verb
+         with the noun in the genitive plural reading correctly for every number, so the four
+         forms are identical on purpose; this is not a copy-paste slip waiting to be varied. -->
     <plurals name="prefs_suggestion_override_apps_count">
+        <item quantity="one">Vybráno aplikací: %d</item>
+        <item quantity="few">Vybráno aplikací: %d</item>
+        <item quantity="many">Vybráno aplikací: %d</item>
         <item quantity="other">Vybráno aplikací: %d</item>
     </plurals>
 </resources>

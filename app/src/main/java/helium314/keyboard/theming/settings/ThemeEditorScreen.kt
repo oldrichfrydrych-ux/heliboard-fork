@@ -5,7 +5,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.text.format.DateFormat
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,8 +49,10 @@ import helium314.keyboard.theming.ThemeContrast
 import helium314.keyboard.theming.ThemeDrawables
 import helium314.keyboard.theming.ThemeSlots
 import helium314.keyboard.theming.ThemeStore
+import helium314.keyboard.theming.perapp.AppThemes
 import helium314.keyboard.theming.motion.MotionProfile
 import helium314.keyboard.theming.motion.MotionSpec
+import java.util.Calendar
 
 /**
  * Edits the non-colour half of a theme: the shape and typography tokens, the day/night mode and
@@ -218,9 +222,17 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                 checked = theme.typography.hintCentered != false,
                 enabled = editable,
             ) { save(theme.copy(typography = theme.typography.copy(hintCentered = it))) }
-            // No "Bold labels" control: nothing reads TypographyTokens.labelBold yet. The key
-            // label typeface comes from KeyVisualAttributes via KeyDrawParams, which this change
-            // does not hook, so a switch here would be a knob that does nothing.
+            TokenSwitch(
+                label = stringResource(R.string.theming_label_bold),
+                note = stringResource(R.string.theming_label_bold_note),
+                checked = theme.typography.labelBold == true,
+                enabled = editable,
+            ) {
+                // Off writes null, not false: false means "force the normal weight", which would
+                // override a style whose own keyTypeface is bold (Holo's is) with no way back from
+                // this screen. An explicit false only arrives from an imported .kbtheme.
+                save(theme.copy(typography = theme.typography.copy(labelBold = if (it) true else null)))
+            }
 
             PreferenceCategory(stringResource(R.string.theming_category_motion))
             Text(
@@ -262,6 +274,60 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                         label = { Text(modeLabel(mode)) },
                     )
                 }
+            }
+
+            // The two ends of the night window, only where they mean anything. Both are stored as
+            // minutes since midnight and shown in the phone's own time format.
+            if (remember(refreshKey) { ThemeSlots.mode(ctx) } == ThemeSlots.Mode.SCHEDULE) {
+                val (from, to) = remember(refreshKey) { ThemeSlots.schedule(ctx) }
+                // null = no dialog, true = editing the window's start, false = its end
+                var editing by rememberSaveable { mutableStateOf<Boolean?>(null) }
+                ScheduleRow(stringResource(R.string.theming_schedule_from), timeOfDay(ctx, from)) { editing = true }
+                ScheduleRow(stringResource(R.string.theming_schedule_to), timeOfDay(ctx, to)) { editing = false }
+                // Read at composition and after each save, so it does not tick over on its own
+                // while the screen sits open. The moment that matters is right after setting a
+                // time, and there it is correct.
+                val night = remember(refreshKey) { ThemeSlots.isNight(ctx) }
+                Text(
+                    stringResource(
+                        when {
+                            from == to -> R.string.theming_schedule_empty
+                            night -> R.string.theming_schedule_active_night
+                            else -> R.string.theming_schedule_active_day
+                        }
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+                val editingStart = editing
+                if (editingStart != null) {
+                    TimeOfDayDialog(
+                        title = stringResource(
+                            if (editingStart) R.string.theming_schedule_from else R.string.theming_schedule_to
+                        ),
+                        initialMinutes = if (editingStart) from else to,
+                        onDismissRequest = { editing = null },
+                    ) { minutes ->
+                        if (editingStart) ThemeSlots.setSchedule(ctx, minutes, to)
+                        else ThemeSlots.setSchedule(ctx, from, minutes)
+                        KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                        editing = null
+                        refreshKey++
+                    }
+                }
+            }
+
+            // Apps with a theme of their own. Below the mode, because it is the same question one
+            // level down: which theme each slot names, here for one app instead of everywhere.
+            var showAppThemes by rememberSaveable { mutableStateOf(false) }
+            val configuredApps = remember(refreshKey, showAppThemes) { AppThemes.configuredApps(prefs).size }
+            ScheduleRow(
+                stringResource(R.string.theming_per_app),
+                if (configuredApps == 0) stringResource(R.string.theming_per_app_empty) else "$configuredApps",
+            ) { showAppThemes = true }
+            if (showAppThemes) {
+                AppThemesDialog { showAppThemes = false; refreshKey++ }
             }
 
             PreferenceCategory(stringResource(R.string.theming_category_share))
@@ -351,6 +417,29 @@ private fun modeLabel(mode: ThemeSlots.Mode): String = stringResource(
         ThemeSlots.Mode.SCHEDULE -> R.string.theming_mode_schedule
     }
 )
+
+/** One tappable row in the shape of [TokenSwitch]'s: a label and the value it holds. */
+@Composable
+private fun ScheduleRow(label: String, value: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f))
+        Text(value, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** [minutes] since midnight in the phone's own time format. */
+private fun timeOfDay(ctx: Context, minutes: Int): String {
+    // A fixed, transition-free date: on today's date a lenient Calendar shifts a local time that
+    // does not exist, so 02:30 would render as 03:30 on the spring-forward Sunday.
+    val calendar = Calendar.getInstance().apply {
+        clear()
+        set(2000, Calendar.JANUARY, 1, minutes / 60, minutes % 60)
+    }
+    return DateFormat.getTimeFormat(ctx).format(calendar.time)
+}
 
 @Composable
 private fun TokenSwitch(

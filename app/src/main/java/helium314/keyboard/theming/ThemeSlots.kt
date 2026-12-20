@@ -79,6 +79,13 @@ object ThemeSlots {
                 context.prefs().getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT)
         }
 
+    /** Whether the slot a keyboard view was built for is no longer the live one.
+     *  [builtForNight] is what [isNight] answered when the view was built, or `null` if nothing has
+     *  been built yet. Called on the keyboard's build path, so it answers `false` whenever nothing
+     *  has moved -- a `true` for an unchanged slot would rebuild the view on every keyboard open. */
+    fun slotChanged(builtForNight: Boolean?, context: Context, nowMinutes: Int = currentMinuteOfDay()): Boolean =
+        builtForNight != isNight(context, nowMinutes)
+
     /** Minutes since local midnight. Uses [Calendar] rather than `java.time`: core library
      *  desugaring is off in this project, so `java.time` is unavailable at `minSdk 24` — the same
      *  reason upstream's `Log.kt` API-gates `LocalDateTime`. */
