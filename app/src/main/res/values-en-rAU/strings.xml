@@ -138,6 +138,36 @@
     <string name="expander_name_hint">Name (optional)</string>
     <!-- Optional group a snippet is filed under, used by the snippets panel filter -->
     <string name="expander_folder_hint">Folder (optional)</string>
+    <!-- Text expander menu: writes every snippet to a JSON file the user chooses -->
+    <string name="expander_export">Export snippets</string>
+    <!-- Text expander menu: reads snippets back from a file written by Export snippets -->
+    <string name="expander_import">Import snippets</string>
+    <!-- Text expander menu: reads the basic abbreviation and text pairs of an espanso YAML file -->
+    <string name="expander_import_espanso">Import from espanso</string>
+    <!-- Import report: how many snippets the file added -->
+    <string name="expander_import_added">%d snippets added.</string>
+    <!-- Import report: the file could not be read at all, so nothing was imported from it -->
+    <string name="expander_import_none">Nothing was imported. The file could not be read.</string>
+    <!-- Import report: the file was written by a newer version of the app -->
+    <string name="expander_import_too_new">This file was written by a newer version (format %d) and cannot be read.</string>
+    <!-- Import report: heading above the list of records that were not imported, %d of them -->
+    <string name="expander_import_skipped">Skipped (%d):</string>
+    <!-- Import report line: %1$s is the abbreviation in the file, %2$s the text of the snippet that already uses it -->
+    <string name="expander_import_skipped_duplicate">%1$s — a snippet with this abbreviation already exists (%2$s)</string>
+    <!-- Import report line: the record has no abbreviation or no text -->
+    <string name="expander_import_skipped_blank">%s — the abbreviation or the text is empty</string>
+    <!-- Import report line: an espanso entry that fires on several abbreviations at once -->
+    <string name="expander_import_skipped_triggers">%s — more than one abbreviation in one entry</string>
+    <!-- Import report line: an espanso entry whose replacement is not plain text -->
+    <string name="expander_import_skipped_not_text">%s — not plain text (variables, a form, an image or markup)</string>
+    <!-- Import report line: the reader could not make sense of the entry -->
+    <string name="expander_import_skipped_unreadable">%s — could not be read</string>
+    <!-- Import report: snippets whose abbreviation could not fire on its own, so they now expand after a space -->
+    <string name="expander_import_demoted">%d of the imported snippets now expand after a space: their abbreviation could not fire on its own.</string>
+    <!-- Import report: espanso variables were kept as written, because they do nothing here -->
+    <string name="expander_import_variables">%d of the imported snippets use espanso variables, which do nothing here.</string>
+    <!-- Shown when the chosen file could not be written -->
+    <string name="expander_export_failed">The file could not be written.</string>
     <string name="prefs_suggestion_override_apps">Force suggestions in these apps</string>
     <string name="prefs_suggestion_override_apps_summary">Show suggestions in apps that ask for them to be hidden. Applies only to the apps you choose, unlike “Always show suggestions”.</string>
     <plurals name="prefs_suggestion_override_apps_count">
