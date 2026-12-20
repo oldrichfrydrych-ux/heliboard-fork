@@ -146,6 +146,22 @@ object SnippetStore {
         saveAll(context, list.sortedBy { it.trigger.lowercase() })
     }
 
+    /**
+     * Appends [snippets], in one write.
+     *
+     * Unlike [upsert] this replaces nothing: a trigger already held stays with the snippet holding
+     * it, because the caller has already decided which of its records may be added (see
+     * `io.SnippetImport.merge`) and an import that overwrote one would be destroying the user's own
+     * writing to save them a dialog. One write, not one per snippet, so an import either lands or
+     * does not — and so a library of two hundred snippets is not two hundred rewrites of the store.
+     *
+     * New snippets have no usage history to carry, so there is nothing here for `SnippetUsage`.
+     */
+    fun addAll(context: Context, snippets: List<Snippet>) {
+        if (snippets.isEmpty()) return
+        saveAll(context, (getAll(context) + snippets).sortedBy { it.trigger.lowercase() })
+    }
+
     fun delete(context: Context, snippet: Snippet) {
         SnippetUsage.forget(context, snippet.trigger)
         saveAll(context, getAll(context).filterNot { it == snippet })

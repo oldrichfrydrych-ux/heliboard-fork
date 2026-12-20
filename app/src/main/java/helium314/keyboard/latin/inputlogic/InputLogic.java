@@ -32,6 +32,9 @@ import helium314.keyboard.event.InputTransaction;
 import helium314.keyboard.expander.ImmediateExpansion;
 import helium314.keyboard.expander.Snippet;
 import helium314.keyboard.expander.TextExpanderController;
+import helium314.keyboard.expander.form.FormResult;
+import helium314.keyboard.expander.form.SnippetFormController;
+import helium314.keyboard.expander.form.SnippetFormKeys;
 import helium314.keyboard.keyboard.Keyboard;
 import helium314.keyboard.keyboard.KeyboardElement;
 import helium314.keyboard.keyboard.KeyboardLayoutSet;
@@ -255,6 +258,11 @@ public final class InputLogic {
         InputTransaction inputTransaction = new InputTransaction(settingsValues, event,
                 SystemClock.uptimeMillis(), mSpaceState,
                 getActualCapsMode(settingsValues, keyboardCapsMode));
+        // F7: committed text -- an emoji, or any key that types more than one character -- goes
+        // into the open form, not into the field, exactly as a single keystroke does.
+        if (SnippetFormController.isOpen() && SnippetFormController.onText(rawText)) {
+            return inputTransaction;
+        }
         mConnection.beginBatchEdit();
         if (GestureDataGatheringKt.useBackgroundGathering && mConnection.hasSelection())
             BackgroundGatheringCache.INSTANCE.onEditSelection(mConnection.getSelectedText(0), mConnection.getTextBeforeCursor(40, 0), mConnection.getTextAfterCursor(40, 0));
@@ -418,6 +426,9 @@ public final class InputLogic {
         // a revert undoes the expansion that just happened, which this no longer is — and with
         // suggestions resumed over the expansion, a revert here would not even be a revert.
         TextExpanderController.forget();
+        // F7: and the form goes with it. The counts it was opened with describe what used to be in
+        // front of the cursor; after a real cursor move they describe somebody else's characters.
+        SnippetFormController.cancel();
 
         // if all text is gone, we treat it like onStartInput
         if (GestureDataGatheringKt.useBackgroundGathering && newSelStart == 0 && newSelEnd == 0 && !mConnection.hasTextAfterCursor())
@@ -501,6 +512,35 @@ public final class InputLogic {
             CapsMode keyboardCapsMode, LatinIME.UIHandler handler) {
         mJustRevertedACommit = false;
 
+        // F7: a snippet form being filled in takes the keystroke, so nothing reaches the user's
+        // field until they confirm. Everything else -- shift, the symbols layout, which an
+        // {input:} wanting digits needs -- still goes its ordinary way.
+        // See helium314.keyboard.expander.form.SnippetFormController.
+        if (SnippetFormController.isOpen()) {
+            final boolean consumed;
+            if (event.getKeyCode() == KeyCode.DELETE || event.getKeyCode() == KeyCode.DELETE_WORD) {
+                consumed = SnippetFormController.onBackspace();
+            } else if (event.getCodePoint() == Constants.CODE_ENTER) {
+                // Swallowed, not acted on, and not typed into the answer either: the form is
+                // confirmed with its own Done button, and a newline in the user's text -- or in
+                // the number they are filling in -- is not what the key was pressed for.
+                consumed = true;
+            } else if (event.getCodePoint() > 0) {
+                consumed = SnippetFormController.onCodePoint(event.getCodePoint());
+            } else {
+                // A pass-list, not a block-list: see SnippetFormKeys. The keyboards go through,
+                // because an {input:Číslo} is filled in from the symbols layout; the arrows, the
+                // clipboard keys, undo and redo do not, because they would edit the field or move
+                // the cursor out from under a form whose Done still means "replace what is in
+                // front of the cursor".
+                consumed = !SnippetFormKeys.passesWhileFormOpen(event.getKeyCode());
+            }
+            if (consumed) {
+                return new InputTransaction(settingsValues, event, SystemClock.uptimeMillis(),
+                        mSpaceState, getActualCapsMode(settingsValues, keyboardCapsMode));
+            }
+        }
+
         if (GestureDataGatheringKt.useBackgroundGathering && mConnection.hasSelection())
             BackgroundGatheringCache.INSTANCE.onEditSelection(mConnection.getSelectedText(0), mConnection.getTextBeforeCursor(40, 0), mConnection.getTextAfterCursor(40, 0));
         if (GestureDataGatheringKt.useBackgroundGathering && mWordComposer.isComposingWord() && mWordComposer.isCursorFrontOrMiddleOfComposingWord())
@@ -549,6 +589,11 @@ public final class InputLogic {
     }
 
     public void onStartBatchInput(SettingsValues settingsValues, KeyboardSwitcher keyboardSwitcher, LatinIME.UIHandler handler) {
+        // F7: a swipe while a snippet form is open is ignored rather than routed into it. The
+        // decoder answers with whole words from the dictionaries, and an {input:Číslo} wants digits.
+        if (SnippetFormController.isOpen()) {
+            return;
+        }
         mInputLogicHandler.onStartBatchInput();
         handler.showGesturePreviewAndSetSuggestions(SuggestedWords.getEmptyBatchInstance(), false);
         handler.cancelUpdateSuggestionStrip();
@@ -1227,6 +1272,10 @@ public final class InputLogic {
      * other path that puts text in the field without a keystroke.
      */
     public void insertSnippet(final Snippet snippet) {
+        // F7: tapping a row in the panel while a form is open means the user has moved on from it.
+        // Left open it would go on swallowing keystrokes, with counts describing text this
+        // insertion is about to replace.
+        SnippetFormController.cancel();
         final ImmediateExpansion insertion = TextExpanderController.panelInsertion(
                 mConnection, mWordComposer.getTypedWord(), snippet, mLatinIME);
         if (insertion == null) {
@@ -1246,6 +1295,33 @@ public final class InputLogic {
         KeyboardSwitcher.getInstance().updateShiftState(
                 getCurrentAutoCapsState(settingsValues), getCurrentRecapitalizeState());
         // The strip still holds suggestions for a trigger that is no longer in the field.
+        mLatinIME.mHandler.postUpdateSuggestionStrip(InputStyle.TYPING);
+    }
+
+    /**
+     * Inserts the text of a snippet form the user has just filled in (F7).
+     *
+     * The same shape as {@link #insertSnippet}, and for the same reason: it is called from the
+     * form's own strip rather than from {@link #onCodeInput}, so everything that method would have
+     * done around an insertion happens here. The form held its answers while it was open, so this
+     * is the first and only time the field is touched.
+     */
+    public void insertSnippetForm(final FormResult result) {
+        final ImmediateExpansion insertion = TextExpanderController.formInsertion(
+                mConnection, result, mLatinIME);
+        if (insertion == null) {
+            return;
+        }
+        final SettingsValues settingsValues = Settings.getValues();
+        mConnection.beginBatchEdit();
+        if (SpaceState.PHANTOM == mSpaceState) {
+            insertAutomaticSpaceIfOptionsAndTextAllow(settingsValues);
+        }
+        performExpansion(insertion);
+        mConnection.endBatchEdit();
+        mSpaceState = SpaceState.NONE;
+        KeyboardSwitcher.getInstance().updateShiftState(
+                getCurrentAutoCapsState(settingsValues), getCurrentRecapitalizeState());
         mLatinIME.mHandler.postUpdateSuggestionStrip(InputStyle.TYPING);
     }
 

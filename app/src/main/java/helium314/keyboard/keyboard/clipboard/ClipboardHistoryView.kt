@@ -14,6 +14,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import helium314.keyboard.event.HapticEvent
+import helium314.keyboard.expander.ClipToSnippet
+import helium314.keyboard.expander.SnippetStore
 import helium314.keyboard.keyboard.KeyboardActionListener
 import helium314.keyboard.keyboard.KeyboardElement
 import helium314.keyboard.keyboard.KeyboardLayoutSet
@@ -157,6 +159,10 @@ class ClipboardHistoryView @JvmOverloads constructor(
         val settings = Settings.getInstance()
         KeyboardTypeface.customTypeface()?.let { params.mTypeface = it }
         setupClipKey(params)
+        // Tactus (F8): once per opening rather than once per bound row -- it is a preference read,
+        // and the clipboard list binds a row for every entry.
+        clipboardAdapter.snippetActionEnabled = SnippetStore.isEnabled(context)
+        clipboardAdapter.snippetStoreWritable = !SnippetStore.isUnreadable(context)
         setupBottomRowKeyboard(editorInfo, keyboardActionListener)
 
         placeholderView.apply {
@@ -224,6 +230,21 @@ class ClipboardHistoryView @JvmOverloads constructor(
         keyboardActionListener.onReleaseKey(KeyCode.NOT_SPECIFIED, false)
         if (Settings.getValues().mAlphaAfterClipHistoryEntry)
             keyboardActionListener.onCodeInput(KeyCode.ALPHA, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+    }
+
+    /**
+     * Tactus (F8): hand the entry's text to [ClipToSnippet] and leave for settings.
+     *
+     * [KeyCode.SETTINGS] rather than a call of our own, because that is the path the keyboard
+     * already has out to settings: it commits what is being typed, hides the keyboard and closes
+     * it before starting the activity, none of which is worth re-implementing here.
+     */
+    override fun onSnippetFromClip(clipId: Long) {
+        val text = clipboardHistoryManager.getHistoryEntryContent(clipId)?.text
+        if (text.isNullOrBlank()) return
+        ClipToSnippet.offer(text)
+        keyboardActionListener.onCodeInput(
+            KeyCode.SETTINGS, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
     }
 
     override fun onClipInserted(position: Int) {

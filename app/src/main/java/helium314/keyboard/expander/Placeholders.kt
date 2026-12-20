@@ -69,8 +69,12 @@ private class Budget(var left: Int = MAX_SNIPPET_SUBSTITUTIONS)
  * resolves to empty for it — which is what a snippet written for wrapping does when it is typed
  * rather than tapped with something selected.
  *
- * `{input:Label}` and `{choice:a|b|c}` are still not implemented: they need a form inside the
- * keyboard. Like any unknown placeholder they survive as written rather than vanishing.
+ * `{input:Label}` and `{choice:a|b|c}` are not resolved here: they are answered by the form the
+ * keyboard shows on expansion, and this resolver runs on the template once the answers have been
+ * substituted into it. See `expander/form/`. A single-option `{choice:}` is substituted before this
+ * runs, since one option is not a question. Anything this resolver does not know -- including a
+ * form placeholder in a nested snippet, which is substituted after the form was parsed -- survives
+ * as written rather than vanishing.
  */
 fun resolvePlaceholders(
     template: String,

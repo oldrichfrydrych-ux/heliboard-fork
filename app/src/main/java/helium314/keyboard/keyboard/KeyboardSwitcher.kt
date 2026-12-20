@@ -40,6 +40,8 @@ import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.RichInputMethodSubtype
 import helium314.keyboard.latin.common.InsetsOutlineProvider
 import helium314.keyboard.latin.databinding.InputViewBinding
+import helium314.keyboard.theming.ThemeResolver
+import helium314.keyboard.theming.ThemeSlots
 import helium314.keyboard.theming.motion.MotionSpec
 import helium314.keyboard.theming.motion.MotionSprings
 import helium314.keyboard.theming.motion.SpringRole
@@ -205,10 +207,15 @@ class KeyboardSwitcher private constructor() {
     private var currentUiMode = 0
     private var currentOrientation = 0
     private var currentDpi = 0
+    /** Which theme slot the current views were built for; see [ThemeSlots.slotChanged]. */
+    private var builtForNight: Boolean? = null
+    /** Which theme the current views were built for; see [ThemeResolver.themeChanged]. */
+    private var builtForTheme: String? = null
     private var themeNeedsReload = false
     private fun updateKeyboardThemeAndContextThemeWrapper(context: Context, theme: KeyboardTheme): Boolean {
         val res = context.resources
         val conf = res.configuration
+        val now = ThemeSlots.currentMinuteOfDay() // read once, so the check and the record agree
         if (themeNeedsReload
             || theme != keyboardTheme
             || currentDpi != res.displayMetrics.densityDpi
@@ -217,8 +224,12 @@ class KeyboardSwitcher private constructor() {
             || inputView == null
             || (themeContext.resources != res)
             || Settings.getValues().mColors.haveColorsChanged(context)
+            || ThemeSlots.slotChanged(builtForNight, context, now)
+            || ThemeResolver.themeChanged(builtForTheme, context, ThemeSlots.isNight(context, now))
         ) {
             themeNeedsReload = false
+            builtForNight = ThemeSlots.isNight(context, now)
+            builtForTheme = ThemeResolver.activeThemeName(context, ThemeSlots.isNight(context, now))
             keyboardTheme = theme
             themeContext = ContextThemeWrapper(context, theme.mStyleId)
             currentUiMode = conf.uiMode

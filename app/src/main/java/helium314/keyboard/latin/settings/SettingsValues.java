@@ -20,6 +20,7 @@ import androidx.core.util.TypedValueCompat;
 
 import helium314.keyboard.autocaps.AutoCapsOverride;
 import helium314.keyboard.suggestionoverride.SuggestionOverride;
+import helium314.keyboard.theming.perapp.AppThemes;
 import helium314.keyboard.compat.ConfigurationCompatKt;
 import helium314.keyboard.compat.IsLockedCompatKt;
 import helium314.keyboard.keyboard.KeyboardActionListener;
@@ -191,6 +192,7 @@ public class SettingsValues {
         mInputAttributes = inputAttributes;
         // Remember which app is being typed in, so the override list's app picker can offer it.
         SuggestionOverride.rememberApp(mInputAttributes.mTargetApplicationPackageName, context.getPackageName());
+        AppThemes.rememberApp(mInputAttributes.mTargetApplicationPackageName, context.getPackageName());
 
         // Get the settings preferences
         mIsLocked = IsLockedCompatKt.isDeviceLocked(context);
