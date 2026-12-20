@@ -3,6 +3,7 @@ package helium314.keyboard.swipe
 
 import android.os.Build
 import androidx.test.platform.app.InstrumentationRegistry
+import helium314.keyboard.swipe.harness.RealIndexFixture
 import helium314.keyboard.swipe.harness.SwipeHarness
 import org.junit.Test
 import java.io.File
@@ -49,7 +50,7 @@ class SwipeIndexOnDeviceTest {
             report.appendLine("reusing the index built earlier: ${cached.words.size} words")
             report.appendLine("serialised: ${serialised.length() / 1024} KB")
             replay(dir, cached, report)
-            File(dir, "index-report.txt").writeText(report.toString())
+            publish(dir, serialised, report)
             return
         }
 
@@ -81,7 +82,7 @@ class SwipeIndexOnDeviceTest {
         assertNotNull(reread, "the index we just wrote did not read back")
 
         replay(dir, reread, report)
-        File(dir, "index-report.txt").writeText(report.toString())
+        publish(dir, serialised, report)
         assertTrue(index.words.isNotEmpty(), "the dictionary produced no indexable words")
     }
 
@@ -118,13 +119,32 @@ class SwipeIndexOnDeviceTest {
         }
     }
 
+    /**
+     * The report and the index, left where `tools/run-device-tests.sh` can collect them.
+     *
+     * Both are written to the app's internal files directory, which that script cannot read and
+     * which only a `debug` install opens through `run-as`. The JVM weight sweep needs the index
+     * file itself, so a copy goes to the external files directory the script already pulls.
+     * Copying rather than moving: the internal one is what the next run reuses instead of walking
+     * the dictionaries again.
+     */
+    private fun publish(dir: File, serialised: File, report: StringBuilder) {
+        File(dir, "index-report.txt").writeText(report.toString())
+        val external = InstrumentationRegistry.getInstrumentation().targetContext
+            .getExternalFilesDir(null) ?: return
+        val outside = File(external, "swipe")
+        if (!outside.isDirectory && !outside.mkdirs()) return
+        File(outside, "index-report.txt").writeText(report.toString())
+        if (serialised.isFile) serialised.copyTo(File(outside, serialised.name), overwrite = true)
+    }
+
     private companion object {
-        const val FINGERPRINT = "on-device-measurement"
+        val FINGERPRINT = RealIndexFixture.FINGERPRINT
 
         /** Matches the decode measurement's warm-up, so the two are comparable. */
         const val WARMUP = 150
 
-        /** The planned cap and the smaller ones a 50 ms p95 might demand. */
-        val CAPS = listOf(25_000, 50_000, 75_000, 100_000, 150_000)
+        /** The cap list lives in RealIndexFixture, where the JVM sweep reads the same one. */
+        val CAPS = RealIndexFixture.CAPS
     }
 }
