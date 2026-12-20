@@ -212,7 +212,10 @@
     <!-- Text expander menu: reads the basic abbreviation and text pairs of an espanso YAML file -->
     <string name="expander_import_espanso">Import from espanso</string>
     <!-- Import report: how many snippets the file added -->
-    <string name="expander_import_added">%d snippets added.</string>
+    <plurals name="expander_import_added">
+        <item quantity="one">1 snippet added.</item>
+        <item quantity="other">%d snippets added.</item>
+    </plurals>
     <!-- Import report: the file could not be read at all, so nothing was imported from it -->
     <string name="expander_import_none">Nothing was imported. The file could not be read.</string>
     <!-- Import report: the file was written by a newer version of the app -->
@@ -230,9 +233,15 @@
     <!-- Import report line: the reader could not make sense of the entry -->
     <string name="expander_import_skipped_unreadable">%s — could not be read</string>
     <!-- Import report: snippets whose abbreviation could not fire on its own, so they now expand after a space -->
-    <string name="expander_import_demoted">%d of the imported snippets now expand after a space: their abbreviation could not fire on its own.</string>
+    <plurals name="expander_import_demoted">
+        <item quantity="one">One imported snippet now expands after a space: its abbreviation could not fire on its own.</item>
+        <item quantity="other">%d of the imported snippets now expand after a space: their abbreviation could not fire on its own.</item>
+    </plurals>
     <!-- Import report: espanso variables were kept as written, because they do nothing here -->
-    <string name="expander_import_variables">%d of the imported snippets use espanso variables, which do nothing here.</string>
+    <plurals name="expander_import_variables">
+        <item quantity="one">One imported snippet uses espanso variables, which do nothing here.</item>
+        <item quantity="other">%d of the imported snippets use espanso variables, which do nothing here.</item>
+    </plurals>
     <!-- Shown when the chosen file could not be written -->
     <string name="expander_export_failed">The file could not be written.</string>
     <string name="prefs_suggestion_override_apps">Force suggestions in these apps</string>

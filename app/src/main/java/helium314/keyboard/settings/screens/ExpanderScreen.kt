@@ -140,7 +140,11 @@ fun ExpanderScreen(
                 ctx, file.snippets,
                 extraSkips = file.skipped.map { reportLine(ctx, it) },
                 notes = if (file.withVariables == 0) emptyList()
-                else listOf(res.getString(R.string.expander_import_variables, file.withVariables)),
+                else listOf(
+                    res.getQuantityString(
+                        R.plurals.expander_import_variables, file.withVariables, file.withVariables
+                    )
+                ),
             )
         }
         refresh()
@@ -429,13 +433,17 @@ private fun importInto(
     SnippetStore.addAll(ctx, result.added)
     val skips = result.skipped.map { reportLine(ctx, it) } + extraSkips
     return buildString {
-        append(ctx.getString(R.string.expander_import_added, result.added.size))
+        append(ctx.resources.getQuantityString(R.plurals.expander_import_added, result.added.size, result.added.size))
         if (skips.isNotEmpty()) {
             append("\n\n").append(ctx.getString(R.string.expander_import_skipped, skips.size))
             skips.forEach { append('\n').append(it) }
         }
         if (result.demoted.isNotEmpty())
-            append("\n\n").append(ctx.getString(R.string.expander_import_demoted, result.demoted.size))
+            append("\n\n").append(
+                ctx.resources.getQuantityString(
+                    R.plurals.expander_import_demoted, result.demoted.size, result.demoted.size
+                )
+            )
         notes.forEach { append("\n\n").append(it) }
     }
 }
