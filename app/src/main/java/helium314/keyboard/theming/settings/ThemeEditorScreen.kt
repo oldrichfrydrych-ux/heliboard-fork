@@ -49,6 +49,7 @@ import helium314.keyboard.theming.ThemeContrast
 import helium314.keyboard.theming.ThemeDrawables
 import helium314.keyboard.theming.ThemeSlots
 import helium314.keyboard.theming.ThemeStore
+import helium314.keyboard.theming.perapp.AppThemes
 import helium314.keyboard.theming.motion.MotionProfile
 import helium314.keyboard.theming.motion.MotionSpec
 import java.util.Calendar
@@ -315,6 +316,18 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                         refreshKey++
                     }
                 }
+            }
+
+            // Apps with a theme of their own. Below the mode, because it is the same question one
+            // level down: which theme each slot names, here for one app instead of everywhere.
+            var showAppThemes by rememberSaveable { mutableStateOf(false) }
+            val configuredApps = remember(refreshKey, showAppThemes) { AppThemes.configuredApps(prefs).size }
+            ScheduleRow(
+                stringResource(R.string.theming_per_app),
+                if (configuredApps == 0) stringResource(R.string.theming_per_app_empty) else "$configuredApps",
+            ) { showAppThemes = true }
+            if (showAppThemes) {
+                AppThemesDialog { showAppThemes = false; refreshKey++ }
             }
 
             PreferenceCategory(stringResource(R.string.theming_category_share))

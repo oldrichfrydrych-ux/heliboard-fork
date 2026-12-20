@@ -180,4 +180,20 @@
     <string name="theming_label_bold">Bold key labels</string>
     <!-- Note under the "Bold key labels" switch. -->
     <string name="theming_label_bold_note">Draws key labels in the bold weight of the same typeface.</string>
+    <!-- Row in the theme editor opening the list of apps with their own themes. -->
+    <string name="theming_per_app">Theme per app</string>
+    <!-- Note under the "Theme per app" row and at the top of its dialog. -->
+    <string name="theming_per_app_note">Apps listed here use their own themes. Everywhere else the themes above apply.</string>
+    <!-- Shown in place of the list while no app has its own theme. -->
+    <string name="theming_per_app_empty">No app has its own theme yet.</string>
+    <!-- Opens the app picker from the list of apps with their own themes. -->
+    <string name="theming_per_app_add">Add app</string>
+    <!-- Label of the day half of one app's pair of themes. -->
+    <string name="theming_per_app_day">Day</string>
+    <!-- Label of the night half of one app's pair of themes. -->
+    <string name="theming_per_app_night">Night</string>
+    <!-- Choice that clears one half of an app's pair, so that half falls back to the themes above. -->
+    <string name="theming_per_app_none">None</string>
+    <!-- Marks a row whose app is no longer installed, or has no launcher icon. -->
+    <string name="theming_per_app_not_installed">Not installed</string>
 </resources>
