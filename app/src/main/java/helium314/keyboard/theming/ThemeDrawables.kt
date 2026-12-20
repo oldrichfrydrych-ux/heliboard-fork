@@ -31,8 +31,7 @@ import helium314.keyboard.latin.settings.Settings
  *    transparent exactly as `@android:color/transparent` is there.
  *
  * Only radius is handled here. The 1dp bottom bevel that the bordered XML drawables layer
- * underneath is not reproduced, so a key with an explicit radius loses it; `borderWidthDp` is a
- * separate token and not part of this.
+ * underneath is not reproduced, so a key with an explicit radius loses it.
  */
 object ThemeDrawables {
     /** Whether a radius can be expressed at all for this style and border setting.

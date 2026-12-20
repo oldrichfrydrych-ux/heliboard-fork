@@ -2,6 +2,7 @@
 package helium314.keyboard.theming
 
 import android.content.Context
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -97,6 +98,21 @@ object ThemeResolver {
      *  [TypographyTokens.hintCentered]. */
     fun hintCentered(context: Context, builtIn: Boolean): Boolean =
         active(context)?.typography?.hintCentered ?: builtIn
+
+    /** Whether key labels are drawn in the bold weight. Nullable, unlike [labelScale]: null means
+     *  the theme does not set it and the caller leaves the typeface exactly as it found it, which
+     *  is upstream's behaviour. There is no [labelScale]-style `builtIn` because the built-in
+     *  behaviour is "whatever the key's own visual attributes said", which is not a Boolean. */
+    fun labelBold(context: Context): Boolean? = active(context)?.typography?.labelBold
+
+    /** [current] in the weight [bold] asks for, deriving from whatever typeface is in place rather
+     *  than replacing it, so a theme that sets a bold label does not also throw away a custom font.
+     *  A null [bold] hands [current] back untouched; false puts the normal weight back, because
+     *  `KeyDrawParams` is one long-lived object and a weight it cannot unset would stick until the
+     *  keyboard process restarted. Pure, so both directions are unit-testable. */
+    fun labelTypeface(current: Typeface, bold: Boolean?): Typeface =
+        if (bold == null) current
+        else Typeface.create(current, if (bold) Typeface.BOLD else Typeface.NORMAL)
 
     /** The active theme's motion tokens, or null when no theme is active — which includes every
      *  one of upstream's built-in colour themes. Unlike the other accessors this one hands back

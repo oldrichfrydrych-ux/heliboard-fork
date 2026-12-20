@@ -69,25 +69,28 @@ New theming work should extend these (motion/animation tokens, background images
 
 ## What this fork changes in upstream's own files
 
-**110 upstream files, 2390 changed lines** (counted against `10638635`, after the native-decoder
-archive; 121 and 2621 before it). A third of the added lines are comment. Another 168 files are
-fork-new and can never conflict.
+**129 upstream files, 3362 changed lines**, re-counted against `10638635` on 2026-12-20
+(`git diff --numstat 10638635`, added plus deleted, keeping only paths that exist at the fork
+point). A third of the added lines are comment. The 110 files / 2390 lines this section used to
+quote were measured on 2026-12-18, before F7 to F10; the dry-run note below still holds that
+snapshot and its reasoning, not today's figures. **Re-measure before quoting these.**
 
 The full ranked list, with hunk counts, is in
-`docs/superpowers/notes/2026-12-18-upstream-merge-dry-run.md`. It is 110 paths long, which is why it
-is not pasted here — a file loaded into every session should say where the list is, not be the list.
+`docs/superpowers/notes/2026-12-18-upstream-merge-dry-run.md` — as of its own date. A file loaded
+into every session should say where the list is, not be the list.
 
 **Ranked by merge risk** — hunks, not lines, because twenty scattered one-line changes conflict more
 readily than one block of two hundred:
 
 | file | lines | hunks |
 |---|---|---|
-| `keyboard/KeyboardSwitcher.kt` | 119 | **22** |
-| `latin/inputlogic/InputLogic.java` | 162 | 14 |
-| `keyboard/KeyboardView.java` | 109 | 13 |
-| `latin/LatinIME.java` | 59 | 13 |
-| `latin/utils/Theme.kt` | 63 | 9 |
-| `settings/SearchScreen.kt` | 80 | 8 |
+| `keyboard/KeyboardSwitcher.kt` | 125 | **26** |
+| `latin/inputlogic/InputLogic.java` | 256 | 19 |
+| `latin/LatinIME.java` | 83 | 15 |
+| `settings/dialogs/ColorThemePickerDialog.kt` | 54 | 14 |
+| `latin/settings/SettingsValues.java` | 41 | 14 |
+| `keyboard/KeyboardView.java` | 115 | 14 |
+| `latin/settings/Settings.java` | 36 | 13 |
 
 `settings/WelcomeWizard.kt` is larger still at 269 lines, but it is one hunk and all deletion —
 replaced by `settings/onboarding/`.

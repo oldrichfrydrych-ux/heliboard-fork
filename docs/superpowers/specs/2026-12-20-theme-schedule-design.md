@@ -51,6 +51,9 @@ a redraw that does not happen, and two tokens that are stored and ignored.
 - Bold labels in the emoji palette or the suggestion popup. Both keep their own `KeyDrawParams`
   (`EmojiPalettesView.java:364`, `MoreSuggestionsView.kt:91`); the token says key labels, and the
   main keyboard is where key labels are.
+- Bold on the language name drawn over the spacebar. `MainKeyboardView.java:854` resolves that text
+  against `Typeface.DEFAULT` and ignores `KeyDrawParams` entirely, so it would need a hook of its
+  own in a second upstream file for one piece of overlay text that is not a key label.
 - A border-width token in any form. It comes back when border colour does.
 - Per-day schedules, sunrise/sunset, or a third slot.
 

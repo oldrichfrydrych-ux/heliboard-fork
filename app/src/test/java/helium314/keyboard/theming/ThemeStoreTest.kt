@@ -42,6 +42,16 @@ class ThemeStoreTest {
         assertEquals(8f, ThemeStore.get(context, "X")?.shape?.keyRadiusDp)
     }
 
+    /** The bundles already on a phone still carry `borderWidthDp`, a token this fork removed, and
+     *  they are read by this reader rather than by the `.kbtheme` one. A removed *field* has to be
+     *  ignored as surely as an unknown group, or a settings backup loses the whole bundle. */
+    @Test fun aRemovedTokenInAStoredBundleIsIgnored() {
+        context.prefs().edit {
+            putString("theme_bundle_X", """{"shape":{"keyRadiusDp":8.0,"borderWidthDp":2.0}}""")
+        }
+        assertEquals(8f, ThemeStore.get(context, "X")?.shape?.keyRadiusDp)
+    }
+
     // Review Focus 2
     @Test fun corruptJsonResolvesToNull() {
         context.prefs().edit { putString("theme_bundle_X", "{not json") }

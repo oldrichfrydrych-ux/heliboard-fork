@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import helium314.keyboard.keyboard.KeyboardTheme
@@ -50,6 +51,7 @@ fun ThemePreview(
     val gap = (2f * (theme.shape.keyGapScale ?: 1f) * scale).dp
     val labelSize = (15f * (theme.typography.labelScale ?: 1f) * scale).sp
     val hintSize = (9f * (theme.typography.hintScale ?: 1f) * scale).sp
+    val labelWeight = if (theme.typography.labelBold == true) FontWeight.Bold else FontWeight.Normal
     val keyHeight = (34f * (theme.shape.keyboardHeightScale ?: 1f) * scale).dp
     // the same fork default as KeyboardView: centred unless the theme explicitly says otherwise
     val hintAlignment = if (theme.typography.hintCentered != false) Alignment.TopCenter else Alignment.TopEnd
@@ -64,7 +66,7 @@ fun ThemePreview(
                 .then(if (weightInRow > 0f) Modifier.width((28f * weightInRow * scale).dp) else Modifier)
                 .background(background, RoundedCornerShape(radius)),
         ) {
-            Text(label, color = text, fontSize = labelSize)
+            Text(label, color = text, fontSize = labelSize, fontWeight = labelWeight)
             if (hint != null) {
                 Text(
                     hint,
