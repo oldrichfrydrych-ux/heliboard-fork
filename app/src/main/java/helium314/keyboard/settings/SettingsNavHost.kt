@@ -19,6 +19,8 @@ import helium314.keyboard.latin.settings.getTransitionAnimationScale
 import helium314.keyboard.settings.screens.AboutScreen
 import helium314.keyboard.settings.screens.AdvancedSettingsScreen
 import helium314.keyboard.settings.screens.AppearanceScreen
+import helium314.keyboard.settings.screens.ClipboardScreen
+import helium314.keyboard.settings.screens.FeedbackScreen
 import helium314.keyboard.settings.screens.ColorsScreen
 import helium314.keyboard.settings.screens.DebugScreen
 import helium314.keyboard.stats.TypingStatsScreen
@@ -96,6 +98,14 @@ fun SettingsNavHost(
         }
         composable(SettingsDestination.Preferences) {
             PreferencesScreen(onClickBack = ::goBack)
+        }
+        // Tactus: two thirds of what upstream called "Preferences", on screens whose names say
+        // what is on them. The third is on the toolbar screen, with the other keys.
+        composable(SettingsDestination.Feedback) {
+            FeedbackScreen(onClickBack = ::goBack)
+        }
+        composable(SettingsDestination.Clipboard) {
+            ClipboardScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.Toolbar) {
             ToolbarScreen(onClickBack = ::goBack)
