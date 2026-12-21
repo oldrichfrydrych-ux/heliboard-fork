@@ -131,6 +131,17 @@ object SwipeHarness {
      * so neither setting is the prior the shipped engine will have.
      */
     /**
+     * The records a measurement may be computed from: active mode, and carrying a target word.
+     *
+     * Public because the split between warm-up and measured has to be taken from this list rather
+     * than from the raw file. Two measurements that drop the same 150 raw records discard different
+     * gestures as soon as one unlabelled record sits in that window, and both still report the same
+     * warm-up count -- the disagreement then looks like a model difference.
+     */
+    fun usable(records: List<RecordedGesture>): List<RecordedGesture> =
+        records.filter { it.activeMode && !it.targetWord.isNullOrEmpty() }
+
+    /**
      * How many candidates the decoder offers per scored gesture, on average.
      *
      * The other half of what a minimum score costs. A floor that keeps recall but empties the strip
@@ -138,7 +149,7 @@ object SwipeHarness {
      * gesture that was not a word, so this is the number that shows it working.
      */
     fun offeredPerGesture(records: List<RecordedGesture>, decoder: SwipeDecoder): Float {
-        val usable = records.filter { it.activeMode && !it.targetWord.isNullOrEmpty() }
+        val usable = SwipeHarness.usable(records)
         if (usable.isEmpty()) return 0f
         val keyMaps = KeyMaps()
         var offered = 0
@@ -205,7 +216,7 @@ object SwipeHarness {
      * the hot loop does.
      */
     fun prune(records: List<RecordedGesture>, decoder: SwipeDecoder, index: WordIndex): PruneReport {
-        val usable = records.filter { it.activeMode && !it.targetWord.isNullOrEmpty() }
+        val usable = SwipeHarness.usable(records)
         val totals = LinkedHashMap<PruneStage, Long>()
         for (stage in PruneStage.entries) totals[stage] = 0L
         if (usable.isEmpty()) return PruneReport(0, index.words.size, totals, 0, 0, 0, 0, 0, 0, 0, 0, 0)
@@ -255,7 +266,7 @@ object SwipeHarness {
      * Records with no target word are skipped for the same reason.
      */
     fun run(records: List<RecordedGesture>, decoder: SwipeDecoder, index: WordIndex): HarnessReport {
-        val usable = records.filter { it.activeMode && !it.targetWord.isNullOrEmpty() }
+        val usable = SwipeHarness.usable(records)
         val skipped = records.size - usable.size
         if (usable.isEmpty()) return HarnessReport(0, skipped, 0f, 0f, 0, 0, 0, index.words.size)
 

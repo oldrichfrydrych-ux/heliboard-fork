@@ -113,11 +113,11 @@ class RecordedBatchReplayTest {
             val priorIndex = SwipeHarness.indexFrom(records, uniformPrior = false)
             val usable = records.count { it.activeMode && !it.targetWord.isNullOrEmpty() }
             val free = SwipeHarness.weightSweep(
-                records, priorIndex, WEIGHT_GRID, PruneTuning(minimumScore = 0f))
+                records, priorIndex, WeightGrid.POINTS, PruneTuning(minimumScore = 0f))
             val shipped = SwipeHarness.weightSweep(
-                records, priorIndex, WEIGHT_GRID, PruneTuning())
+                records, priorIndex, WeightGrid.POINTS, PruneTuning())
             report.appendLine("weight sweep (batch frequency prior, " +
-                "${WEIGHT_GRID.size} points, $usable gestures)")
+                "${WeightGrid.POINTS.size} points, $usable gestures)")
             report.appendLine("  shape  prior  top1@0  top3@0  top1@.5 top3@.5  decode us(med/p95)")
             for ((noFloor, withFloor) in free.zip(shipped)) {
                 report.appendLine("  %5.2f  %5.2f  %.4f  %.4f   %.4f  %.4f  %6d/%-6d".format(
@@ -152,23 +152,5 @@ class RecordedBatchReplayTest {
          *  wrong word about 0.42, so the interesting range is between. */
         val FLOORS = listOf(0f, 0.3f, 0.4f, 0.45f, 0.5f, 0.55f, 0.6f, 0.7f)
 
-        /** Read relative to `location`, which is held at 1f: the combiner divides by the weights'
-         *  sum, so scaling all three leaves every score identical and there are only two degrees
-         *  of freedom. 0f asks whether the channel earns its place at all; 2f asks what happens
-         *  when it outweighs the other two together. */
-        val SHAPE_WEIGHTS = listOf(0f, 0.25f, 0.5f, 1f, 2f)
-
-        /** `0.3f` is the never-questioned starting value and sits in the middle. Switching the
-         *  prior on at that weight is worth 29 points of top-1 against 10 of top-3 — so the
-         *  channel that decides *which* plausible word wins is the one weighted lowest, and the
-         *  range runs up to where it dominates both others and down to off. Non-negative
-         *  throughout: a negative weight would put scores outside the `0f..1f` the engine assumes
-         *  everywhere, and `minimumScore` compares against. */
-        val PRIOR_WEIGHTS = listOf(0f, 0.15f, 0.3f, 0.6f, 1.2f, 2.4f)
-
-        /** Thirty points over two dials. */
-        val WEIGHT_GRID = SHAPE_WEIGHTS.flatMap { shape ->
-            PRIOR_WEIGHTS.map { prior -> ScoreWeights(location = 1f, shape = shape, prior = prior) }
-        }
     }
 }

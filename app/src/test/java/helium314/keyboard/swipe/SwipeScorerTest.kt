@@ -89,19 +89,22 @@ class SwipeScorerTest {
     /**
      * The weights are a measurement, not a preference.
      *
-     * Swept on 2026-12-08 over 1 872 recorded Czech gestures and 10 000 English ones. Only the
-     * prior moved, and `shape` stayed where it was on purpose: the replay's prior channel is
-     * partly an answer key, and the one slice of the grid free of that — the `prior = 0` column —
-     * says `shape = 1f` is at or near optimal on all four batches. See
-     * `docs/superpowers/notes/2026-12-08-swipe-weight-sweep.md`. `location` is 1f by construction:
-     * the combiner divides by the weights' sum, so only the ratios mean anything.
+     * Swept on 2026-12-20 over 850 recorded gestures against a 300 000-word index built on the
+     * phone from real dictionaries, which is the measurement the 2026-12-08 sweep said it owed:
+     * that one ran against indexes built from each batch's own target words, where the prior
+     * channel is part answer key. `prior` moved from `0.6f` to `0.15f`, worth 10.7 points of top-1
+     * at one cap. `shape` stays at `1f` — `2f` scores 0.59 points higher, which is inside the
+     * 3.4-point noise of n = 850, and `1f` carries the better top-3. `location` is 1f by
+     * construction: the combiner divides by the weights' sum, so only the ratios mean anything.
+     * See `docs/superpowers/notes/2026-12-20-real-index-weight-sweep.md`.
      *
      * Pinned because `prior` was a starting guess that went unquestioned for three phases, and an
-     * edit that quietly restored it would look like tidying.
+     * edit that quietly restored it would look like tidying. It earned the pin on 2026-12-20: this
+     * test is what stopped the re-sweep's new value from landing without its reasoning.
      */
     @Test fun theShippedWeightsAreTheMeasuredOnes() {
         assertEquals(1f, ScoreWeights().location)
         assertEquals(1f, ScoreWeights().shape)
-        assertEquals(0.6f, ScoreWeights().prior)
+        assertEquals(0.15f, ScoreWeights().prior)
     }
 }

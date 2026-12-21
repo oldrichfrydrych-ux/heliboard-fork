@@ -8,29 +8,34 @@ package helium314.keyboard.swipe
  * [location] is `1f` by construction: the combiner divides by the weights' sum, so only the ratios
  * mean anything and there are two degrees of freedom, not three.
  *
- * **[prior] was swept on 2026-12-08** over 1 872 recorded Czech gestures and 10 000 English ones,
- * and moved from `0.3f` — a starting guess nothing had ever questioned — to `0.6f`. `0.6` is the
- * best value on every batch measured whose index is larger than ~10 000 words, and it improves
- * both top-1 and top-3 on all four of them.
+ * **[prior] was swept on 2026-12-20 against an index built from real dictionaries**, which is the
+ * measurement the earlier sweep said was owed and could not take. Holding [shape] at `1f` over 850
+ * recorded gestures and 300 000 words from `cs/main_user.dict` and `en-US/main.dict`:
  *
- * **Read that as a bet, not as a measurement.** A replay index is built from each batch's own
- * target words, so a correct answer is almost always mentioned at least twice while most of the
- * vocabulary is mentioned once: the prior channel being swept is part answer key, and weighting it
- * up flatters itself. The shipped index comes from a `.dict`, where the prior is a language
- * frequency rank that knows nothing about the gesture just made. Nothing here measures that, and
- * the figures are replay ceilings besides. What would settle it is a sweep under `androidTest`
- * against `IndexBuilder.fromDictionaryFile`; until then `0.6` rests on the batch whose prior leaks
- * least agreeing with the three that leak more.
+ * | prior | 0.00 | **0.15** | 0.30 | 0.60 | 1.20 | 2.40 |
+ * |---|---|---|---|---|---|---|
+ * | top-1 | 0.5918 | **0.6200** | 0.5953 | 0.5129 | 0.4376 | 0.3541 |
  *
- * **[shape] stayed at `1f` for that reason.** The grid's `prior = 0` column is its only leak-free
- * slice, and there `1f` is at or near the best value on all four batches; the Czech batches prefer
- * a near-zero shape only once the leaked prior is doing the discriminating. A sweep that moved it
- * down would be fitting the artifact.
+ * **`0.6f` was costing 10.7 points of top-1.** It had been swept on 2026-12-08 against replay
+ * indexes built from each batch's own target words, where a correct answer is mentioned twice and
+ * most of the vocabulary once — so the channel being swept was part answer key, and weighting it up
+ * flattered itself. That sweep's own note said as much and asked for this one. A real prior is a
+ * language frequency rank that knows nothing about the gesture just made, and a nearly flat one at
+ * that: the Czech dictionary carries about 253 distinct probability values across 3.15 million
+ * words, as `IndexBuilder`'s own tie-break comment records. Weighted heavily, it mostly adds noise.
  *
- * The reasoning, the numbers and what is still unmeasured are in
+ * **[shape] stays at `1f`, now for a measured reason.** `2f` scores 0.6259 against this `1f`
+ * row's 0.6200 — 0.59 points apart, where 2 sigma at n = 850 is 3.4 — so the grid cannot tell them
+ * apart, and `1f` carries the better top-3 of the two (0.8094 against 0.8024).
+ *
+ * [location] is `1f` by construction: the combiner divides by the weights' sum, so only the ratios
+ * mean anything and there are two degrees of freedom, not three.
+ *
+ * The table, the margins and what the change costs are in
+ * `docs/superpowers/notes/2026-12-20-real-index-weight-sweep.md`; the sweep it replaces, in
  * `docs/superpowers/notes/2026-12-08-swipe-weight-sweep.md`.
  */
-data class ScoreWeights(val location: Float = 1f, val shape: Float = 1f, val prior: Float = 0.6f)
+data class ScoreWeights(val location: Float = 1f, val shape: Float = 1f, val prior: Float = 0.15f)
 
 /**
  * How well a gesture matches a word.
