@@ -66,6 +66,9 @@ fun AppearanceScreen(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
             Settings.PREF_THEME_DAY_NIGHT else null,
         Settings.PREF_THEME_COLORS,
+        // Tactus: the theme editor was a row on the home screen, two below "Appearance". It is a
+        // row inside Appearance now, directly under the colour theme it extends.
+        SettingsWithoutKey.SCREEN_THEMING,
         if (dayNightMode) Settings.PREF_THEME_COLORS_NIGHT else null,
         Settings.PREF_NAVBAR_COLOR,
         SettingsWithoutKey.BACKGROUND_IMAGE,

@@ -167,6 +167,13 @@ fun <T: Any?> SearchScreen(
     icon: @Composable (() -> Unit)? = null,
     menu: List<Pair<String, () -> Unit>>? = null,
     content: @Composable (ColumnScope.() -> Unit)? = null,
+    /**
+     * Tactus: fixed rows above a list-style screen's own list, shown only while the search box is
+     * empty. It exists so a screen whose body is a `LazyColumn` of its own items -- the language
+     * list -- can carry a couple of settings rows without its list becoming a plain Column of
+     * several hundred rows, which is what passing [content] would cost.
+     */
+    header: @Composable (() -> Unit)? = null,
 ) {
     // searchText and showSearch should have the same remember or rememberSaveable
     // saveable survives orientation changes and switching between screens, but shows the
@@ -271,6 +278,8 @@ fun <T: Any?> SearchScreen(
                         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
                     ) { innerPadding ->
                         LazyColumn(contentPadding = innerPadding) {
+                            if (searchText.text.isBlank() && header != null)
+                                item { header() }
                             items(items) {
                                 itemContent(it)
                             }

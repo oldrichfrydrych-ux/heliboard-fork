@@ -28,6 +28,8 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.SettingsActivity
+import helium314.keyboard.settings.SettingsWithoutKey
+import helium314.keyboard.settings.sections.showGestureDataRow
 import helium314.keyboard.settings.preferences.ListPreference
 import helium314.keyboard.settings.preferences.SliderPreference
 import helium314.keyboard.settings.preferences.SwitchPreference
@@ -47,6 +49,9 @@ fun GestureTypingScreen(
     val gestureFloatingPreviewEnabled = prefs.getBoolean(Settings.PREF_GESTURE_FLOATING_PREVIEW_TEXT, Defaults.PREF_GESTURE_FLOATING_PREVIEW_TEXT)
     val gestureEnabled = prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT)
     val items = listOf(
+        // Tactus: gesture data gathering shared both a home row and an icon with gesture typing. It
+        // is a row in here now, and it disappears on its own when the gathering window closes.
+        if (showGestureDataRow()) SettingsWithoutKey.SCREEN_GESTURE_DATA else null,
         Settings.PREF_GESTURE_INPUT,
         // The engine row was defined below but never listed here, so it has never rendered. Which
         // decoder answers a gesture is the one gesture setting a user might need to change to get

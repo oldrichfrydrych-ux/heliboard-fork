@@ -35,6 +35,7 @@ import helium314.keyboard.latin.common.splitOnWhitespace
 import helium314.keyboard.latin.dictionary.DictionaryInfoUtils
 import helium314.keyboard.latin.dictionary.MissingDictionaryDialog
 import helium314.keyboard.latin.settings.Defaults
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsSubtype.Companion.toSettingsSubtype
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils
@@ -46,6 +47,8 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SearchScreen
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.SettingsDestination
+import helium314.keyboard.settings.SettingsWithoutKey
+import helium314.keyboard.settings.preferences.PreferenceGroup
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.latin.utils.previewDark
@@ -77,6 +80,16 @@ fun LanguageScreen(
             sortedSubtypes.filter { subtype ->
                 subtype.displayName().replace("(", "")
                     .splitOnWhitespace().any { it.startsWith(term, true) }
+            }
+        },
+        // Tactus: a layout is a property of a language and remembering one per app is a rule about
+        // languages, so both sit above the language list instead of being rows of their own on the
+        // home screen. They go in the header slot rather than in content, because content would
+        // turn the language list from a LazyColumn into a plain Column of every locale.
+        header = {
+            PreferenceGroup {
+                SettingsActivity.settingsContainer[SettingsWithoutKey.SCREEN_LAYOUTS]?.Preference()
+                SettingsActivity.settingsContainer[Settings.PREF_SAVE_SUBTYPE_PER_APP]?.Preference()
             }
         },
         itemContent = { SubtypeRow(it, it in enabledSubtypes) }

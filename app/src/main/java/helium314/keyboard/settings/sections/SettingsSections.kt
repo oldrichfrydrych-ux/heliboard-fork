@@ -5,6 +5,8 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import helium314.keyboard.latin.R
 import helium314.keyboard.settings.SettingsDestination
+import helium314.keyboard.settings.screens.gesturedata.END_DATE_EPOCH_MILLIS
+import helium314.keyboard.settings.screens.gesturedata.TWO_WEEKS_IN_MILLIS
 
 /**
  * The four groups the settings home screen is divided into, in display order.
@@ -116,3 +118,17 @@ object SettingsSections {
         ),
     )
 }
+
+/**
+ * Whether the gesture-data row is still worth showing.
+ *
+ * Lifted out of the old home screen, where this condition sat inline, so it can be checked without
+ * one: the gathering window closes on 1 Jan 2027 and the row goes two weeks later. That is a
+ * date-dependent disappearance nobody will think to verify in January.
+ *
+ * The row now sits inside gesture typing rather than beside it on the home screen, so when it goes
+ * it leaves no gap -- and the two rows stop sharing an icon, which was half of what made the old
+ * home screen look like filler.
+ */
+fun showGestureDataRow(now: Long = System.currentTimeMillis()): Boolean =
+    now < END_DATE_EPOCH_MILLIS + TWO_WEEKS_IN_MILLIS

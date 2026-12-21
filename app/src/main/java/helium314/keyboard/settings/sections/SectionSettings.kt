@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.settings.sections
+
+import android.content.Context
+import helium314.keyboard.latin.R
+import helium314.keyboard.latin.utils.NextScreenIcon
+import helium314.keyboard.settings.Setting
+import helium314.keyboard.settings.SettingsDestination
+import helium314.keyboard.settings.SettingsWithoutKey
+import helium314.keyboard.settings.preferences.Preference
+
+/**
+ * The rows that open another screen.
+ *
+ * Three of these used to be rows on the home screen, next to twelve others. They are rows inside
+ * the screen they belong to now -- a layout is a property of a language, dictionaries are where
+ * suggestions come from, a theme belongs with the rest of the appearance -- which is what removes
+ * the three pairs of home rows that covered the same ground.
+ *
+ * They are registered `Setting`s rather than plain composables for one reason: `SettingsContainer`
+ * is what the search box looks through, and a row that is not in it cannot be found by typing its
+ * name. That is exactly how per-app themes became unfindable.
+ */
+fun createReparentedSettings(context: Context) = listOf(
+    Setting(
+        context, SettingsWithoutKey.SCREEN_LAYOUTS,
+        R.string.settings_screen_secondary_layouts,
+    ) {
+        Preference(
+            name = it.title,
+            onClick = { SettingsDestination.navigateTo(SettingsDestination.Layouts) },
+        ) { NextScreenIcon() }
+    },
+    Setting(
+        context, SettingsWithoutKey.SCREEN_DICTIONARIES,
+        R.string.dictionary_settings_category,
+    ) {
+        Preference(
+            name = it.title,
+            onClick = { SettingsDestination.navigateTo(SettingsDestination.Dictionaries) },
+        ) { NextScreenIcon() }
+    },
+    Setting(
+        context, SettingsWithoutKey.SCREEN_THEMING,
+        R.string.settings_screen_theming,
+    ) {
+        Preference(
+            name = it.title,
+            onClick = { SettingsDestination.navigateTo(SettingsDestination.Theming) },
+        ) { NextScreenIcon() }
+    },
+    Setting(
+        context, SettingsWithoutKey.SCREEN_GESTURE_DATA,
+        R.string.gesture_data_screen,
+    ) {
+        Preference(
+            name = it.title,
+            onClick = { SettingsDestination.navigateTo(SettingsDestination.DataGathering) },
+        ) { NextScreenIcon() }
+    },
+)
