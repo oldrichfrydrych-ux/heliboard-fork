@@ -89,3 +89,35 @@ what makes it install **beside** the existing Czech `main_user.dict` instead of 
 installer names the file after the type, and `DictionaryCollection` queries every dictionary it
 holds. Import it from the keyboard's own settings; do not copy it into the app's data directory by
 hand.
+
+## 4. Measuring it
+
+The held-out set is Olda's **exported Czech user history**, not a slice of the corpus. Tuning the
+corpus mix against a held-out slice of the same corpus would only prove the corpus is like itself;
+the history is the one Czech text in this project that was typed on this phone by the person the
+dictionary is for.
+
+Export it from the keyboard's own **Debug** settings screen, "Export dynamic dictionaries", and pick
+the Czech history entry. It writes a combined text file, which is what `evaluate` reads.
+
+```
+./gradlew :app:testInstrumentedUnitTest --tests '*EvaluateTest*' \
+  -Dcorpus.dir=$HOME/tactus-czech-corpus -Dhistory=$HOME/tactus-czech-dict/history.combined
+```
+
+That builds all three mixes and prints a table of `non-empty`, `top-1` and `top-3`.
+
+**What the export is and is not.** It is biased, and knowing how is the point of reading a score:
+
+- It holds only pairs the keyboard was willing to learn — the same two words typed together more
+  than once, outside the 25-second unlearn window — so it over-represents Olda's habits and
+  under-represents ordinary Czech he happens to type once.
+- It is recent: user history ages entries out, so it reflects the last weeks rather than the year.
+- It carries diacritics as the committed words carried them, which is exactly the key space the
+  built dictionary has to match.
+- It is **never folded into a built dictionary**, only ever measured against. It stays outside the
+  repository: it is a record of what one person typed on their own phone.
+
+`non-empty` is the headline. Czech predictions are not wrong today, they are *absent*, so the first
+thing worth moving is the share of first words that produce any suggestion at all. `top-1` and
+`top-3` say whether what appears is worth looking at.
