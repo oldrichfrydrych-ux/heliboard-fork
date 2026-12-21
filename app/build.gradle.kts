@@ -376,4 +376,9 @@ tasks.withType<Test>().configureEach {
     // in twenty minutes and made the fix (a CoroutineExceptionHandler in App.onCreate) testable
     // without pushing to CI. Keep it: the next pool-starvation bug will need it too.
     if (providers.gradleProperty("fourCores").isPresent) jvmArgs("-XX:ActiveProcessorCount=4")
+
+    // The Czech next-word dictionary is counted out of a multi-gigabyte corpus by BuildCzechDict,
+    // which holds a chunk's words and pairs in maps; the default test heap cannot take one. Opt-in,
+    // so the ordinary suite is untouched. See tools/dict/README.md.
+    if (providers.gradleProperty("bigHeap").isPresent) maxHeapSize = "10g"
 }

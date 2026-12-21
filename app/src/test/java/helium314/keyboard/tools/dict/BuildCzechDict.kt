@@ -51,19 +51,32 @@ fun buildCzechDict(
     val files = corpusDir.listFiles()?.filter { it.isFile }.orEmpty().sortedBy { it.name }
     require(files.isNotEmpty()) { "no corpus files in ${corpusDir.absolutePath}" }
 
+    files.firstOrNull { !it.name.startsWith(SUBTITLES) && !it.name.startsWith(WIKIPEDIA) }?.let {
+        throw IllegalArgumentException(
+            "${it.name} is in neither half of the mix: a corpus file's name has to start " +
+                "with '$SUBTITLES' or '$WIKIPEDIA', or half the corpus would be counted silently"
+        )
+    }
+
+    // A half is normalised as a whole, not file by file. A real corpus is counted in chunks to keep
+    // it inside a heap, and a chunk is just another file with the same name prefix -- so normalising
+    // per file would give a half that was split into ten chunks ten times the weight the mix asked
+    // for. Each chunk is still pruned on its own before it is merged, which is what keeps the
+    // enormous once-only tail out of memory.
     var merged = Counts(emptyMap(), emptyMap(), emptyMap())
-    for (file in files) {
-        val weight = when {
-            file.name.startsWith(SUBTITLES) -> subtitlesWeight
-            file.name.startsWith(WIKIPEDIA) -> wikipediaWeight
-            else -> throw IllegalArgumentException(
-                "${file.name} is in neither half of the mix: a corpus file's name has to start " +
-                    "with '$SUBTITLES' or '$WIKIPEDIA', or half the corpus would be counted silently"
+    for ((prefix, weight) in listOf(SUBTITLES to subtitlesWeight, WIKIPEDIA to wikipediaWeight)) {
+        if (weight == 0) continue
+        var half = Counts(emptyMap(), emptyMap(), emptyMap())
+        for (file in files.filter { it.name.startsWith(prefix) }) {
+            val started = System.currentTimeMillis()
+            val counts = file.bufferedReader().use { Counting.count(it.lineSequence(), minFileCount) }
+            half = merge(half, counts)
+            println(
+                "counted ${file.name} in ${(System.currentTimeMillis() - started) / 1000}s" +
+                    " -- ${half.unigrams.size} words, ${half.bigrams.size} first words in '$prefix' so far"
             )
         }
-        if (weight == 0) continue
-        val counts = file.bufferedReader().use { Counting.count(it.lineSequence(), minFileCount) }
-        merged = merge(merged, scale(counts, weight))
+        merged = merge(merged, scale(half, weight))
     }
 
     val folded = Counting.dropAccentStrippedVariants(
@@ -78,7 +91,7 @@ fun buildCzechDict(
     return dict
 }
 
-/** Normalises one file's counts by its own token total and applies its half's weight. */
+/** Normalises one half's counts by its own token total and applies its weight in the mix. */
 private fun scale(counts: Counts, weight: Int): Counts {
     val total = counts.unigrams.values.sum()
     if (total == 0L) return Counts(emptyMap(), emptyMap(), emptyMap())
@@ -144,6 +157,39 @@ class BuildCzechDictTest {
         val combined = File(out, "ngram_cs.combined").readText()
         assertTrue(" word=mám,f=" in combined, "the accented form went missing:\n$combined")
         assertTrue(" word=mam,f=" !in combined, "the unaccented variant survived:\n$combined")
+    }
+
+    /**
+     * A real corpus does not fit in a heap, so it is counted in chunks -- and a chunk is just
+     * another file whose name starts with the same word. Splitting a half into chunks must not
+     * change what comes out: if each file were normalised on its own, ten chunks of subtitles would
+     * carry ten times the weight the mix asked for.
+     */
+    @Test fun chunkingAHalfDoesNotChangeTheResult() {
+        val first = "ja nevim co mam delat\nja nevim kam jit\n"
+        val second = "co to ma byt\nco to tady je\n"
+        val wiki = "praha je hlavni mesto\npraha lezi na vltave\n"
+
+        val whole = createTempDirectory("corpus-whole").toFile()
+        File(whole, "subtitles.txt").writeText(first + second)
+        File(whole, "wikipedia.txt").writeText(wiki)
+
+        val chunked = createTempDirectory("corpus-chunked").toFile()
+        File(chunked, "subtitles-00.txt").writeText(first)
+        File(chunked, "subtitles-01.txt").writeText(second)
+        File(chunked, "wikipedia.txt").writeText(wiki)
+
+        fun emitted(corpus: File): String {
+            val out = createTempDirectory("out").toFile()
+            buildCzechDict(corpus, out, mix = "1:1", topK = 4)
+            // Drop the header: it carries the build's own date.
+            return File(out, "ngram_cs.combined").readText().lines().drop(1).joinToString("\n")
+        }
+
+        assertEquals(
+            emitted(whole), emitted(chunked),
+            "splitting the subtitles half into chunks changed that half's weight in the mix",
+        )
     }
 
     /**
