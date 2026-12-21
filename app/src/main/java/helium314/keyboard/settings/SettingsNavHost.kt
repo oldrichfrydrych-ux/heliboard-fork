@@ -168,7 +168,13 @@ fun SettingsNavHost(
         }
     }
     } // CompositionLocalProvider(LocalSectionAccent)
-    if (target.value != SettingsDestination.Settings/* && target.value != navController.currentBackStackEntry?.destination?.route*/)
+    // Tactus: upstream left the second half of this condition commented out, because reading the
+    // back stack here would have been another recomposition trigger and nothing in this scope
+    // observed navigation. The accent above observes it now, so without the guard a single
+    // navigateTo fires navigate, which emits, which recomposes, which navigates again -- for the
+    // 50 ms navigateTo holds the target -- and Back then takes several presses to leave a section.
+    // `route` is the observed value, so the guard costs nothing it was not already paying.
+    if (target.value != SettingsDestination.Settings && target.value != route)
         navController.navigate(route = target.value)
 }
 

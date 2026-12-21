@@ -587,4 +587,8 @@
         <item quantity="many">%d aplikace</item>
         <item quantity="other">%d aplikací</item>
     </plurals>
+    <string name="settings_preview_day">Den</string>
+    <string name="settings_preview_night">Noc</string>
+    <string name="settings_screen_theming">Editor motivu</string>
+    <string name="theming_per_app">Motiv podle aplikace</string>
 </resources>

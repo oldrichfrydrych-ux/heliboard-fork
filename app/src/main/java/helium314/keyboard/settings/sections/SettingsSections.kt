@@ -4,6 +4,7 @@ package helium314.keyboard.settings.sections
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.settings.screens.gesturedata.END_DATE_EPOCH_MILLIS
 import helium314.keyboard.settings.screens.gesturedata.TWO_WEEKS_IN_MILLIS
@@ -136,6 +137,25 @@ object SettingsSections {
  * The row now sits inside gesture typing rather than beside it on the home screen, so when it goes
  * it leaves no gap -- and the two rows stop sharing an icon, which was half of what made the old
  * home screen look like filler.
+ *
+ * The library matters as much as the date. GestureAvailability says why: the NLnet project gathers
+ * data about the closed gesture library specifically, so on a build without it there is nothing to
+ * contribute and the row asks for something nobody can use. The old home row had this condition
+ * and the move off the home screen dropped it.
  */
-fun showGestureDataRow(now: Long = System.currentTimeMillis()): Boolean =
-    now < END_DATE_EPOCH_MILLIS + TWO_WEEKS_IN_MILLIS
+fun showGestureDataRow(
+    now: Long = System.currentTimeMillis(),
+    haveGestureLib: Boolean = JniUtils.sHaveGestureLib,
+): Boolean = haveGestureLib && now < END_DATE_EPOCH_MILLIS + TWO_WEEKS_IN_MILLIS
+
+/**
+ * The languages this keyboard is set up to type, as the Languages row's subtitle.
+ *
+ * The old home screen printed this and the first list-driven version of the rows had no room for
+ * it. On a phone set up for two languages at once it is the one line on the home screen that
+ * answers a question rather than naming a screen.
+ *
+ * Null rather than an empty string when there are none, so the row has no blank second line.
+ */
+fun enabledLanguagesLabel(displayNames: List<String>): String? =
+    displayNames.takeIf { it.isNotEmpty() }?.joinToString(", ")

@@ -48,13 +48,19 @@ class ThemeLabelTest {
 
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
 
+    /**
+     * A built-in theme contributes nothing: the slot already says which half of the pair is live,
+     * and "Day · Light" says the same thing twice. The localised built-in names belong in the
+     * picker, where there is a choice to make.
+     */
     @Test
-    fun `a built-in theme gets its own name, not its preference value`() {
-        assertEquals("Light", themeLabel(ctx, "light"))
-        assertEquals("Dark", themeLabel(ctx, "dark"))
+    fun `a built-in theme is not named at all`() {
+        assertEquals(null, themeLabel(ctx, "light"))
+        assertEquals(null, themeLabel(ctx, "dark"))
+        assertEquals(null, themeLabel(ctx, "dynamic"))
     }
 
-    /** A theme of the user's own has no string resource, and its name is already the name. */
+    /** A theme of the user's own has no string resource, and its name is worth printing. */
     @Test
     fun `a theme of the user's own keeps its name`() {
         assertEquals("Ocean at night", themeLabel(ctx, "Ocean at night"))

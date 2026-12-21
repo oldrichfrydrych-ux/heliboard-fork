@@ -26,6 +26,7 @@ import helium314.keyboard.latin.utils.getStringResourceOrName
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.preferences.ListPreference
 import helium314.keyboard.settings.SettingsWithoutKey
+import helium314.keyboard.settings.sections.appearanceThemeItems
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.SearchSettingsScreen
@@ -66,10 +67,12 @@ fun AppearanceScreen(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
             Settings.PREF_THEME_DAY_NIGHT else null,
         Settings.PREF_THEME_COLORS,
-        // Tactus: the theme editor was a row on the home screen, two below "Appearance". It is a
-        // row inside Appearance now, directly under the colour theme it extends.
-        SettingsWithoutKey.SCREEN_THEMING,
         if (dayNightMode) Settings.PREF_THEME_COLORS_NIGHT else null,
+        // Tactus: the theme editor was a row on the home screen, two below "Appearance", and
+        // per-app themes was a dialog inside it. Both are rows here now, under the light and dark
+        // colour themes they extend. Their list lives in sections/ so that "reachable by browsing,
+        // not only by search" is a unit test.
+    ) + appearanceThemeItems() + listOf(
         Settings.PREF_NAVBAR_COLOR,
         SettingsWithoutKey.BACKGROUND_IMAGE,
         SettingsWithoutKey.BACKGROUND_IMAGE_LANDSCAPE,

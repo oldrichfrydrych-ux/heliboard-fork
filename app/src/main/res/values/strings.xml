@@ -1558,4 +1558,6 @@ New dictionary:
         <item quantity="one">%d app</item>
         <item quantity="other">%d apps</item>
     </plurals>
+    <string name="settings_preview_day">Day</string>
+    <string name="settings_preview_night">Night</string>
 </resources>

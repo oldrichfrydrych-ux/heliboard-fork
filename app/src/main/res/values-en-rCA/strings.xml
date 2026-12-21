@@ -212,9 +212,11 @@
     <string name="settings_section_keys">Keys and toolbar</string>
     <string name="settings_section_feedback">Touch and sound</string>
     <string name="settings_section_clipboard">Clipboard</string>
-    <string name="settings_group_typing">values-en-rAU/strings.xml</string>
+    <string name="settings_group_typing">Typing</string>
     <string name="settings_group_look">Appearance</string>
     <string name="settings_group_behaviour">Behaviour</string>
     <string name="settings_group_system">System</string>
     <string name="settings_category_popups">Popups and hints</string>
+    <string name="settings_preview_day">Day</string>
+    <string name="settings_preview_night">Night</string>
 </resources>

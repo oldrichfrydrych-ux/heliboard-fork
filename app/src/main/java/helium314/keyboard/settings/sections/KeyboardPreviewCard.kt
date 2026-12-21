@@ -44,14 +44,23 @@ fun previewSubtitle(slotLabel: String, themeName: String?, appsLabel: String?): 
         .joinToString(" · ")
 
 /**
- * What to call the theme in the live slot.
+ * What to call the theme in the live slot, or null where naming it buys nothing.
  *
  * The preference holds an identifier -- "light" on a fresh install, because that is upstream's
- * default -- and the settings have a string for each built-in one. A theme of the user's own has no
- * string, and `getStringResourceOrName` answers with the name, which is already what to print.
+ * default -- and the settings have a `theme_name_*` string for every built-in. `getStringResourceOrName`
+ * therefore answers with a localised name for a built-in and with the name itself for a theme of
+ * the user's own, which is how the two are told apart without a list of built-ins to keep in step.
+ *
+ * A built-in gets null. The slot beside it already says which half of the pair is live, and
+ * "Day · Light" says the same thing twice; the localised built-in names belong in the picker,
+ * where there is a choice to make. A theme the user named is worth printing, because they chose
+ * that name and it is the only place on this screen their own work shows.
  */
-fun themeLabel(context: Context, themeName: String?): String? =
-    themeName?.getStringResourceOrName("theme_name_", context)?.toString()
+fun themeLabel(context: Context, themeName: String?): String? {
+    if (themeName == null) return null
+    val resolved = themeName.getStringResourceOrName("theme_name_", context).toString()
+    return if (resolved == themeName) themeName else null
+}
 
 /**
  * The keyboard, at the top of the settings.
@@ -68,7 +77,7 @@ fun KeyboardPreviewCard() {
     val themeName = ThemeResolver.activeThemeName(ctx, night)
     val configured = AppThemes.configuredApps(prefs).size
     val subtitle = previewSubtitle(
-        slotLabel = stringResource(if (night) R.string.theming_slot_dark else R.string.theming_slot_light),
+        slotLabel = stringResource(if (night) R.string.settings_preview_night else R.string.settings_preview_day),
         themeName = themeLabel(ctx, themeName),
         appsLabel = if (configured == 0) null
         else ctx.resources.getQuantityString(R.plurals.theming_per_app_count, configured, configured),
@@ -79,7 +88,10 @@ fun KeyboardPreviewCard() {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp)
-            .clickable { SettingsDestination.navigateTo(SettingsDestination.Theming) },
+            // The card is named for the appearance section, so that is where it goes. The theme
+            // editor is one row inside it, and sending the user straight there would hide the
+            // section the card is labelled with.
+            .clickable { SettingsDestination.navigateTo(SettingsDestination.Appearance) },
     ) {
         Row(
             Modifier.padding(12.dp),

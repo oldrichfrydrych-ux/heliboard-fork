@@ -27,10 +27,14 @@ fun accentFor(group: SettingsGroup, scheme: ColorScheme): Color = when (group) {
 /**
  * The accent of the section the user came through, or `null` where there is none.
  *
- * `null` is the default and it means "draw the title exactly as upstream does". That matters for
- * more than tidiness: `SettingsActivity` can open straight onto the expander screen when the
- * keyboard hands clipboard text over, and on that path the home screen never composes, so nothing
- * provides a value. A colour default would paint that screen with an accent belonging to no
- * section the user ever touched.
+ * `null` is the default and it means "draw the title exactly as upstream does", which is what the
+ * many screens that are not sections get: a dictionary, a subtype, a colour picker, the debug
+ * screen. It is also what every screen gets for the one frame before the navigation back stack
+ * resolves. A colour default would paint all of those with an accent belonging to no section the
+ * user ever touched.
+ *
+ * It is not, as an earlier version of this comment claimed, what the expander gets when the
+ * keyboard opens settings straight onto it to hand clipboard text over: the expander is one of the
+ * ten sections, so it is given its group's colour on that path too.
  */
 val LocalSectionAccent: ProvidableCompositionLocal<Color?> = compositionLocalOf { null }

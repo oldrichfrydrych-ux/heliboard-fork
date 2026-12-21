@@ -3,7 +3,10 @@ package helium314.keyboard.settings.sections
 
 import helium314.keyboard.latin.R
 import helium314.keyboard.settings.SettingsDestination
+import helium314.keyboard.settings.screens.gesturedata.END_DATE_EPOCH_MILLIS
+import helium314.keyboard.settings.screens.gesturedata.TWO_WEEKS_IN_MILLIS
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,5 +52,29 @@ class SettingsSectionsTest {
     @Test
     fun `no section uses the placeholder drawable`() {
         assertTrue(SettingsSections.all.none { it.iconRes == R.drawable.ic_settings_default })
+    }
+}
+
+/**
+ * The gesture-data row's second condition, which the move off the home screen dropped.
+ *
+ * The old row required `JniUtils.sHaveGestureLib` as well as the date, and
+ * `GestureAvailability`'s own KDoc says why that is not optional: the NLnet project collects data
+ * about the closed library specifically, so offering to contribute it on a build that does not
+ * have the library asks the user for something nobody can use.
+ */
+class GestureDataRowGateTest {
+
+    @Test
+    fun `the library is required, not only the date`() {
+        assertTrue(showGestureDataRow(END_DATE_EPOCH_MILLIS - 1, haveGestureLib = true))
+        assertFalse(showGestureDataRow(END_DATE_EPOCH_MILLIS - 1, haveGestureLib = false))
+    }
+
+    @Test
+    fun `the date is required, not only the library`() {
+        assertFalse(
+            showGestureDataRow(END_DATE_EPOCH_MILLIS + TWO_WEEKS_IN_MILLIS + 1, haveGestureLib = true)
+        )
     }
 }

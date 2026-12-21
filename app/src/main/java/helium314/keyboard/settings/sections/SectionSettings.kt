@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.compose.material3.MaterialTheme
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.NextScreenIcon
+import helium314.keyboard.latin.utils.SubtypeLocaleUtils.displayName
+import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.settings.SettingsWithoutKey
@@ -22,7 +24,7 @@ import helium314.keyboard.settings.preferences.Preference
  * is what the search box looks through, and a row that is not in it cannot be found by typing its
  * name. That is exactly how per-app themes became unfindable.
  */
-fun createReparentedSettings(context: Context) = listOf(
+fun createReparentedSettings(context: Context) = listOfNotNull(
     Setting(
         context, SettingsWithoutKey.SCREEN_LAYOUTS,
         R.string.settings_screen_secondary_layouts,
@@ -60,7 +62,9 @@ fun createReparentedSettings(context: Context) = listOf(
             onClick = { SettingsDestination.navigateTo(SettingsDestination.AppThemes) },
         ) { NextScreenIcon() }
     },
-    Setting(
+    // Registered only while the row is worth showing, so that after the gathering window closes
+    // searching "gesture data" does not offer a way into a programme that has ended.
+    if (!showGestureDataRow()) null else Setting(
         context, SettingsWithoutKey.SCREEN_GESTURE_DATA,
         R.string.gesture_data_screen,
     ) {
@@ -86,8 +90,25 @@ fun createSectionSettings(context: Context) = SettingsSections.all.map { section
         val accent = accentFor(section.group, MaterialTheme.colorScheme)
         Preference(
             name = it.title,
+            // Read here rather than taken from Setting.description, which is a @StringRes fixed
+            // when the container is built: the enabled languages change while the app is open.
+            description = if (section.route == SettingsDestination.Languages)
+                enabledLanguagesLabel(SubtypeSettings.getEnabledSubtypes(true).map { s -> s.displayName() })
+            else null,
             onClick = { SettingsDestination.navigateTo(section.route) },
             leading = { SectionIcon(section.iconRes, accent) },
         ) { NextScreenIcon() }
     }
 }
+
+/**
+ * The two theming rows on the appearance screen, in order.
+ *
+ * A list rather than two keys written into `AppearanceScreen.kt` so that "per-app themes is
+ * reachable by browsing, not only by search" is a unit test. That it was registered and rendered
+ * nowhere is the shape the original defect had, one level up.
+ */
+fun appearanceThemeItems(): List<Any?> = listOf(
+    SettingsWithoutKey.SCREEN_THEMING,
+    SettingsWithoutKey.APP_THEMES,
+)
