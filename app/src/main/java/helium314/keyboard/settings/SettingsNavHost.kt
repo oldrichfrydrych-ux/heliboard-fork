@@ -19,6 +19,7 @@ import helium314.keyboard.latin.settings.getTransitionAnimationScale
 import helium314.keyboard.settings.screens.AboutScreen
 import helium314.keyboard.settings.screens.AdvancedSettingsScreen
 import helium314.keyboard.settings.screens.AppearanceScreen
+import helium314.keyboard.theming.settings.AppThemesScreen
 import helium314.keyboard.settings.screens.ClipboardScreen
 import helium314.keyboard.settings.screens.FeedbackScreen
 import helium314.keyboard.settings.screens.ColorsScreen
@@ -101,6 +102,10 @@ fun SettingsNavHost(
         }
         // Tactus: two thirds of what upstream called "Preferences", on screens whose names say
         // what is on them. The third is on the toolbar screen, with the other keys.
+        // Tactus: per-app themes, which used to be a dialog inside the theme editor.
+        composable(SettingsDestination.AppThemes) {
+            AppThemesScreen(onClickBack = ::goBack)
+        }
         composable(SettingsDestination.Feedback) {
             FeedbackScreen(onClickBack = ::goBack)
         }

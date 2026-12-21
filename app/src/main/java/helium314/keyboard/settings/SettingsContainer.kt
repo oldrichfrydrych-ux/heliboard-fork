@@ -42,6 +42,16 @@ class SettingsContainer(context: Context) {
             if (setting.description?.lowercase()?.split(' ')?.any { it.startsWith(term) } == true)
                 results.add(setting)
         }
+        // Tactus: a term of more than one word. Every pass above asks whether some single word
+        // starts with the whole term, so "per app" matched nothing at all -- not even "Theme per
+        // app", the setting this fork went to some trouble to make findable.
+        if (' ' in term) {
+            list.forEach { setting ->
+                if (setting.title.lowercase().contains(term)
+                    || setting.description?.lowercase()?.contains(term) == true)
+                    results.add(setting)
+            }
+        }
         return results.toList()
     }
 }
@@ -96,4 +106,5 @@ object SettingsWithoutKey {
     const val SCREEN_DICTIONARIES = "screen_dictionaries"
     const val SCREEN_THEMING = "screen_theming"
     const val SCREEN_GESTURE_DATA = "screen_gesture_data"
+    const val APP_THEMES = "app_themes"
 }

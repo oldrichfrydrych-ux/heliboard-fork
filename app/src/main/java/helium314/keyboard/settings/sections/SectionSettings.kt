@@ -50,6 +50,16 @@ fun createReparentedSettings(context: Context) = listOf(
         ) { NextScreenIcon() }
     },
     Setting(
+        context, SettingsWithoutKey.APP_THEMES,
+        R.string.theming_per_app, R.string.theming_per_app_note,
+    ) {
+        Preference(
+            name = it.title,
+            description = it.description,
+            onClick = { SettingsDestination.navigateTo(SettingsDestination.AppThemes) },
+        ) { NextScreenIcon() }
+    },
+    Setting(
         context, SettingsWithoutKey.SCREEN_GESTURE_DATA,
         R.string.gesture_data_screen,
     ) {

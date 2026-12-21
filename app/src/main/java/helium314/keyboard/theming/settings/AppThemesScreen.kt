@@ -6,6 +6,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.R
+import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.latin.utils.AppsUtils
 import helium314.keyboard.latin.utils.dpToPx
 import helium314.keyboard.latin.utils.prefs
@@ -64,7 +67,7 @@ import kotlinx.coroutines.launch
  * Each change is written immediately, so closing is not a save and there is nothing to cancel.
  */
 @Composable
-fun AppThemesDialog(onDismissRequest: () -> Unit) {
+fun AppThemesScreen(onClickBack: () -> Unit) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
     var packageInfos by remember { mutableStateOf(emptyList<Triple<String, String, Drawable?>>()) }
@@ -119,15 +122,12 @@ fun AppThemesDialog(onDismissRequest: () -> Unit) {
         refreshKey++
     }
 
-    ThreeButtonAlertDialog(
-        onDismissRequest = onDismissRequest,
-        onConfirmed = { },
-        confirmButtonText = null,
-        cancelButtonText = stringResource(R.string.dialog_close),
-        title = { Text(stringResource(R.string.theming_per_app)) },
-        scrollContent = true,
+    SearchSettingsScreen(
+        onClickBack = onClickBack,
+        title = stringResource(R.string.theming_per_app),
+        settings = emptyList(),
         content = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 Text(
                     stringResource(R.string.theming_per_app_note),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -153,6 +153,7 @@ fun AppThemesDialog(onDismissRequest: () -> Unit) {
             }
         },
     )
+
 
     if (adding) {
         AddAppDialog(
