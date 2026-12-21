@@ -1,0 +1,91 @@
+# Building the Czech next-word dictionary
+
+Czech next-word predictions are empty on the phone because predictions come *only* from n-gram
+entries, and nothing in the stack has any Czech ones: there is no bundled Czech dictionary, the
+hand-added one carries no pairs, and user history needs the same two words typed together more than
+once with a 25-second delay before it learns anything. This pipeline builds the pairs.
+
+The design is `docs/superpowers/specs/2026-12-21-czech-next-word-dictionary-design.md`.
+
+## The keyboard never downloads anything
+
+`fetch.sh` runs on a development machine. The app has no `INTERNET` permission and must not get one;
+every dictionary it reads was put there by hand or learned on the device.
+
+## 1. Fetch the corpora
+
+```
+tools/dict/fetch.sh ~/tactus-czech-corpus
+```
+
+Pick a directory **outside the repository** — the script refuses to write inside the working tree.
+The corpora are hundreds of megabytes and are not ours to redistribute, so they are never committed.
+
+It writes `subtitles.txt`, `wikipedia.txt` and a `SOURCES.txt` recording each URL, the release and
+the date. The build classifies a corpus file by what its name starts with, so keep those two names.
+
+| source | what it is | licence |
+|---|---|---|
+| `subtitles.txt` | the Czech monolingual OpenSubtitles file from OPUS, release in `SOURCES.txt` | see opus.nlpl.eu; attribute **opensubtitles.org** |
+| `wikipedia.txt` | Czech Wikipedia **abstracts** (`cswiki-latest-abstract.xml.gz`), one per line | **CC BY-SA 4.0** |
+
+Abstracts rather than articles because extracting text from the article dump needs `wikiextractor`,
+which is Python, and this machine has none. If you have it, the article dump is the better corpus:
+extract it to a file called `wikipedia.txt` in the same directory and the build will not notice the
+difference. The attribution in the emitted dictionary's header names both corpora and CC BY-SA, and
+it is written by `CombinedEmitter.DESCRIPTION` — keep it there.
+
+## 2. Build
+
+```
+./gradlew :app:testInstrumentedUnitTest --tests '*BuildCzechDict*' \
+  -Dcorpus.dir=$HOME/tactus-czech-corpus -Dout.dir=$HOME/tactus-czech-dict
+```
+
+Without `-Dcorpus.dir` that test is skipped, so the ordinary suite stays green. It writes
+`ngram_cs.combined` and `ngram_cs.dict` into `out.dir`, which should also be outside the repository.
+
+| property | default | what it does |
+|---|---|---|
+| `-Dmix=` | `3:1` | subtitles to wikipedia. Each half is normalised by its **own** token count before it is weighted, so the ratio means what it says whatever the two corpora's sizes are |
+| `-Dtop.k=` | `8` | successors kept per first word |
+| `-Dmin.unigram.count=` | `2` | the floor a word must clear, in **parts per million** of the mixed corpus — a rate, not a raw count, so it keeps its meaning as the corpus grows |
+| `-Dunigram.f=` | `1` | the probability every word gets. Low on purpose: see below |
+| `-Dmin.file.count=` | `1` | prunes each corpus file's counts before they are merged, which is what keeps a real corpus inside the heap |
+
+## What `f=` means, and why the words are given `f=1`
+
+Measured on the phone in `NgramDictOnDeviceTest`, not assumed:
+
+- A bigram's `f` is an **absolute 0..255 frequency**, on the same scale as a word's own `f`. It is
+  not a rank. The encoder turns it into one of sixteen steps measured from the **target word's own**
+  unigram: `step = max(0, floor((f - (1 + unigram_f + stepSize/2)) / stepSize))` where
+  `stepSize = (255 - unigram_f) / 16.5`.
+- So a bigram `f` at or below its target's unigram `f` stores step 0 and carries **no preference at
+  all**. `CombinedEmitter` computes each successor's `f` backwards out of that arithmetic, from its
+  share of the strongest successor's count.
+- A prediction's score is `unigram_f + (step + 1) * stepSize`, so it is anchored on the target
+  word's unigram. A low `unigram.f` buys the full sixteen steps of separation between our own
+  successors — which is what matters while ours are the only Czech pairs — and keeps the words from
+  outranking the main dictionary's when the keyboard is correcting what was typed.
+
+## Diacritics
+
+Olda types Czech without diacritics and relies on autocorrect to put them back, which works because
+typing folds accents (`CharUtils::toBaseLowerCase`) while **prediction lookup does not**. The
+committed word therefore carries its accents, so the keys in this dictionary are corpus-native
+accented Czech.
+
+An accent-stripped key must **never** be added. A word the keyboard believes in is a word it stops
+correcting, so `zitra` in the wordlist would break the autocorrect that produces `zítra`. Subtitles
+are full of accent-less Czech, so `Counting.dropAccentStrippedVariants` drops any token that is the
+accent-stripped form of a more frequent accented one. Accent stripping is used only to *find* those,
+never to write a key.
+
+## 3. Install it on the phone
+
+The dictionary's type is `ngram`, taken from the `dictionary=ngram:cs` in its header, and that is
+what makes it install **beside** the existing Czech `main_user.dict` instead of replacing it — the
+installer names the file after the type, and `DictionaryCollection` queries every dictionary it
+holds. Import it from the keyboard's own settings; do not copy it into the app's data directory by
+hand.
