@@ -19,7 +19,8 @@ tools/dict/fetch.sh ~/tactus-czech-corpus
 ```
 
 Pick a directory **outside the repository** — the script refuses to write inside the working tree.
-The corpora are hundreds of megabytes and are not ours to redistribute, so they are never committed.
+The two downloads are about 1.3 GB each and are not ours to redistribute, so they are never
+committed. Extracting the Wikipedia dump takes a while; the archive is deleted afterwards.
 
 It writes `subtitles.txt`, `wikipedia.txt` and a `SOURCES.txt` recording each URL, the release and
 the date. The build classifies a corpus file by what its name starts with, so keep those two names.
@@ -27,13 +28,18 @@ the date. The build classifies a corpus file by what its name starts with, so ke
 | source | what it is | licence |
 |---|---|---|
 | `subtitles.txt` | the Czech monolingual OpenSubtitles file from OPUS, release in `SOURCES.txt` | see opus.nlpl.eu; attribute **opensubtitles.org** |
-| `wikipedia.txt` | Czech Wikipedia **abstracts** (`cswiki-latest-abstract.xml.gz`), one per line | **CC BY-SA 4.0** |
+| `wikipedia.txt` | Czech Wikipedia article text, one paragraph per line, markup stripped by `wiki-text.pl` | **CC BY-SA 4.0** |
 
-Abstracts rather than articles because extracting text from the article dump needs `wikiextractor`,
-which is Python, and this machine has none. If you have it, the article dump is the better corpus:
-extract it to a file called `wikipedia.txt` in the same directory and the build will not notice the
-difference. The attribution in the emitted dictionary's header names both corpora and CC BY-SA, and
-it is written by `CombinedEmitter.DESCRIPTION` — keep it there.
+Wikimedia stopped generating abstract dumps, and `wikiextractor` is Python, which this machine has
+not got, so `tools/dict/wiki-text.pl` strips the markup instead. It works an article at a time, not a
+line at a time -- refs, templates and tables all span lines, and a line-at-a-time filter leaks their
+contents as if they were prose. It is still crude, and that is safe here: whatever it leaves behind
+is thrown away by `Counting`, which keeps a token only when every character is a Czech or
+basic-Latin letter, and makes a discarded token break the run of words rather than join its
+neighbours. Leftover markup becomes dropped tokens, never dictionary words.
+
+The attribution in the emitted dictionary's header names both corpora and CC BY-SA, and it is
+written by `CombinedEmitter.DESCRIPTION` — keep it there.
 
 ## 2. Build
 

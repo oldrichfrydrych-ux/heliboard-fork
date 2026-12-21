@@ -5,49 +5,56 @@
 #
 #   tools/dict/fetch.sh ~/tactus-czech-corpus
 #
-# Nothing is ever written inside the working tree: these files are hundreds of megabytes and they
-# are not ours to redistribute. Pick a directory outside the repository and keep it there.
+# Nothing is ever written inside the working tree: these files are gigabytes and they are not ours
+# to redistribute. Pick a directory outside the repository and keep it there.
 #
 # The keyboard itself never downloads anything -- it has no INTERNET permission and must not get
 # one. This script runs on a development machine, not on the phone.
 set -euo pipefail
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [ $# -ne 1 ]; then
     echo "usage: $0 <directory outside the repository>" >&2
     exit 2
 fi
 dest="$1"
-case "$(cd "$(dirname "$dest")" 2>/dev/null && pwd)/$(basename "$dest")" in
-    "$(git rev-parse --show-toplevel 2>/dev/null)"/*)
-        echo "refusing to write a corpus inside the working tree: $dest" >&2
-        exit 2
-        ;;
-esac
 mkdir -p "$dest"
-cd "$dest"
+dest_abs="$(cd "$dest" && pwd)"
+top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+if [ -n "$top" ]; then
+    # Compare in one form: on Windows, rev-parse answers C:/... while pwd answers /c/...
+    norm_dest="$(printf '%s' "$dest_abs" | tr 'A-Z' 'a-z' | sed -E 's|^([a-z]):|/\1|')"
+    norm_top="$(printf '%s' "$top" | tr 'A-Z' 'a-z' | sed -E 's|^([a-z]):|/\1|')"
+    case "$norm_dest/" in
+        "$norm_top"/*)
+            echo "refusing to write a corpus inside the working tree: $dest_abs" >&2
+            exit 2
+            ;;
+    esac
+fi
+cd "$dest_abs"
 
 # OPUS publishes OpenSubtitles as one monolingual file per language. Check
-# https://opus.nlpl.eu/OpenSubtitles/cs&cs/v2018/OpenSubtitles for a newer release than this and
-# pass it as OPUS_VERSION= if there is one; the version that was actually used is recorded below.
+# https://opus.nlpl.eu/OpenSubtitles for a newer release and pass it as OPUS_VERSION= if there is
+# one; whatever was actually used is recorded in SOURCES.txt.
 OPUS_VERSION="${OPUS_VERSION:-v2018}"
 subtitles_url="https://object.pouta.csc.fi/OPUS-OpenSubtitles/$OPUS_VERSION/mono/cs.txt.gz"
 
-# The full article dump needs wikiextractor to turn wiki markup into text, which is Python, which
-# this machine has not got. Abstracts are the same register, a fiftieth of the size, and come out
-# with sed. If you have wikiextractor, the article dump is the better corpus -- see README.md.
-wiki_url="https://dumps.wikimedia.org/cswiki/latest/cswiki-latest-abstract.xml.gz"
+# Wikimedia no longer generates abstract dumps -- cswiki-latest-abstract.xml.gz is a 404 -- so this
+# takes the article dump and hands it to wiki-text.pl, which strips the markup.
+wiki_url="https://dumps.wikimedia.org/cswiki/latest/cswiki-latest-pages-articles.xml.bz2"
 
-echo "fetching OpenSubtitles $OPUS_VERSION (cs)..."
-curl -fL --retry 3 -o subtitles.txt.gz "$subtitles_url"
+echo "fetching OpenSubtitles $OPUS_VERSION (cs), about 1.3 GB compressed..."
+curl -fL --retry 3 -C - -o subtitles.txt.gz "$subtitles_url"
 gunzip -f subtitles.txt.gz
 
-echo "fetching Czech Wikipedia abstracts..."
-curl -fL --retry 3 -o wikipedia-abstract.xml.gz "$wiki_url"
-gunzip -c wikipedia-abstract.xml.gz \
-    | sed -n 's|.*<abstract>\(.*\)</abstract>.*|\1|p' \
-    | sed -e 's/&amp;/\&/g' -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&quot;/"/g' \
-    > wikipedia.txt
-rm -f wikipedia-abstract.xml.gz
+echo "fetching the Czech Wikipedia article dump, about 1.3 GB compressed..."
+curl -fL --retry 3 -C - -o cswiki-pages-articles.xml.bz2 "$wiki_url"
+
+echo "extracting article text (this takes a while)..."
+bunzip2 -c cswiki-pages-articles.xml.bz2 | "$script_dir/wiki-text.pl" > wikipedia.txt
+rm -f cswiki-pages-articles.xml.bz2
 
 {
     echo "# Corpora for the Tactus Czech next-word dictionary"
@@ -61,11 +68,12 @@ rm -f wikipedia-abstract.xml.gz
     echo
     echo "wikipedia.txt"
     echo "  url      $wiki_url"
-    echo "  release  cswiki-latest-abstract, fetched on the date above"
+    echo "  release  cswiki-latest-pages-articles, fetched on the date above"
+    echo "  note     markup stripped by tools/dict/wiki-text.pl, not by wikiextractor"
     echo "  licence  CC BY-SA 4.0"
     echo "  lines    $(wc -l < wikipedia.txt)"
 } > SOURCES.txt
 
 echo
-echo "done. $dest holds:"
+echo "done. $dest_abs holds:"
 ls -lh subtitles.txt wikipedia.txt SOURCES.txt
