@@ -20,6 +20,13 @@ import helium314.keyboard.settings.screens.AboutScreen
 import helium314.keyboard.settings.screens.AdvancedSettingsScreen
 import helium314.keyboard.settings.screens.AppearanceScreen
 import helium314.keyboard.theming.settings.AppThemesScreen
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.navigation.compose.currentBackStackEntryAsState
+import helium314.keyboard.settings.sections.LocalSectionAccent
+import helium314.keyboard.settings.sections.SettingsSections
+import helium314.keyboard.settings.sections.accentFor
+import helium314.keyboard.settings.sections.SectionsHomeScreen
 import helium314.keyboard.settings.screens.ClipboardScreen
 import helium314.keyboard.settings.screens.FeedbackScreen
 import helium314.keyboard.settings.screens.ColorsScreen
@@ -30,10 +37,8 @@ import helium314.keyboard.settings.screens.ExpanderScreen
 import helium314.keyboard.theming.settings.ThemeEditorScreen
 import helium314.keyboard.settings.screens.GestureTypingScreen
 import helium314.keyboard.settings.screens.LanguageScreen
-import helium314.keyboard.settings.screens.MainSettingsScreen
 import helium314.keyboard.settings.screens.PersonalDictionariesScreen
 import helium314.keyboard.settings.screens.PersonalDictionaryScreen
-import helium314.keyboard.settings.screens.PreferencesScreen
 import helium314.keyboard.settings.screens.SecondaryLayoutScreen
 import helium314.keyboard.settings.screens.SubtypeScreen
 import helium314.keyboard.settings.screens.TextCorrectionScreen
@@ -65,6 +70,14 @@ fun SettingsNavHost(
         if (!navController.popBackStack()) onClickBack()
     }
 
+    // Tactus: the group colour of the section the user is inside, which SearchScreen reads to draw
+    // a thin bar under the title. Taken from the live route rather than threaded through twenty
+    // screens. Null on every route that is not one of the ten sections, and there it draws nothing
+    // -- which is also what the expander-as-start-destination path gets.
+    val route = navController.currentBackStackEntryAsState().value?.destination?.route
+    val accent = SettingsSections.all.firstOrNull { it.route == route }
+        ?.let { accentFor(it.group, MaterialTheme.colorScheme) }
+    CompositionLocalProvider(LocalSectionAccent provides accent) {
     NavHost(
         navController = navController,
         startDestination = startDestination ?: SettingsDestination.Settings,
@@ -74,31 +87,13 @@ fun SettingsNavHost(
         popExitTransition = { slideOutHorizontally(targetOffsetX = { +it * dir }, animationSpec = animation) }
     ) {
         composable(SettingsDestination.Settings) {
-            MainSettingsScreen(
-                onClickAbout = { navController.navigate(SettingsDestination.About) },
-                onClickTextCorrection = { navController.navigate(SettingsDestination.TextCorrection) },
-                onClickPreferences = { navController.navigate(SettingsDestination.Preferences) },
-                onClickToolbar = { navController.navigate(SettingsDestination.Toolbar) },
-                onClickGestureTyping = { navController.navigate(SettingsDestination.GestureTyping) },
-                onClickDataGathering = { navController.navigate(SettingsDestination.DataGathering) },
-                onClickAdvanced = { navController.navigate(SettingsDestination.Advanced) },
-                onClickAppearance = { navController.navigate(SettingsDestination.Appearance) },
-                onClickLanguage = { navController.navigate(SettingsDestination.Languages) },
-                onClickLayouts = { navController.navigate(SettingsDestination.Layouts) },
-                onClickDictionaries = { navController.navigate(SettingsDestination.Dictionaries) },
-                onClickExpander = { navController.navigate(SettingsDestination.Expander) },
-                onClickTheming = { navController.navigate(SettingsDestination.Theming) },
-                onClickBack = ::goBack,
-            )
+            SectionsHomeScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.About) {
             AboutScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.TextCorrection) {
             TextCorrectionScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.Preferences) {
-            PreferencesScreen(onClickBack = ::goBack)
         }
         // Tactus: two thirds of what upstream called "Preferences", on screens whose names say
         // what is on them. The third is on the toolbar screen, with the other keys.
@@ -172,6 +167,7 @@ fun SettingsNavHost(
             SubtypeScreen(initialSubtype = it.arguments?.getString("subtype")!!.toSettingsSubtype(), onClickBack = ::goBack)
         }
     }
+    } // CompositionLocalProvider(LocalSectionAccent)
     if (target.value != SettingsDestination.Settings/* && target.value != navController.currentBackStackEntry?.destination?.route*/)
         navController.navigate(route = target.value)
 }
@@ -180,7 +176,6 @@ object SettingsDestination {
     const val Settings = "settings"
     const val About = "about"
     const val TextCorrection = "text_correction"
-    const val Preferences = "preferences"
     const val Toolbar = "toolbar"
     const val GestureTyping = "gesture_typing"
     const val DataGathering = "data_gathering" // remove when data gathering phase is done (end of 2026 latest)

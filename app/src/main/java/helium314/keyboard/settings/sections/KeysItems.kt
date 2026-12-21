@@ -45,9 +45,8 @@ fun keysItems(
 /**
  * The languages whose own digits can replace the number row.
  *
- * A copy of the list `PreferencesScreen.kt` keeps file-private. It is a copy on purpose and only
- * until that file goes: this task leaves the old screen working so that every commit in between
- * still builds, and Task 8 deletes it along with the old home screen, leaving this the only copy.
+ * The only copy: it was duplicated from the old PreferencesScreen while that screen was still
+ * being kept alive, and that screen is gone.
  */
 val localesWithLocalizedNumberRow =
     listOf("ar", "bn", "ckb", "fa", "gu", "hi", "kn", "mr", "ne", "th", "ur")

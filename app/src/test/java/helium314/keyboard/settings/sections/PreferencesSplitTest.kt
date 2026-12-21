@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 class PreferencesSplitTest {
 
     /**
-     * Every key upstream's `PreferencesScreen` listed, at commit 10638635. Written down here
+     * Every key upstream's "Preferences" screen listed, at commit 10638635. Written down here
      * because the point of the test is that nothing fell out, and the old list is gone from the
      * code by the time the test runs.
      */

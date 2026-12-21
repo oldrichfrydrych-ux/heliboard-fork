@@ -15,18 +15,18 @@ import helium314.keyboard.settings.screens.gesturedata.TWO_WEEKS_IN_MILLIS
  * left out because it would mean deciding a taxonomy nobody had asked for. This is that taxonomy,
  * asked for: what a row is *about*, so a reader can skip three quarters of the screen.
  */
-enum class SettingsGroup {
+enum class SettingsGroup(@StringRes val titleRes: Int) {
     /** Languages, what gets suggested, and how a word is entered. */
-    TYPING,
+    TYPING(R.string.settings_group_typing),
 
     /** What the keyboard looks like and which keys it shows. */
-    LOOK,
+    LOOK(R.string.settings_group_look),
 
     /** What it does back: haptics, sound, clipboard, snippets. */
-    BEHAVIOUR,
+    BEHAVIOUR(R.string.settings_group_behaviour),
 
     /** Everything that is not about typing at all. */
-    SYSTEM,
+    SYSTEM(R.string.settings_group_system),
 }
 
 /**
