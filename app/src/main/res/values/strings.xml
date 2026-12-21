@@ -1554,4 +1554,8 @@ New dictionary:
     <string name="settings_group_behaviour">Behavior</string>
     <string name="settings_group_system">System</string>
     <string name="settings_category_popups">Popups and hints</string>
+    <plurals name="theming_per_app_count">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
 </resources>

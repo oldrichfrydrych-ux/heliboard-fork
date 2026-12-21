@@ -581,4 +581,10 @@
     <string name="settings_group_behaviour">Chování</string>
     <string name="settings_group_system">Systém</string>
     <string name="settings_category_popups">Náhledy a nápovědy</string>
+    <plurals name="theming_per_app_count">
+        <item quantity="one">%d aplikace</item>
+        <item quantity="few">%d aplikace</item>
+        <item quantity="many">%d aplikace</item>
+        <item quantity="other">%d aplikací</item>
+    </plurals>
 </resources>
