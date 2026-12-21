@@ -144,8 +144,8 @@ The p95 is 12.3–20.9 ms against 50 ms, which is the budget as the spec states 
 headroom in any state the phone was measured in. The single worst gesture is 32.2–54.8 ms depending on
 how warm the phone is, and the warmest reading is over the line. The cap is what governs it:
 150 000 reads 8.3 ms p95 and 45 ms worst in the same warm run, for 9.3 points less top-1. That is
-the trade to revisit if a stutter is ever actually felt — it is recorded here rather than acted on,
-because nothing in the measurement says the p95 budget is breached.
+the trade Olda settled on 2026-12-21: **the cap stays at 300 000.** It is recorded here rather than reopened,
+because nothing in the measurement says the p95 budget is breached, and the cold-phone run below puts the worst gesture at 33.8 ms. Lowering it again is one constant if a stutter is ever actually felt.
 
 ## The memory budget, measured 2026-12-21
 
