@@ -44,7 +44,7 @@ internal fun loadRealIndex(file: File): WordIndex =
  * reporting top-1 `0.0`, which reads as a total regression rather than as an empty input.
  */
 internal fun usableRecords(records: List<RecordedGesture>): List<RecordedGesture> {
-    val usable = records.filter { it.activeMode && !it.targetWord.isNullOrEmpty() }
+    val usable = SwipeHarness.usable(records)
     check(usable.isNotEmpty()) {
         "none of the ${records.size} records is both in active mode and labelled with a target word"
     }

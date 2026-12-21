@@ -33,13 +33,18 @@ class SwipeIndexOnDeviceTest {
         val dicts = dir.listFiles { f: File -> f.isFile && f.name.endsWith(".dict") }
             ?.sortedBy { it.name }
             .orEmpty()
-        if (dicts.isEmpty()) return
+        assertTrue(
+            dicts.isNotEmpty(),
+            "no .dict in ${dir.absolutePath}: this run would measure nothing and report OK. " +
+                "See docs/superpowers/notes/2026-12-20-on-device-suite-real-fixtures.md for how " +
+                "to put the fixtures back.",
+        )
 
         val report = StringBuilder()
         report.appendLine("# Real index, built on this device")
         report.appendLine("device: ${Build.MANUFACTURER} ${Build.MODEL}")
         report.appendLine("android: ${Build.VERSION.RELEASE} (sdk ${Build.VERSION.SDK_INT})")
-        report.appendLine("cap: ${IndexBuilder.DEFAULT_CAP}")
+        report.appendLine("cap: ${CAPS.max()} (shipped default: ${IndexBuilder.DEFAULT_CAP})")
         report.appendLine()
 
         // Reuse an index this test already built. Walking a dictionary takes minutes on a phone,
@@ -95,8 +100,19 @@ class SwipeIndexOnDeviceTest {
      */
     private fun replay(dir: File, index: WordIndex, report: StringBuilder) {
         val gestures = File(dir, "gestures.json")
-        if (!gestures.isFile) return
-        val records = gestures.inputStream().buffered().use { SwipeHarness.parse(it) }
+        assertTrue(
+            gestures.isFile,
+            "no gestures.json in ${dir.absolutePath}: the index was built but nothing replayed it.",
+        )
+        // Filtered before the split, not after: SwipeHarness.usable is the one definition both
+        // this measurement and the JVM weight sweep take their warm-up from.
+        val records = SwipeHarness.usable(
+            gestures.inputStream().buffered().use { SwipeHarness.parse(it) }
+        )
+        assertTrue(
+            records.size > WARMUP,
+            "only ${records.size} of the records are labelled and active; $WARMUP are warm-up",
+        )
 
         report.appendLine()
         report.appendLine("## Recorded gestures, real index, real prior. Warm-up discarded: $WARMUP")
@@ -131,9 +147,13 @@ class SwipeIndexOnDeviceTest {
     private fun publish(dir: File, serialised: File, report: StringBuilder) {
         File(dir, "index-report.txt").writeText(report.toString())
         val external = InstrumentationRegistry.getInstrumentation().targetContext
-            .getExternalFilesDir(null) ?: return
+            .getExternalFilesDir(null)
+        assertNotNull(external, "no external files dir: the report cannot be collected off the phone")
         val outside = File(external, "swipe")
-        if (!outside.isDirectory && !outside.mkdirs()) return
+        assertTrue(
+            outside.isDirectory || outside.mkdirs(),
+            "could not create ${outside.absolutePath}: the report cannot be collected off the phone",
+        )
         File(outside, "index-report.txt").writeText(report.toString())
         if (serialised.isFile) serialised.copyTo(File(outside, serialised.name), overwrite = true)
     }

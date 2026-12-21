@@ -294,4 +294,30 @@ class SwipeHarnessTest {
         )
         assertEquals(0f, rows.single().top3)
     }
+
+    /**
+     * One definition of "usable", so that two measurements discard the same warm-up.
+     *
+     * The real-index sweep filtered the records and then dropped 150; `SwipeIndexOnDeviceTest`
+     * dropped 150 and then let the harness filter. With any inactive or unlabelled record in the
+     * file the two discard different gestures and measure different sets, while both report the
+     * same "150 warm-up, 850 measured" header -- a disagreement that would read as a model
+     * difference. The 1 000 records in use today are all labelled, so nothing showed; this fixture
+     * is what such a file looks like.
+     */
+    @Test fun theWarmUpSplitIsTakenFromTheRecordsAHarnessWouldActuallyScore() {
+        val template = records.first { it.activeMode && !it.targetWord.isNullOrEmpty() }
+        val mixed = listOf(
+            template.copy(targetWord = null),
+            template.copy(activeMode = false),
+            template.copy(targetWord = "first"),
+            template.copy(targetWord = "second"),
+        )
+
+        val filteredThenDropped = SwipeHarness.usable(mixed).drop(2)
+        val droppedThenFiltered = SwipeHarness.usable(mixed.drop(2))
+
+        assertEquals(emptyList(), filteredThenDropped.map { it.targetWord })
+        assertEquals(listOf("first", "second"), droppedThenFiltered.map { it.targetWord })
+    }
 }

@@ -131,16 +131,17 @@ returns the same answers on both machines.
 | 22:31, before the change | 1 068 / 3 452 / 16 828 µs | 3 173 / 12 725 / 32 155 µs |
 | 22:34, before the change | 1 105 / 3 594 / 14 774 µs | 3 111 / 12 297 / 43 168 µs |
 | 23:21, after the change | 1 640 / 5 441 / 23 760 µs | 4 883 / 19 283 / 54 812 µs |
+| 23:25, after the change (Task 5) | 1 516 / 4 465 / 29 710 µs | 5 076 / 20 935 / 51 814 µs |
 
 **The words scored per gesture are identical in every run** — 225/1 000 at cap 100 000 and
 631/3 063 at 300 000 — so the decoder is doing exactly the same work, and the weights cannot be the
 cause: the gates never read them. The slowdown is uniform across all six caps at about 1.5×, which
 is what a phone an hour into a run of instrumented tests looks like. The JVM sweep agrees: its
-decode medians sit between 1 234 and 1 297 µs across all thirty weight points at cap 300 000.
+decode medians sit between 1 418 and 1 525 µs across all thirty weight points at cap 300 000.
 
 **What this does leave is a worst-gesture figure that is no longer comfortably inside the budget.**
-The p95 is 12.3–19.3 ms against 50 ms, which is the budget as the spec states it and is met with
-headroom in any state the phone was measured in. The single worst gesture is 32–55 ms depending on
+The p95 is 12.3–20.9 ms against 50 ms, which is the budget as the spec states it and is met with
+headroom in any state the phone was measured in. The single worst gesture is 32.2–54.8 ms depending on
 how warm the phone is, and the warmest reading is over the line. The cap is what governs it:
 150 000 reads 8.3 ms p95 and 45 ms worst in the same warm run, for 9.3 points less top-1. That is
 the trade to revisit if a stutter is ever actually felt — it is recorded here rather than acted on,

@@ -71,6 +71,18 @@ class SwipeIndexService internal constructor(
      * See [PersonalWords].
      */
     private val personal: DictionarySource? = null,
+    /**
+     * How many words the merged vocabulary keeps — and therefore part of what [fingerprint]
+     * describes.
+     *
+     * Raising [IndexBuilder.DEFAULT_CAP] changes the index a cache file holds without changing any
+     * dictionary on disk, which is the one kind of staleness the stamps cannot see. A build that
+     * left it out shipped a measured 7.2-point gain that never reached a phone with a warm cache.
+     *
+     * It is the cap on the **merge**, not on each walk: a [DictionarySource] caps its own output,
+     * and in production both are this same constant.
+     */
+    private val cap: Int = IndexBuilder.DEFAULT_CAP,
 ) {
     constructor(context: Context, onIndex: (WordIndex) -> Unit = {}) : this(
         InstalledDictionaries(context),
@@ -111,7 +123,13 @@ class SwipeIndexService internal constructor(
      * than of the dictionary, and installing a build rewrites it on every bundled `.dict` -- which
      * made each install look like a dictionary change and threw away a cached index that was still
      * correct. The stamp hashes the file's header instead, so it moves when a dictionary is added,
-     * removed or replaced, which is the only kind of staleness that matters.
+     * removed or replaced.
+     *
+     * **It covers [cap] as well, and has to.** The dictionaries are only half of what decides the
+     * vocabulary in the cache file; the other half is how much of them was kept. This KDoc used to
+     * end the paragraph above with "the only kind of staleness that matters", and that sentence is
+     * what let a tripled cap ship inert -- every stamp matched, so a 100 000-word index was
+     * republished on every start as if it were current.
      *
      * Still cheap enough to compute on every start: a directory listing, a `stat` and a few
      * hundred header bytes per dictionary.
@@ -120,7 +138,7 @@ class SwipeIndexService internal constructor(
         val listing = source.files()
             .map { "${it.name}:${it.length()}:${DictionaryStamp.of(it) ?: "-"}" }
             .sorted()
-            .joinToString("|")
+            .joinToString("|") + "|cap:$cap"
         val digest = MessageDigest.getInstance("SHA-256").digest(listing.toByteArray())
         return digest.joinToString("") { "%02x".format(it) }
     }
@@ -251,7 +269,7 @@ class SwipeIndexService internal constructor(
                     null
                 }
             }
-            val built = IndexBuilder.merge(sources)
+            val built = IndexBuilder.merge(sources, cap)
             if (built.words.isEmpty()) {
                 // Dictionaries were installed and nothing came out of them. Either every walk
                 // failed or they hold nothing indexable, and both are faults rather than answers.

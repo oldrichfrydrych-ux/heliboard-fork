@@ -54,6 +54,26 @@ class SwipeIndexServiceTest {
 
     // ------- the fingerprint -------
 
+    /**
+     * A cached index built to a smaller cap is a different vocabulary, not the same one.
+     *
+     * [IndexBuilder.DEFAULT_CAP] went from 100 000 to 300 000 on 2026-12-20, for 7.2 points of
+     * top-1 that a review found never reached the phone. Nothing noticed the change: the cache
+     * still held a 100 000-word index, every dictionary stamp still matched, and `loadCached`
+     * republished it on every start -- so the measured gain shipped and sat inert until a
+     * dictionary happened to be added or replaced.
+     *
+     * The cap belongs in the fingerprint for the same reason the stamps do. It describes the
+     * vocabulary in the file rather than the files it was built from, which is the one kind of
+     * staleness [fingerprint]'s own KDoc did not account for.
+     */
+    @Test fun theFingerprintChangesWhenTheIndexCapChanges() {
+        val source = FakeDictionaries(listOf(dict("main_cs", "one")))
+        val small = SwipeIndexService(source, cache(), now, cap = 50_000).fingerprint()
+        val large = SwipeIndexService(source, cache(), now, cap = 300_000).fingerprint()
+        assertTrue(small != large, "the cap is not in the fingerprint: both read $small")
+    }
+
     @Test fun theFingerprintChangesWhenADictionaryFileChanges() {
         val file = dict("main_cs", "one")
         val source = FakeDictionaries(listOf(file))
