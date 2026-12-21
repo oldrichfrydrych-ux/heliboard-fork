@@ -3,8 +3,10 @@ package helium314.keyboard.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -55,6 +57,7 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.BackButton
 import helium314.keyboard.latin.utils.CloseIcon
 import helium314.keyboard.latin.utils.SearchIcon
+import helium314.keyboard.settings.sections.LocalSectionAccent
 import helium314.keyboard.settings.preferences.PreferenceCategory
 import helium314.keyboard.settings.preferences.PreferenceGroup
 
@@ -242,6 +245,19 @@ fun <T: Any?> SearchScreen(
                             focusedContainerColor = MaterialTheme.colorScheme.surface
                         )
                     )
+                    // Tactus: the group's colour, carried down from the section the user came
+                    // through, so a screen says which part of the settings it belongs to without
+                    // repeating it in words. Null on every path that does not go through the
+                    // sections home screen -- the expander screen opened straight from the
+                    // keyboard's clipboard hand-over, for one -- and there it draws nothing.
+                    LocalSectionAccent.current?.let { accent ->
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .background(accent)
+                        )
+                    }
                 }
             }
             CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.bodyLarge) {
