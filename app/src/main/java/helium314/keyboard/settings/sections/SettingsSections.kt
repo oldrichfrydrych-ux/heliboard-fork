@@ -42,7 +42,14 @@ data class SettingsSection(
     @StringRes val titleRes: Int,
     @DrawableRes val iconRes: Int,
     val group: SettingsGroup,
-)
+) {
+    /**
+     * The key this section is registered under in `SettingsContainer`, so the search box can offer
+     * the section itself and not only the settings inside it. Derived from the route rather than
+     * written out, because a hand-written second list of ten keys is a list that drifts.
+     */
+    val settingKey: String get() = "section_$route"
+}
 
 object SettingsSections {
 

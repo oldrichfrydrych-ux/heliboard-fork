@@ -2,6 +2,7 @@
 package helium314.keyboard.settings.sections
 
 import android.content.Context
+import androidx.compose.material3.MaterialTheme
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.NextScreenIcon
 import helium314.keyboard.settings.Setting
@@ -69,3 +70,24 @@ fun createReparentedSettings(context: Context) = listOf(
         ) { NextScreenIcon() }
     },
 )
+
+/**
+ * The ten sections, as rows.
+ *
+ * Registered in `SettingsContainer` so that typing "clipboard" offers the clipboard screen and not
+ * only the five settings on it, and built from [SettingsSections.all] so the home screen and the
+ * search box can never disagree about what the sections are.
+ *
+ * Each row carries its section's icon in the leading slot, tinted with its group's accent -- the
+ * one place the four groups become visible on a row rather than only in a heading.
+ */
+fun createSectionSettings(context: Context) = SettingsSections.all.map { section ->
+    Setting(context, section.settingKey, section.titleRes) {
+        val accent = accentFor(section.group, MaterialTheme.colorScheme)
+        Preference(
+            name = it.title,
+            onClick = { SettingsDestination.navigateTo(section.route) },
+            leading = { SectionIcon(section.iconRes, accent) },
+        ) { NextScreenIcon() }
+    }
+}

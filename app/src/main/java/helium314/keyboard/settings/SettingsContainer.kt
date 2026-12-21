@@ -9,6 +9,7 @@ import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.swipe.GestureAvailability
 import helium314.keyboard.settings.screens.createAboutSettings
 import helium314.keyboard.settings.sections.createReparentedSettings
+import helium314.keyboard.settings.sections.createSectionSettings
 import helium314.keyboard.settings.screens.createAdvancedSettings
 import helium314.keyboard.settings.screens.createAppearanceSettings
 import helium314.keyboard.settings.screens.createCorrectionSettings
@@ -77,7 +78,7 @@ class Setting(
 private fun createSettings(context: Context) = createAboutSettings(context) + createAppearanceSettings(context) +
         createCorrectionSettings(context) + createPreferencesSettings(context) + createToolbarSettings(context) +
         createLayoutSettings(context) + createAdvancedSettings(context) +
-        createReparentedSettings(context) +
+        createReparentedSettings(context) + createSectionSettings(context) +
         if (GestureAvailability.gestureDecodingAvailable()) createGestureTypingSettings(context) else emptyList()
 
 object SettingsWithoutKey {
