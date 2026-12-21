@@ -50,10 +50,16 @@ class SwipeIndexOnDeviceTest {
         // Reuse an index this test already built. Walking a dictionary takes minutes on a phone,
         // and a cap sweep must not pay that once per cap.
         val serialised = File(dir, "real-index.bin")
+        val emptyHeap = settledHeapBytes()
         val cached = WordIndex.read(serialised, FINGERPRINT)
         if (cached != null) {
             report.appendLine("reusing the index built earlier: ${cached.words.size} words")
             report.appendLine("serialised: ${serialised.length() / 1024} KB")
+            report.appendLine(
+                "retained in RAM: %.1f MB, settled".format(
+                    (settledHeapBytes() - emptyHeap) / (1024.0 * 1024.0)
+                )
+            )
             replay(dir, cached, report)
             publish(dir, serialised, report)
             return
@@ -61,17 +67,16 @@ class SwipeIndexOnDeviceTest {
 
         val sources = ArrayList<List<IndexedWord>>(dicts.size)
         for (dict in dicts) {
-            val runtime = Runtime.getRuntime()
-            val before = runtime.totalMemory() - runtime.freeMemory()
+            val before = settledHeapBytes()
             val started = System.nanoTime()
             val words = IndexBuilder.fromDictionaryFile(dict, CAPS.max())
             val millis = (System.nanoTime() - started) / 1_000_000
-            val used = (runtime.totalMemory() - runtime.freeMemory() - before) / (1024 * 1024)
+            val used = (settledHeapBytes() - before) / (1024 * 1024)
             sources.add(words)
             report.appendLine("${dict.name}: ${dict.length() / (1024 * 1024)} MB of dictionary")
             report.appendLine("  words indexed: ${words.size}")
             report.appendLine("  build time: ${millis} ms")
-            report.appendLine("  heap grew by: ~$used MB (indicative; the GC is not asked to settle)")
+            report.appendLine("  heap grew by: ~$used MB, settled")
         }
 
         val index = IndexBuilder.merge(sources, cap = CAPS.max())
@@ -144,6 +149,29 @@ class SwipeIndexOnDeviceTest {
      * Copying rather than moving: the internal one is what the next run reuses instead of walking
      * the dictionaries again.
      */
+    /**
+     * Used heap after asking the collector to settle, so a difference across one allocation means
+     * what it says.
+     *
+     * The old per-dictionary line subtracted two raw `totalMemory() - freeMemory()` readings and
+     * printed "heap grew by: ~-105 MB", which is what that subtraction gives when the collector
+     * runs in between -- a number with the wrong sign and no meaning. Three collections with a
+     * pause between them is not exact either, but it is repeatable, and the spec's budget is "< 30
+     * MB added by the engine", which is a figure this can actually be compared against.
+     *
+     * It measures the index. The decoder's letter buckets are built lazily on first decode and are
+     * not in this number.
+     */
+    private fun settledHeapBytes(): Long {
+        val runtime = Runtime.getRuntime()
+        repeat(3) {
+            runtime.gc()
+            System.runFinalization()
+            Thread.sleep(120)
+        }
+        return runtime.totalMemory() - runtime.freeMemory()
+    }
+
     private fun publish(dir: File, serialised: File, report: StringBuilder) {
         File(dir, "index-report.txt").writeText(report.toString())
         val external = InstrumentationRegistry.getInstrumentation().targetContext

@@ -146,3 +146,36 @@ how warm the phone is, and the warmest reading is over the line. The cap is what
 150 000 reads 8.3 ms p95 and 45 ms worst in the same warm run, for 9.3 points less top-1. That is
 the trade to revisit if a stutter is ever actually felt — it is recorded here rather than acted on,
 because nothing in the measurement says the p95 budget is breached.
+
+## The memory budget, measured 2026-12-21
+
+The spec's engine budget is "< 30 MB added by the engine", and the earlier figure in this note --
+4 411 KB -- is the *serialised* size, which is not that. `SwipeIndexOnDeviceTest` now measures the
+retained size directly: three collections with a pause between them, a reading, the index read back
+from disk, then the same again.
+
+**A 300 000-word index retains 14.6 MB**, against a budget of 30. The index is the dominant term
+but not the whole engine: the decoder's letter buckets are built lazily on first decode and are not
+in that figure, and `PersonalWords.layered` builds a second list of `base + overlay` entries when
+there are learned words. Both were out of this measurement and are named here rather than guessed
+at.
+
+The number the old report printed in its place was `heap grew by: ~-105 MB`, which is what
+subtracting two raw `totalMemory() - freeMemory()` readings gives when the collector runs in
+between. Same instrument, same place, now settled.
+
+### A fifth run, on a cool phone
+
+| run | 300 000, decode med / p95 / max |
+|---|---|
+| 22:31, 22:34 (before the change) | 3 173 / 12 725 / 32 155 · 3 111 / 12 297 / 43 168 µs |
+| 23:21, 23:25 (after, after an hour of test runs) | 4 883 / 19 283 / 54 812 · 5 076 / 20 935 / 51 814 µs |
+| **09:20 next morning, cold** | **3 247 / 12 104 / 33 779 µs** |
+
+The worst gesture reads 33.8 ms on a phone that has been idle overnight, against 54.8 ms on one an
+hour into instrumented runs -- with the same 631/3 063 words scored in every run. That is the
+thermal reading this note argued for, now with a cold control. **The p95 range across all five runs
+is 12.1–20.9 ms and the worst-gesture range is 32.2–54.8 ms**, against a 50 ms budget.
+
+Recall is unchanged at every cap by the harness's new shared warm-up filter -- 0.6200 / 0.8094 at
+300 000, to four decimals, which is the regression check that the filter altered no measured set.
