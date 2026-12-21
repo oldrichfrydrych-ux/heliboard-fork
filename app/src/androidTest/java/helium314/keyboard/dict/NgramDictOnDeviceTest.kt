@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.dict
+
+import android.content.Context
+import androidx.test.platform.app.InstrumentationRegistry
+import helium314.keyboard.latin.DictionaryFacilitator
+import helium314.keyboard.latin.DictionaryFacilitatorProvider
+import helium314.keyboard.latin.NgramContext
+import helium314.keyboard.latin.NgramContext.WordInfo
+import helium314.keyboard.latin.common.ComposedData
+import helium314.keyboard.latin.common.InputPointers
+import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.dictionary.DictionaryInfoUtils
+import helium314.keyboard.latin.dictionary.ReadOnlyBinaryDictionary
+import helium314.keyboard.latin.makedict.DictIO
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
+import org.junit.Test
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import kotlin.test.assertTrue
+import kotlin.test.assertEquals
+
+/**
+ * Whether a dictionary whose header type is not `main` loads *beside* the locale's existing main
+ * dictionary and is consulted for predictions.
+ *
+ * The whole design of the Czech bigram dictionary rests on this, and until this test ran it was a
+ * code reading only: the type comes from `header.mIdString` rather than from the filename
+ * (`NewDictionaryDialog.kt:73`), `getCachedDictsForLocale` is a bare `listFiles()`
+ * (`DictionaryInfoUtils.kt:117`), `getMainDictsForLocale` keeps one dictionary per distinct type,
+ * and `DictionaryCollection` queries every dictionary it holds
+ * (`DictionaryCollection.java:62`, `:51`). If that chain holds, Olda's hand-added Czech dictionary
+ * keeps doing its job and the new file only adds bigrams. If it does not, the design falls back to
+ * replacing his dictionary, which is a different plan.
+ *
+ * ### Why there is no `Keyboard` here
+ *
+ * `DictionaryFacilitator.getSuggestionResults` needs a `Keyboard` for its proximity info, and
+ * building one outside the IME is a large detour for a value the prediction path never reads --
+ * with no input, the JNI layer calls `Dictionary::getPredictions` and leaves `pInfo` alone
+ * (`com_android_inputmethod_latin_BinaryDictionary.cpp:247`). So the facilitator is asked through
+ * `getNgramProbability`, which goes to the same `DictionaryCollection` and proves the file is in it,
+ * and the prediction path itself is exercised directly against the installed file with a null
+ * proximity handle.
+ *
+ * ### Why the words are nonsense
+ *
+ * `zzahoj`, `zzjak`, `zzco` cannot be in any real dictionary, so a prediction for them can only have
+ * come from the file this test installed. The test checks that first -- before installing anything
+ * -- so a pass cannot be a pre-existing entry wearing this test's clothes.
+ *
+ * Needs `Settings.init` and `loadSettings`: without them `resetDictionaries` throws inside its own
+ * coroutine, no main dictionary is ever built, and every lookup returns in well under a microsecond.
+ * `SwipeContextLookupOnDeviceTest` learned that the expensive way.
+ */
+class NgramDictOnDeviceTest {
+
+    @Test fun aNonMainDictionaryLoadsBesideTheMainOneAndPredicts() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        Settings.init(context)
+        Settings.getInstance().loadSettings(context)
+
+        val locale = czechCacheLocale(context)
+        val cacheDir = File(DictionaryInfoUtils.getCacheDirectoryForLocale(locale, context)!!)
+        val before = cacheDir.listFiles()?.map { it.name }?.toSet().orEmpty()
+
+        // Control: nothing predicts these before the file exists.
+        removeNgramDict(cacheDir)
+        val control = resetCzechDictionaries(context, locale)
+        assertEquals(
+            Dictionary.NOT_A_PROBABILITY, control.getNgramProbability(NgramContext(WordInfo(FIRST)), SECOND),
+            "\"$FIRST $SECOND\" was already known before this test installed anything",
+        )
+
+        val installed = installNgramDict(context, locale, TOY_COMBINED)
+        assertTrue(installed.isFile && installed.length() > 0, "no dictionary was written")
+
+        val after = cacheDir.listFiles()?.map { it.name }?.toSet().orEmpty()
+        assertTrue(
+            after.containsAll(before),
+            "installing removed ${before - after} from $cacheDir -- a non-main type must not clobber anything",
+        )
+
+        val facilitator = resetCzechDictionaries(context, locale)
+        val probability = facilitator.getNgramProbability(NgramContext(WordInfo(FIRST)), SECOND)
+        assertTrue(
+            probability != Dictionary.NOT_A_PROBABILITY,
+            "the main collection does not know \"$FIRST $SECOND\", so the ngram dictionary was not loaded into it",
+        )
+
+        val predictions = predictionsAfter(installed, locale, FIRST)
+        assertTrue(
+            SECOND in predictions && THIRD in predictions,
+            "predictions after \"$FIRST\" were $predictions",
+        )
+
+        writeReport(context, locale, before, probability, predictions)
+    }
+
+    /**
+     * Builds a `.dict` from combined text and puts it in the locale's cache directory under the
+     * type its own header declares, which is how [helium314.keyboard.settings.dialogs.NewDictionaryDialog]
+     * names it.
+     */
+    private fun installNgramDict(context: Context, locale: Locale, combinedText: String): File {
+        val staging = File(context.cacheDir, "ngram-staging.combined")
+        staging.writeText(combinedText)
+        val binary = File(context.cacheDir, "ngram-staging.dict")
+        binary.delete()
+        DictIO.writeBinaryDictionary(binary.absolutePath, DictIO.readCombinedDictionary(staging.absolutePath))
+        val target = File(DictionaryInfoUtils.getCacheDirectoryForLocale(locale, context)!!, NGRAM_DICT_NAME)
+        target.delete()
+        binary.copyTo(target)
+        staging.delete()
+        binary.delete()
+        return target
+    }
+
+    private fun removeNgramDict(cacheDir: File) {
+        File(cacheDir, NGRAM_DICT_NAME).delete()
+    }
+
+    /** The successors the prediction path offers for [word], read straight off the installed file. */
+    private fun predictionsAfter(dictFile: File, locale: Locale, word: String): List<String> {
+        val dict = ReadOnlyBinaryDictionary(
+            dictFile.absolutePath, 0, dictFile.length(), false, locale, NGRAM_TYPE,
+        )
+        try {
+            if (!dict.isValidDictionary) return emptyList()
+            val suggestions = dict.getSuggestions(
+                ComposedData(InputPointers(1), false, ""),
+                NgramContext(WordInfo(word)),
+                0L, // no proximity info: the prediction path never reads it
+                SettingsValuesForSuggestion(false, false),
+                0,
+                1f,
+                floatArrayOf(Dictionary.NOT_A_WEIGHT_OF_LANG_MODEL_VS_SPATIAL_MODEL),
+            )
+            return suggestions.orEmpty().map { it.word }
+        } finally {
+            dict.close()
+        }
+    }
+
+    private fun resetCzechDictionaries(context: Context, locale: Locale): DictionaryFacilitator {
+        val facilitator = DictionaryFacilitatorProvider.getDictionaryFacilitator(false)
+        facilitator.resetDictionaries(
+            context, locale,
+            /* useContactsDict = */ false, /* useAppsDict = */ false,
+            /* usePersonalizedDicts = */ false, /* forceReloadMainDictionary = */ true,
+            /* dictNamePrefix = */ "", /* listener = */ null,
+        )
+        facilitator.waitForLoadingMainDictionaries(30, TimeUnit.SECONDS)
+        return facilitator
+    }
+
+    /**
+     * The Czech locale this phone actually keeps its dictionaries under. The subtype may be `cs` or
+     * `cs_CZ`, and `getCacheDirectoryForLocale` keys the directory on the language tag, so the one
+     * holding dictionaries is the one that matters. Falls back to plain `cs`, which is what a fresh
+     * install would use.
+     */
+    private fun czechCacheLocale(context: Context): Locale =
+        listOf(Locale.forLanguageTag("cs-CZ"), Locale.forLanguageTag("cs")).firstOrNull { locale ->
+            DictionaryInfoUtils.getCacheDirectoryForLocale(locale, context)
+                ?.let { File(it).listFiles()?.any { f -> f.name.endsWith(".dict") } } == true
+        } ?: Locale.forLanguageTag("cs")
+
+    private fun writeReport(
+        context: Context, locale: Locale, before: Set<String>, probability: Int, predictions: List<String>,
+    ) {
+        val report = buildString {
+            appendLine("# On-device check: a non-main dictionary beside the main one")
+            appendLine("locale used: ${locale.toLanguageTag()}")
+            appendLine("dictionaries present before install: ${before.sorted()}")
+            appendLine("main dictionary among them: ${before.any { it.startsWith("main") }}")
+            appendLine("ngram probability for \"$FIRST $SECOND\": $probability")
+            appendLine("predictions after \"$FIRST\": $predictions")
+        }
+        val dir = context.getExternalFilesDir(null) ?: context.filesDir
+        File(dir, "ngram-dict-report.txt").writeText(report)
+    }
+
+    private companion object {
+        const val NGRAM_TYPE = "ngram"
+        const val NGRAM_DICT_NAME = "${NGRAM_TYPE}_${DictionaryInfoUtils.USER_DICTIONARY_SUFFIX}"
+
+        // Nonsense on purpose: no real dictionary can contain these, so a hit proves provenance.
+        const val FIRST = "zzahoj"
+        const val SECOND = "zzjak"
+        const val THIRD = "zzco"
+
+        /**
+         * One space before `word=`, two before `bigram=`; the fixture at
+         * `app/src/test/resources/somelist.combined` is the reference for this format. The `f`
+         * values here are deliberately unremarkable -- what they mean once the encoder discretizes
+         * them is Task 2's question, not this one's.
+         */
+        val TOY_COMBINED = """
+            dictionary=ngram:cs,locale=cs,description=toy ngram dictionary,date=1766275200,version=1
+             word=$FIRST,f=100
+              bigram=$SECOND,f=10
+              bigram=$THIRD,f=10
+             word=$SECOND,f=100
+             word=$THIRD,f=100
+        """.trimIndent() + "\n"
+    }
+}
