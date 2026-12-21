@@ -30,19 +30,34 @@ object CombinedEmitter {
 
     fun emit(counts: Counts, topK: Int, minUnigramCount: Long, unigramF: Int, out: Writer) {
         val words = counts.unigrams.filterValues { it >= minUnigramCount }
+
+        // Work out the pairs first, because the wordlist follows from them rather than the other way
+        // round. Every word written here is a word the keyboard starts believing in, and a word it
+        // believes in is a word it stops correcting, so the file carries the words the pairs need
+        // and no others. A 3.9 GB subtitle half puts plenty of foreign debris over any sane
+        // threshold, and none of it belongs in a Czech dictionary.
+        val kept: Map<String, List<Pair<String, Long>>> = words.keys.asSequence()
+            .mapNotNull { word ->
+                val successors = counts.bigrams[word].orEmpty()
+                    .filterKeys { it in words }
+                    .entries
+                    // By count, then by word, so the same corpus always emits the same file.
+                    .sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key })
+                    .take(topK)
+                    .map { it.key to it.value }
+                if (successors.isEmpty()) null else word to successors
+            }
+            .toMap()
+        val participating = (kept.keys + kept.values.flatten().map { it.first }).toSortedSet()
+
         val date = System.currentTimeMillis() / 1000
         out.write(
             "dictionary=$TYPE:cs,locale=cs,description=$DESCRIPTION,date=$date,version=1\n"
         )
-        for (word in words.keys.sorted()) {
+        for (word in participating) {
             out.write(" word=$word,f=$unigramF\n")
-            val successors = counts.bigrams[word].orEmpty()
-                .filterKeys { it in words }
-                .entries
-                // By count, then by word, so the same corpus always emits the same file.
-                .sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key })
-                .take(topK)
-            val strongest = successors.firstOrNull()?.value ?: continue
+            val successors = kept[word] ?: continue
+            val strongest = successors.first().second
             for ((successor, count) in successors) {
                 out.write("  bigram=$successor,f=${bigramF(count, strongest, unigramF)}\n")
             }

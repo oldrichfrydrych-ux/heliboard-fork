@@ -67,6 +67,20 @@ class CombinedEmitterTest {
         assertTrue("vim" !in words, "a word under the threshold survived")
     }
 
+    @Test fun aWordInNoKeptPairIsNotEmitted() {
+        // Every word in this file is a word the keyboard starts believing in, and a word it believes
+        // in is a word it stops correcting. The format needs a word=  line for each bigram's target
+        // and nothing else, so a word that neither leads nor follows has no business being here.
+        // Measured against the real corpus: a 3.9 GB subtitle half puts AA, Freund and Strawberry
+        // over any sane threshold, and none of them is in a pair worth keeping.
+        val counts = Counts(
+            unigrams = mapOf("ja" to 100L, "nevim" to 90L, "Strawberry" to 80L),
+            bigrams = mapOf("ja" to mapOf("nevim" to 500L)),
+        )
+        val words = wordsIn(emit(counts)).toSet()
+        assertEquals(setOf("ja", "nevim"), words, "kept $words")
+    }
+
     @Test fun unigramsGetTheConservativeProbability() {
         val text = emit(fiveSuccessors, unigramF = 3)
         val fs = Regex("^ word=[^,]+,f=(\\d+)$", RegexOption.MULTILINE).findAll(text)
