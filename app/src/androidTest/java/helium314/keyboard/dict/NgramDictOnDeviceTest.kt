@@ -100,30 +100,97 @@ class NgramDictOnDeviceTest {
     }
 
     /**
+     * What a bigram's `f=` actually buys, measured rather than assumed.
+     *
+     * These build into the app's own cache directory and are read straight back: the question is
+     * what `Ver2DictEncoder` does with the number, and
+     * [aNonMainDictionaryLoadsBesideTheMainOneAndPredicts] already pinned the facilitator.
+     */
+    @Test fun bigramRankingFollowsTheAbsoluteFrequency() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dict = buildDict(context, "ranking", RANKING_COMBINED)
+        val ordered = predictionsAfter(dict, Locale.forLanguageTag("cs"), FIRST)
+        assertEquals(listOf("zztri", "zzdva", "zzjedna"), ordered, "f=240, f=120, f=20 should rank in that order")
+    }
+
+    @Test fun aLowUnigramProbabilityStillCarriesItsBigrams() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dict = buildDict(context, "lowunigram", LOW_UNIGRAM_COMBINED)
+        assertTrue("zztri" in predictionsAfter(dict, Locale.forLanguageTag("cs"), FIRST))
+    }
+
+    /**
+     * A prediction's score is anchored on its **target word's own unigram**, not on the strength of
+     * the bigram. `probability = unigram + (step + 1) * (255 - unigram) / 16.5`
+     * (`probability_utils.h:41`), so a word with a high unigram and no bigram preference at all
+     * outranks a low-unigram word with a strong one.
+     *
+     * `zzdva` has unigram 200 and bigram 200: `makeBigramFlags` keeps `frequency = bigramFrequency`
+     * only while `unigramFrequency <= bigramFrequency`, and the step then discretizes to 0
+     * (`BinaryDictEncoderUtils.java:556`, `:597`) -- yet it still scores about 203. `zzjedna` has
+     * unigram 1 and bigram 100, which is step 5, and scores about 93.
+     *
+     * **What that means for the pipeline:** a low unigram buys the full 16 steps of separation
+     * between our own successors, which is what matters while ours are the only Czech bigrams. It
+     * also puts a ceiling under them relative to any *other* dictionary's words -- which is the
+     * mechanism behind the spec's worry that English predictions may crowd the Czech ones in the
+     * bilingual layout, since the prediction path applies no locale weighting.
+     */
+    @Test fun aPredictionsScoreIsAnchoredOnItsTargetsUnigram() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dict = buildDict(context, "anchored", ANCHORED_COMBINED)
+        val scores = predictionScores(dict, Locale.forLanguageTag("cs"), FIRST).toMap()
+        assertTrue(
+            scores.getValue("zzdva") > scores.getValue("zzjedna"),
+            "expected the high-unigram word to win on its unigram alone, got $scores",
+        )
+    }
+
+    /**
      * Builds a `.dict` from combined text and puts it in the locale's cache directory under the
      * type its own header declares, which is how [helium314.keyboard.settings.dialogs.NewDictionaryDialog]
      * names it.
      */
     private fun installNgramDict(context: Context, locale: Locale, combinedText: String): File {
-        val staging = File(context.cacheDir, "ngram-staging.combined")
-        staging.writeText(combinedText)
-        val binary = File(context.cacheDir, "ngram-staging.dict")
-        binary.delete()
-        DictIO.writeBinaryDictionary(binary.absolutePath, DictIO.readCombinedDictionary(staging.absolutePath))
+        val binary = buildDict(context, "ngram-staging", combinedText)
         val target = File(DictionaryInfoUtils.getCacheDirectoryForLocale(locale, context)!!, NGRAM_DICT_NAME)
         target.delete()
         binary.copyTo(target)
-        staging.delete()
         binary.delete()
         return target
+    }
+
+    /** Builds a `.dict` from combined text in the app's cache directory and leaves it there. */
+    private fun buildDict(context: Context, name: String, combinedText: String): File {
+        val staging = File(context.cacheDir, "$name.combined")
+        staging.writeText(combinedText)
+        val binary = File(context.cacheDir, "$name.dict")
+        binary.delete()
+        DictIO.writeBinaryDictionary(binary.absolutePath, DictIO.readCombinedDictionary(staging.absolutePath))
+        staging.delete()
+        return binary
     }
 
     private fun removeNgramDict(cacheDir: File) {
         File(cacheDir, NGRAM_DICT_NAME).delete()
     }
 
-    /** The successors the prediction path offers for [word], read straight off the installed file. */
-    private fun predictionsAfter(dictFile: File, locale: Locale, word: String): List<String> {
+    /**
+     * The successors the prediction path offers for [word], strongest first.
+     *
+     * **The dictionary hands them back weakest first.** `SuggestionResults::outputSuggestions`
+     * pops a priority queue whose top is the lowest score and writes them out in pop order
+     * (`suggestion_results.cpp:28`), so the raw array is ascending. Nothing downstream depends on
+     * that -- `DictionaryFacilitatorImpl` pours the results into a score-ordered `TreeSet` -- but a
+     * test that reads the array directly has to sort, or it measures the container instead of the
+     * dictionary. The first run of [bigramRankingFollowsTheAbsoluteFrequency] measured the
+     * container.
+     */
+    private fun predictionsAfter(dictFile: File, locale: Locale, word: String): List<String> =
+        predictionScores(dictFile, locale, word).map { it.first }
+
+    /** [predictionsAfter] with the scores, strongest first. */
+    private fun predictionScores(dictFile: File, locale: Locale, word: String): List<Pair<String, Int>> {
         val dict = ReadOnlyBinaryDictionary(
             dictFile.absolutePath, 0, dictFile.length(), false, locale, NGRAM_TYPE,
         )
@@ -138,7 +205,9 @@ class NgramDictOnDeviceTest {
                 1f,
                 floatArrayOf(Dictionary.NOT_A_WEIGHT_OF_LANG_MODEL_VS_SPATIAL_MODEL),
             )
-            return suggestions.orEmpty().map { it.word }
+            return suggestions.orEmpty()
+                .map { it.word to it.score }
+                .sortedByDescending { it.second }
         } finally {
             dict.close()
         }
@@ -206,5 +275,36 @@ class NgramDictOnDeviceTest {
              word=$SECOND,f=100
              word=$THIRD,f=100
         """.trimIndent() + "\n"
+
+        private fun combined(vararg lines: String) =
+            "dictionary=ngram:cs,locale=cs,description=fixture,date=1766275200,version=1\n" +
+                lines.joinToString("\n") + "\n"
+
+        /** Three successors of one word, spread across the frequency range, all with unigram f=1. */
+        val RANKING_COMBINED = combined(
+            " word=$FIRST,f=1",
+            "  bigram=zztri,f=240",
+            "  bigram=zzdva,f=120",
+            "  bigram=zzjedna,f=20",
+            " word=zzjedna,f=1",
+            " word=zzdva,f=1",
+            " word=zztri,f=1",
+        )
+
+        /** The conservative-wordlist case: the lowest unigram the pipeline would ever write. */
+        val LOW_UNIGRAM_COMBINED = combined(
+            " word=$FIRST,f=1",
+            "  bigram=zztri,f=15",
+            " word=zztri,f=1",
+        )
+
+        /** A high-unigram target with no bigram preference, against a low-unigram one with plenty. */
+        val ANCHORED_COMBINED = combined(
+            " word=$FIRST,f=1",
+            "  bigram=zzdva,f=200",
+            "  bigram=zzjedna,f=100",
+            " word=zzdva,f=200",
+            " word=zzjedna,f=1",
+        )
     }
 }
