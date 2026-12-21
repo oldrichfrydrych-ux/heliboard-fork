@@ -569,4 +569,15 @@
         <item quantity="many">Vybráno aplikací: %d</item>
         <item quantity="other">Vybráno aplikací: %d</item>
     </plurals>
+
+    <!-- Tactus: settings home screen sections and their group headings -->
+    <string name="settings_section_suggestions">Návrhy a oprava</string>
+    <string name="settings_section_theme">Vzhled a motivy</string>
+    <string name="settings_section_keys">Klávesy a lišta</string>
+    <string name="settings_section_feedback">Hmat a zvuk</string>
+    <string name="settings_section_clipboard">Schránka</string>
+    <string name="settings_group_typing">Psaní</string>
+    <string name="settings_group_look">Vzhled</string>
+    <string name="settings_group_behaviour">Chování</string>
+    <string name="settings_group_system">Systém</string>
 </resources>

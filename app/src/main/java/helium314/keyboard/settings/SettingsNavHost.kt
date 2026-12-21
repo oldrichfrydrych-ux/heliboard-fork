@@ -186,6 +186,16 @@ object SettingsDestination {
     const val Dictionaries = "dictionaries"
     const val Expander = "expander"
     const val Theming = "theming"
+
+    /**
+     * Tactus: the three screens the sections home screen needs that upstream has no route for.
+     * [Feedback] and [Clipboard] are two thirds of what upstream called "Preferences"; the
+     * remaining third moved into [Toolbar]. [AppThemes] is per-app theming, which used to be a
+     * dialog inside the theme editor and so could not be reached by search.
+     */
+    const val Feedback = "feedback"
+    const val Clipboard = "clipboard"
+    const val AppThemes = "app_themes"
     val navTarget = MutableStateFlow(Settings)
 
     private val navScope = CoroutineScope(Dispatchers.Default)

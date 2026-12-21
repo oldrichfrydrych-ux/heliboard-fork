@@ -1,0 +1,30 @@
+<!--
+    SPDX-License-Identifier: GPL-3.0-only
+    Tactus: original geometric section icon, drawn for this fork.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:strokeColor="@color/foreground"
+        android:strokeWidth="60"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M190,390 L770,390"/>
+    <path
+        android:strokeColor="@color/foreground"
+        android:strokeWidth="60"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M190,610 L770,610"/>
+    <path
+        android:fillColor="@color/foreground"
+        android:pathData="M620,390 m-78,0 a78,78 0 1,0 156,0 a78,78 0 1,0 -156,0"/>
+    <path
+        android:fillColor="@color/foreground"
+        android:pathData="M340,610 m-78,0 a78,78 0 1,0 156,0 a78,78 0 1,0 -156,0"/>
+</vector>

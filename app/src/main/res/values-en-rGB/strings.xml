@@ -288,4 +288,15 @@
     <string name="theming_per_app_none">None</string>
     <!-- Marks a row whose app is no longer installed, or has no launcher icon. -->
     <string name="theming_per_app_not_installed">Not installed</string>
+
+    <!-- Tactus: settings home screen sections and their group headings -->
+    <string name="settings_section_suggestions">Suggestions and correction</string>
+    <string name="settings_section_theme">Appearance and themes</string>
+    <string name="settings_section_keys">Keys and toolbar</string>
+    <string name="settings_section_feedback">Touch and sound</string>
+    <string name="settings_section_clipboard">Clipboard</string>
+    <string name="settings_group_typing">values/strings.xml</string>
+    <string name="settings_group_look">Appearance</string>
+    <string name="settings_group_behaviour">Behaviour</string>
+    <string name="settings_group_system">System</string>
 </resources>
