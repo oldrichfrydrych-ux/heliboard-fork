@@ -70,13 +70,13 @@ fun SettingsNavHost(
         if (!navController.popBackStack()) onClickBack()
     }
 
-    // Tactus: the group colour of the section the user is inside, which SearchScreen reads to draw
+    // Tactus: the colour of the section the user is inside, which SearchScreen reads to draw
     // a thin bar under the title. Taken from the live route rather than threaded through twenty
     // screens. Null on every route that is not one of the ten sections, and there it draws nothing
     // -- which is also what the expander-as-start-destination path gets.
     val route = navController.currentBackStackEntryAsState().value?.destination?.route
     val accent = SettingsSections.all.firstOrNull { it.route == route }
-        ?.let { accentFor(it.group, MaterialTheme.colorScheme) }
+        ?.let { accentFor(it, MaterialTheme.colorScheme) }
     CompositionLocalProvider(LocalSectionAccent provides accent) {
     NavHost(
         navController = navController,

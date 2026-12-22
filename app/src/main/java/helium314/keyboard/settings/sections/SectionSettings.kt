@@ -87,7 +87,7 @@ fun createReparentedSettings(context: Context) = listOfNotNull(
  */
 fun createSectionSettings(context: Context) = SettingsSections.all.map { section ->
     Setting(context, section.settingKey, section.titleRes) {
-        val accent = accentFor(section.group, MaterialTheme.colorScheme)
+        val accent = accentFor(section, MaterialTheme.colorScheme)
         Preference(
             name = it.title,
             // Read here rather than taken from Setting.description, which is a @StringRes fixed

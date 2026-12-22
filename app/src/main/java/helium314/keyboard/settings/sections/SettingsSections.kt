@@ -43,6 +43,21 @@ data class SettingsSection(
     @StringRes val titleRes: Int,
     @DrawableRes val iconRes: Int,
     val group: SettingsGroup,
+    /**
+     * How far round the colour wheel this section's accent sits from the theme's primary, in
+     * degrees.
+     *
+     * Written out per section rather than computed from the position in [SettingsSections.all],
+     * because a colour computed from a position is a colour that changes when the list is
+     * reordered: inserting one section would repaint every section below it, and a section moved
+     * to another group would hand its colour to whatever took its place. The shift belongs to the
+     * section, so it travels with it.
+     *
+     * The ten are 36 degrees apart in display order, which has a second effect worth keeping: the
+     * sections of one group land on neighbouring hues, so a group still reads as a colour family
+     * while its rows are told apart.
+     */
+    val hueShift: Float,
 ) {
     /**
      * The key this section is registered under in `SettingsContainer`, so the search box can offer
@@ -69,60 +84,70 @@ object SettingsSections {
             R.string.language_and_layouts_title,
             R.drawable.ic_section_languages,
             SettingsGroup.TYPING,
+            0f,
         ),
         SettingsSection(
             SettingsDestination.TextCorrection,
             R.string.settings_section_suggestions,
             R.drawable.ic_section_suggestions,
             SettingsGroup.TYPING,
+            36f,
         ),
         SettingsSection(
             SettingsDestination.GestureTyping,
             R.string.settings_screen_gesture,
             R.drawable.ic_section_glide,
             SettingsGroup.TYPING,
+            72f,
         ),
         SettingsSection(
             SettingsDestination.Appearance,
             R.string.settings_section_theme,
             R.drawable.ic_section_theme,
             SettingsGroup.LOOK,
+            108f,
         ),
         SettingsSection(
             SettingsDestination.Toolbar,
             R.string.settings_section_keys,
             R.drawable.ic_section_keys,
             SettingsGroup.LOOK,
+            144f,
         ),
         SettingsSection(
             SettingsDestination.Feedback,
             R.string.settings_section_feedback,
             R.drawable.ic_section_feedback,
             SettingsGroup.BEHAVIOUR,
+            180f,
         ),
         SettingsSection(
             SettingsDestination.Clipboard,
             R.string.settings_section_clipboard,
             R.drawable.ic_section_clipboard,
             SettingsGroup.BEHAVIOUR,
+            216f,
         ),
         SettingsSection(
             SettingsDestination.Expander,
             R.string.settings_screen_expander,
             R.drawable.ic_section_expander,
             SettingsGroup.BEHAVIOUR,
+            252f,
         ),
         SettingsSection(
             SettingsDestination.Advanced,
             R.string.settings_screen_advanced,
             R.drawable.ic_section_advanced,
             SettingsGroup.SYSTEM,
+            288f,
         ),
         SettingsSection(
             SettingsDestination.About,
             R.string.settings_screen_about,
             R.drawable.ic_section_about,
             SettingsGroup.SYSTEM,
+            324f,
         ),
     )
 }
