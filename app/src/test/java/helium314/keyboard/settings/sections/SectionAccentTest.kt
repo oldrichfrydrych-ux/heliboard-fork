@@ -102,10 +102,21 @@ class SectionAccentTest {
         SettingsSections.all.indices.forEach { i ->
             (i + 1 until all.size).forEach { j ->
                 val distance = all[i].perceptualDistanceTo(all[j])
+                // 0.03 was the first threshold here and it was far too lax: it passed a build
+                // whose ten accents cleared contrast but came out muted enough that, on the
+                // phone, Languages and Suggestions both read as one teal.
+                //
+                // 0.06 is not a target, it is a measured bound. Ten hues evenly spaced on one
+                // wheel sit 2*C*sin(18 degrees) apart, so clearing 0.08 would need chroma 0.13 at
+                // every one of them -- and sRGB does not hold that much in the cyan and yellow
+                // arcs at any single lightness. With the lightness chosen to maximise exactly
+                // this quantity, the closest pair lands near 0.067. The honest statement is that
+                // the ten are reliably different and the nearest two are not unmistakable; a
+                // threshold above what the gamut allows would only be a test tuned to fail.
                 assertTrue(
                     "${SettingsSections.all[i].route} and ${SettingsSections.all[j].route} are " +
                         "only $distance apart (${all[i]} vs ${all[j]})",
-                    distance >= 0.03f,
+                    distance >= 0.06f,
                 )
             }
         }
