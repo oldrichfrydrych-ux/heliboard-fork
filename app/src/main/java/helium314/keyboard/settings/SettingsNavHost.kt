@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings
 
+import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.tween
+import androidx.activity.BackEventCompat
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
@@ -14,6 +16,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -89,22 +93,38 @@ fun SettingsNavHost(
         if (!navController.popBackStack()) onClickBack()
     }
 
-    // Tactus: the colour of the section the user is inside, which SearchScreen reads to draw
-    // a thin bar under the title. Taken from the live route rather than threaded through twenty
-    // screens. Null on every route that is not one of the ten sections, and there it draws nothing
-    // -- which is also what the expander-as-start-destination path gets.
+    // Tactus: the live route, read here only for the navigation guard at the foot of this
+    // function. The section accent is NOT taken from here -- see `section` below for why.
     val route = navController.currentBackStackEntryAsState().value?.destination?.route
-    val accent = SettingsSections.all.firstOrNull { it.route == route }
-        ?.let { accentFor(it, MaterialTheme.colorScheme) }
-    CompositionLocalProvider(LocalSectionAccent provides accent) {
+
+    /**
+     * A destination that carries its own section accent, if it is one of the ten.
+     *
+     * The accent used to be provided once around the whole NavHost from the live route, which
+     * meant both screens inside a transition read one value: the bar under the title changed
+     * colour a whole transition early, in both directions. Invisible while the leaving screen
+     * slid off, obvious once it started receding in place instead.
+     *
+     * Each destination provides its own, from the entry it is actually drawing, so the colour
+     * belongs to the screen and travels out with it. Null for the many destinations that are not
+     * sections -- a dictionary, a subtype, a colour picker -- and there the bar draws nothing.
+     */
+    fun NavGraphBuilder.screen(
+        route: String,
+        content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+    ) = composable(route) { entry ->
+        val accent = SettingsSections.all.firstOrNull { it.route == entry.destination.route }
+            ?.let { accentFor(it, MaterialTheme.colorScheme) }
+        CompositionLocalProvider(LocalSectionAccent provides accent) { content(entry) }
+    }
+
     NavHost(
         navController = navController,
         startDestination = startDestination ?: SettingsDestination.Settings,
-        // Tactus: the Material forward/backward pattern rather than four flat slides, so that a
-        // back gesture reveals the screen you came from instead of sliding a blank one in beside
-        // it. navigation-compose seeks popEnter and popExit from the gesture's own progress, so
-        // these are what the drag scrubs: the screen under the finger slides away while the one
-        // behind grows back from 92% and brightens, and letting go halfway runs it backwards.
+        // Tactus: the Material forward/backward pattern rather than four flat slides, so that
+        // going back reveals the screen you came from instead of sliding a blank one in beside it.
+        // The screen you leave recedes to 92% and dims; coming back it grows and brightens again,
+        // while the moving screen slides.
         //
         // The two moving screens slide without fading. They are the ones under the finger, and a
         // slide plus a fade reads as washy rather than soft.
@@ -117,90 +137,109 @@ fun SettingsNavHost(
             scaleIn(animationSpec = recede, initialScale = RECEDED_SCALE) +
                 fadeIn(animationSpec = recede, initialAlpha = RECEDED_ALPHA)
         },
-        popExitTransition = { slideOutHorizontally(targetOffsetX = { +it * dir }, animationSpec = animation) }
+        popExitTransition = { slideOutHorizontally(targetOffsetX = { +it * dir }, animationSpec = animation) },
+        // Tactus: and the same pair again for the gesture, which does NOT go through the two
+        // above. navigation-compose branches on `inPredictiveBack` BEFORE it looks at `isPop`
+        // (NavHost.kt:869 and :887 in 2.10.2), so a drag runs predictivePopEnter/Exit and the
+        // four transitions above are only ever seen on a pop that is not a gesture: the toolbar
+        // arrow, three-button back, and a handset that delivers no progress. Leaving these unset
+        // left the gesture on the library's own defaults -- fade in, shrink the leaving screen to
+        // 70%, no slide -- so the whole change was invisible on the one path it was written for.
+        //
+        // These are what the drag scrubs: the library seeks them from the gesture's own progress,
+        // so letting go halfway runs them backwards.
+        predictivePopEnterTransition = {
+            scaleIn(animationSpec = recede, initialScale = RECEDED_SCALE) +
+                fadeIn(animationSpec = recede, initialAlpha = RECEDED_ALPHA)
+        },
+        predictivePopExitTransition = { edge ->
+            // Push the leaving screen towards the edge the finger came from, which is what the
+            // hand expects and is finer-grained than the layout direction `dir` carries.
+            val away = if (edge == BackEventCompat.EDGE_RIGHT) -1 else +1
+            slideOutHorizontally(targetOffsetX = { it * away }, animationSpec = animation)
+        }
     ) {
-        composable(SettingsDestination.Settings) {
+        screen(SettingsDestination.Settings) {
             SectionsHomeScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.About) {
+        screen(SettingsDestination.About) {
             AboutScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.TextCorrection) {
+        screen(SettingsDestination.TextCorrection) {
             TextCorrectionScreen(onClickBack = ::goBack)
         }
         // Tactus: two thirds of what upstream called "Preferences", on screens whose names say
         // what is on them. The third is on the toolbar screen, with the other keys.
         // Tactus: per-app themes, which used to be a dialog inside the theme editor.
-        composable(SettingsDestination.AppThemes) {
+        screen(SettingsDestination.AppThemes) {
             AppThemesScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.Feedback) {
+        screen(SettingsDestination.Feedback) {
             FeedbackScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.Clipboard) {
+        screen(SettingsDestination.Clipboard) {
             ClipboardScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.Toolbar) {
+        screen(SettingsDestination.Toolbar) {
             ToolbarScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.GestureTyping) {
+        screen(SettingsDestination.GestureTyping) {
             GestureTypingScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.DataGathering) {
+        screen(SettingsDestination.DataGathering) {
             GestureDataScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.DataReview) {
+        screen(SettingsDestination.DataReview) {
             ReviewScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.Advanced) {
+        screen(SettingsDestination.Advanced) {
             AdvancedSettingsScreen(onClickBack = ::goBack)
         }
         // Tactus: the local typing statistics (F2).
-        composable(SettingsDestination.TypingStats) {
+        screen(SettingsDestination.TypingStats) {
             TypingStatsScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.Debug) {
+        screen(SettingsDestination.Debug) {
             DebugScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.Appearance) {
+        screen(SettingsDestination.Appearance) {
             AppearanceScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.PersonalDictionary + "{locale}") {
+        screen(SettingsDestination.PersonalDictionary + "{locale}") {
             val locale = it.arguments?.getString("locale")?.takeIf { loc -> loc.isNotBlank() }?.constructLocale()
             PersonalDictionaryScreen(
                 onClickBack = ::goBack,
                 locale = locale
             )
         }
-        composable(SettingsDestination.PersonalDictionaries) {
+        screen(SettingsDestination.PersonalDictionaries) {
             PersonalDictionariesScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.Languages) {
+        screen(SettingsDestination.Languages) {
             LanguageScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.Dictionaries) {
+        screen(SettingsDestination.Dictionaries) {
             DictionaryScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.Expander) {
+        screen(SettingsDestination.Expander) {
             ExpanderScreen(onClickBack = ::goBack, newSnippetText = newSnippetText)
         }
-        composable(SettingsDestination.Theming) {
+        screen(SettingsDestination.Theming) {
             ThemeEditorScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.Layouts) {
+        screen(SettingsDestination.Layouts) {
             SecondaryLayoutScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.Colors + "{theme}") {
+        screen(SettingsDestination.Colors + "{theme}") {
             ColorsScreen(isNight = false, theme = it.arguments?.getString("theme"), onClickBack = ::goBack)
         }
-        composable(SettingsDestination.ColorsNight + "{theme}") {
+        screen(SettingsDestination.ColorsNight + "{theme}") {
             ColorsScreen(isNight = true, theme = it.arguments?.getString("theme"), onClickBack = ::goBack)
         }
-        composable(SettingsDestination.Subtype + "{subtype}") {
+        screen(SettingsDestination.Subtype + "{subtype}") {
             SubtypeScreen(initialSubtype = it.arguments?.getString("subtype")!!.toSettingsSubtype(), onClickBack = ::goBack)
         }
     }
-    } // CompositionLocalProvider(LocalSectionAccent)
     // Tactus: upstream left the second half of this condition commented out, because reading the
     // back stack here would have been another recomposition trigger and nothing in this scope
     // observed navigation. The accent above observes it now, so without the guard a single

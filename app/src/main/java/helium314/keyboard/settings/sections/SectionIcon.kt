@@ -15,11 +15,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 
 /**
- * A section's icon in its group's colour.
+ * A section's icon in its own colour.
  *
- * The tinted circle is the one place the group colour does any work on the home screen: it is what
- * lets a row be recognised before it is read, which is the whole answer to thirteen rows that
- * differed in nothing but their text.
+ * The colour used to be the group's, four of them across ten rows, which left the three rows of a
+ * group looking identical; it is now the section's, from [accentFor]. The tinted circle is the one
+ * place that colour does any work on the home screen: it is what lets a row be recognised before
+ * it is read, which is the whole answer to thirteen rows that differed in nothing but their text.
+ *
+ * The tint is drawn at full opacity and the circle behind it at 12%, so the colour has to clear
+ * contrast against the container on its own -- which is why [accentFor] chooses it against that
+ * surface rather than simply rotating the theme's primary.
  *
  * The icon is tinted rather than drawn in colour, so the ten drawables stay one monochrome set and
  * regrouping a section is a one-line change rather than a redraw.

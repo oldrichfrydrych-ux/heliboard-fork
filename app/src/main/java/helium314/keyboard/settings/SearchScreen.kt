@@ -252,11 +252,12 @@ fun <T: Any?> SearchScreen(
                             focusedContainerColor = MaterialTheme.colorScheme.surface
                         )
                     )
-                    // Tactus: the group's colour, carried down from the section the user came
-                    // through, so a screen says which part of the settings it belongs to without
-                    // repeating it in words. Null on every path that does not go through the
-                    // sections home screen -- the expander screen opened straight from the
-                    // keyboard's clipboard hand-over, for one -- and there it draws nothing.
+                    // Tactus: the section's own colour, provided by the destination this screen is
+                    // drawn in, so a screen says which part of the settings it belongs to without
+                    // repeating it in words. Per destination and not per NavHost, so that during a
+                    // transition each of the two screens keeps its own and the bar does not change
+                    // colour before the screen does. Null on every destination that is not one of
+                    // the ten sections, and there it draws nothing.
                     LocalSectionAccent.current?.let { accent ->
                         Box(
                             Modifier
