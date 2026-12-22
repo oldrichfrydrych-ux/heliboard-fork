@@ -15,6 +15,7 @@ import helium314.keyboard.latin.dictionary.ReadOnlyBinaryDictionary
 import helium314.keyboard.latin.makedict.DictIO
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
+import org.junit.After
 import org.junit.Test
 import java.io.File
 import java.util.Locale
@@ -57,6 +58,9 @@ import kotlin.test.assertEquals
  */
 class NgramDictOnDeviceTest {
 
+    private var stashed: File? = null
+    private var stashedDir: File? = null
+
     @Test fun aNonMainDictionaryLoadsBesideTheMainOneAndPredicts() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         Settings.init(context)
@@ -66,7 +70,9 @@ class NgramDictOnDeviceTest {
         val cacheDir = File(DictionaryInfoUtils.getCacheDirectoryForLocale(locale, context)!!)
         val before = cacheDir.listFiles()?.map { it.name }?.toSet().orEmpty()
 
-        // Control: nothing predicts these before the file exists.
+        // Control: nothing predicts these before the file exists. The control phase deletes whatever
+        // ngram dictionary is installed, and this phone's is the real Czech one -- put it back.
+        stashNgramDict(cacheDir)
         removeNgramDict(cacheDir)
         val control = resetCzechDictionaries(context, locale)
         assertEquals(
@@ -173,6 +179,34 @@ class NgramDictOnDeviceTest {
 
     private fun removeNgramDict(cacheDir: File) {
         File(cacheDir, NGRAM_DICT_NAME).delete()
+    }
+
+    /**
+     * Copies the installed ngram dictionary aside, if there is one, so [restoreNgramDict] can put it
+     * back. Without this the test replaces the phone's real Czech next-word dictionary with a
+     * three-word toy and every assertion still passes -- Czech predictions would simply be empty
+     * again, which is the symptom the dictionary exists to fix.
+     */
+    private fun stashNgramDict(cacheDir: File) {
+        stashedDir = cacheDir
+        val live = File(cacheDir, NGRAM_DICT_NAME)
+        stashed = if (live.isFile) {
+            File(cacheDir, "$NGRAM_DICT_NAME.stashed").also { live.copyTo(it, overwrite = true) }
+        } else {
+            null
+        }
+    }
+
+    @After fun restoreNgramDict() {
+        val cacheDir = stashedDir ?: return
+        val live = File(cacheDir, NGRAM_DICT_NAME)
+        live.delete()
+        stashed?.let { backup ->
+            backup.copyTo(live, overwrite = true)
+            backup.delete()
+        }
+        stashed = null
+        stashedDir = null
     }
 
     /**

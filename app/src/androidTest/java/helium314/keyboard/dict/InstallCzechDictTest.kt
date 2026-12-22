@@ -13,6 +13,7 @@ import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.dictionary.DictionaryFactory
 import helium314.keyboard.latin.dictionary.DictionaryInfoUtils
 import helium314.keyboard.latin.dictionary.ReadOnlyBinaryDictionary
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
 import org.junit.Assume
 import org.junit.Test
@@ -40,6 +41,12 @@ class InstallCzechDictTest {
 
     @Test fun theRealDictionaryInstallsAndPredictsCzech() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        // Without these, resetDictionaries throws inside its own coroutine and no main dictionary is
+        // ever built, so every lookup answers NOT_A_PROBABILITY and looks exactly like a genuine
+        // miss. NgramDictOnDeviceTest's KDoc says so; leaving them out here cost a wrong finding.
+        Settings.init(context)
+        Settings.getInstance().loadSettings(context)
+
         val staged = File(context.getExternalFilesDir(null), STAGED)
         Assume.assumeTrue(
             "push the built dictionary to ${staged.absolutePath} first",
@@ -76,7 +83,19 @@ class InstallCzechDictTest {
             predictionsAfter(target, locale, first).take(5)
         }
 
-        writeReport(context, locale, target, before, after, loadedTypes, probed, offered)
+        // Words that are Czech and English at once. Dictionary::getPredictions applies no locale
+        // weighting and our words sit at unigram f=1, so English successors anchored on real
+        // frequencies could outrank ours. Recorded rather than asserted: this reads one locale's
+        // dictionaries, so it shows what Czech offers, not yet how it ranks against English.
+        val shared = SHARED_WITH_ENGLISH.associateWith { word ->
+            val successors = predictionsAfter(target, locale, word).take(3)
+            val top = successors.firstOrNull()
+            successors to top?.let {
+                facilitator.getNgramProbability(NgramContext(WordInfo(word)), it)
+            }
+        }
+
+        writeReport(context, locale, target, before, after, loadedTypes, probed, offered, shared)
 
         assertTrue(
             NGRAM_TYPE in loadedTypes,
@@ -139,6 +158,7 @@ class InstallCzechDictTest {
         loadedTypes: List<String>,
         probed: Map<Pair<String, String>, Int>,
         offered: Map<String, List<String>>,
+        shared: Map<String, Pair<List<String>, Int?>>,
     ) {
         val report = buildString {
             appendLine("# The real Czech next-word dictionary, on the phone")
@@ -155,6 +175,11 @@ class InstallCzechDictTest {
             appendLine()
             appendLine("## what the strip would offer")
             offered.forEach { (word, successors) -> appendLine("  $word: $successors") }
+            appendLine()
+            appendLine("## words Czech shares with English (Czech side only -- see the note)")
+            shared.forEach { (word, pair) ->
+                appendLine("  $word: ${pair.first}, top successor's probability ${pair.second}")
+            }
         }
         val dir = context.getExternalFilesDir(null) ?: context.filesDir
         File(dir, "czech-dict-install-report.txt").writeText(report)
@@ -175,5 +200,8 @@ class InstallCzechDictTest {
             "mám" to "to",
             "je" to "to",
         )
+
+        /** Czech words that are also English words, where English bigrams could compete. */
+        val SHARED_WITH_ENGLISH = listOf("to", "a", "on", "ten", "me")
     }
 }

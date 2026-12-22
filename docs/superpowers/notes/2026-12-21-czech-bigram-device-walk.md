@@ -32,7 +32,7 @@ Read straight off the installed file, strongest first:
 
 Before this, all four were empty. That was the whole complaint.
 
-## One thing this did NOT verify, and it is a real finding
+## One thing this did NOT verify — and the first explanation was mine, not the fork's
 
 `DictionaryFacilitator.getNgramProbability` returns `NOT_A_PROBABILITY` (-1) for all four pairs,
 including `je -> to`, which has no diacritics and whose successors the same test reads off the same
@@ -40,15 +40,25 @@ file in the same run.
 
 That helper is **not** the suggestion strip's path -- the strip goes through each dictionary's
 `getSuggestions`, which is what the table above exercises. But it is not unused either:
-`suggestions/Suggest.kt:327` rescores swipe-typing candidates with it (F3). So **swipe typing gets
-nothing from this dictionary while the strip gets everything.**
+`suggestions/Suggest.kt:327` rescores swipe-typing candidates with it (F3), so if the -1 were real,
+swipe typing would get nothing from this dictionary while the strip got everything.
 
-Why is not yet known. The chain checks out by reading: `DictionaryFacilitatorImpl.kt:587` asks
-`dictionaryGroups[0].getDict(TYPE_MAIN)`, that is the `DictionaryCollection`,
-`DictionaryCollection.getNgramProbability` takes the maximum over its members, and the diagnostic
-above proves `ngram` is one of them. `NgramDictOnDeviceTest` got 109 out of the same call on a toy
-dictionary built the same way, so the call does work in principle. The difference between that case
-and this one has not been found, and guessing at it was stopped in favour of writing it down.
+**The review found the difference, and it was a defect in the test that produced the number.**
+`InstallCzechDictTest` never called `Settings.init` or `Settings.getInstance().loadSettings`.
+`NgramDictOnDeviceTest` calls both and says in its own KDoc why: without them `resetDictionaries`
+throws inside its coroutine and no main dictionary is ever built. And
+`DictionaryFacilitatorImpl.kt:587` is
+`runCatching { dictionaryGroups[0].getDict(TYPE_MAIN)?.getNgramProbability(...) }.getOrNull() ?: NOT_A_PROBABILITY`
+— a null dictionary or any throw yields -1, indistinguishable from a genuine miss. That is why the
+sibling test got 109 from the same call and this one got -1 four times.
 
-Not chased here because it is a separate feature from the dictionary, it predates this branch, and
-the dictionary's own job is done and proven. It wants its own task.
+The two calls are now in the test. **The claim that swipe typing gets nothing from this dictionary
+is withdrawn until that re-run happens**, because the measurement it rested on was invalid. The
+re-run has not happened yet: the phone was unplugged when the fix landed.
+
+If -1 survives the fix, the finding stands and is worth more than it was. One other candidate would
+remain: `getUsedLocales` builds its set from the main locale plus the subtype's secondary locales,
+so on a bilingual cs+en subtype `dictionaryGroups[0]` is not guaranteed to be the Czech group.
+
+The lesson is the cheaper one: a -1 from an API that reports "absent" and "failed" with the same
+value is not evidence of absence until the call is known to have run.

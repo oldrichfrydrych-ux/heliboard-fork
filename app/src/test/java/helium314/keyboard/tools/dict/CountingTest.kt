@@ -88,4 +88,38 @@ class CountingTest {
         assertTrue("ahoj" in counts.unigrams)
         assertFalse("cau" in counts.unigrams, "a word seen once survived minCount=2")
     }
+
+    // FusionDictionary.add drops a word at length >= DICTIONARY_MAX_WORD_LENGTH (48), so a token of
+    // exactly 48 that we keep is emitted and then never added -- a bigram=<it> whose target has no
+    // word= node, which is the dangling reference Ver2DictEncoder.writeBigrams dereferences.
+    @Test fun tokensOfExactly48CodePointsAreDropped() {
+        val exactly48 = "a".repeat(48)
+        val counts = Counting.count(sequenceOf("ahoj $exactly48 svete"), minCount = 1)
+        assertFalse(exactly48 in counts.unigrams, "a 48-character token survived the filter")
+        assertFalse(
+            "svete" in counts.bigrams["ahoj"].orEmpty(),
+            "the dropped token did not break the run of words: ${counts.bigrams["ahoj"]}",
+        )
+    }
+
+    // A token thrown away interrupts the run of words whether or not any letter was in it. Subtitles
+    // are full of numbers, timecodes and note glyphs standing between words that were never adjacent.
+    @Test fun aNonWordTokenBetweenWordsBreaksTheRun() {
+        val counts = Counting.count(sequenceOf("Je mi 25 let", "nazdar \u266a svete"), minCount = 1)
+        assertFalse(
+            "let" in counts.bigrams["mi"].orEmpty(),
+            "a number bridged two words: ${counts.bigrams["mi"]}",
+        )
+        assertFalse(
+            "svete" in counts.bigrams["nazdar"].orEmpty(),
+            "a note glyph bridged two words: ${counts.bigrams["nazdar"]}",
+        )
+    }
+
+    // But punctuation standing on its own is not content: the words around it really were adjacent.
+    @Test fun detachedPunctuationDoesNotBreakTheRun() {
+        val counts = Counting.count(sequenceOf("ahoj - svete", "dobry , den"), minCount = 1)
+        assertTrue("svete" in counts.bigrams["ahoj"].orEmpty(), "a dialogue dash broke the run")
+        assertTrue("den" in counts.bigrams["dobry"].orEmpty(), "a detached comma broke the run")
+    }
 }

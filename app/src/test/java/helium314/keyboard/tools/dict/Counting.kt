@@ -25,8 +25,20 @@ object Counting {
      */
     private const val CZECH_LETTERS = "aábcčdďeéěfghiíjklmnňoópqrřsštťuúůvwxyýzž"
 
-    /** `MAX_WORD_LENGTH` in the native code, and `DICTIONARY_MAX_WORD_LENGTH` in Java. */
+    /**
+     * `MAX_WORD_LENGTH` in the native code, and `DICTIONARY_MAX_WORD_LENGTH` in Java. Note that
+     * `FusionDictionary.add` drops a word at `length >= this`, so 48 itself is too long: a token of
+     * exactly 48 would be emitted, never added, and leave a `bigram=` pointing at no `word=` node.
+     */
     const val MAX_WORD_LENGTH = 48
+
+    /**
+     * Punctuation that can stand alone between two words without separating them. Subtitles are
+     * written with detached dashes for a change of speaker and with spaced-out commas and quotes;
+     * none of that means the surrounding words were not spoken in sequence.
+     */
+    private const val DETACHED_PUNCTUATION = "-\u2013\u2014'\"\u201e\u201c\u201d\u2018\u2019" +
+        "\u00ab\u00bb()[]{}\u2026,;:\u00a1\u00bf*\u2022"
 
     private val letters: Set<Char> =
         (CZECH_LETTERS + CZECH_LETTERS.uppercase()).toSet()
@@ -50,10 +62,14 @@ object Counting {
             val trail = raw.drop(lead.length + core.length)
             val breaks = (lead + trail).any { it == '.' || it == '!' || it == '?' }
             if (core.isEmpty()) {
-                if (breaks) out.add(SENTENCE_BREAK)
+                // Nothing here was a word. Detached speech punctuation does not interrupt the run --
+                // the words on either side of a dash or a stray comma really were adjacent. Anything
+                // else standing on its own is content: a number, a timecode, a note glyph. Those
+                // separate words that were never spoken next to each other.
+                if (breaks || raw.any { it !in DETACHED_PUNCTUATION }) out.add(SENTENCE_BREAK)
                 continue
             }
-            if (core.all { isWordChar(it) } && core.codePointCount(0, core.length) <= MAX_WORD_LENGTH) {
+            if (core.all { isWordChar(it) } && core.codePointCount(0, core.length) < MAX_WORD_LENGTH) {
                 out.add(core)
             } else {
                 out.add(SENTENCE_BREAK)

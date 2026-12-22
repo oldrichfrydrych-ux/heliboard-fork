@@ -44,9 +44,14 @@ written by `CombinedEmitter.DESCRIPTION` — keep it there.
 ## 2. Build
 
 ```
-./gradlew :app:testInstrumentedUnitTest --tests '*BuildCzechDict*' \
+./gradlew :app:testInstrumentedUnitTest --tests '*BuildCzechDict*' -PbigHeap \
   -Dcorpus.dir=$HOME/tactus-czech-corpus -Dout.dir=$HOME/tactus-czech-dict
 ```
+
+**`-PbigHeap` is not optional on a real corpus.** `gradle.properties` raises the heap of the *Gradle
+daemon*, not of the test JVM, which defaults to 512 MB; the build holds a corpus half's words and
+pairs in maps and will run out hours into the pass. The flag is opt-in so the ordinary suite is
+untouched.
 
 Without `-Dcorpus.dir` that test is skipped, so the ordinary suite stays green. It writes
 `ngram_cs.combined` and `ngram_cs.dict` into `out.dir`, which should also be outside the repository.
@@ -93,8 +98,18 @@ never to write a key.
 The dictionary's type is `ngram`, taken from the `dictionary=ngram:cs` in its header, and that is
 what makes it install **beside** the existing Czech `main_user.dict` instead of replacing it — the
 installer names the file after the type, and `DictionaryCollection` queries every dictionary it
-holds. Import it from the keyboard's own settings; do not copy it into the app's data directory by
-hand.
+holds.
+
+Importing it from the keyboard's own settings is the tidy way, but the way it was actually done is
+`InstallCzechDictTest`, which copies the file into `files/dicts/<locale>/ngram_user.dict` and then
+asserts that the loader admitted it (`types the loader admitted: [main, ngram]`). That assertion is
+the reason to prefer the test: `DictionaryFactory.getDictionary` **deletes** a file whose header it
+cannot read, so a silent install failure takes the dictionary with it.
+
+```
+adb push ngram_cs.dict /sdcard/Android/data/cz.olda.keyboard.debug/files/ngram_cs.dict
+tools/run-device-tests.sh helium314.keyboard.dict.InstallCzechDictTest
+```
 
 ## 4. Measuring it
 
@@ -103,11 +118,22 @@ corpus mix against a held-out slice of the same corpus would only prove the corp
 the history is the one Czech text in this project that was typed on this phone by the person the
 dictionary is for.
 
-Export it from the keyboard's own **Debug** settings screen, "Export dynamic dictionaries", and pick
-the Czech history entry. It writes a combined text file, which is what `evaluate` reads.
+The keyboard's **Debug** settings screen has an "Export dynamic dictionaries" button for this, but
+`ExportUserHistoryTest` does the same thing without hunting for it, and is how the export on record
+was taken:
 
 ```
-./gradlew :app:testInstrumentedUnitTest --tests '*EvaluateTest*' \
+tools/run-device-tests.sh helium314.keyboard.dict.ExportUserHistoryTest
+```
+
+It writes a combined text file per Czech history dictionary, into the app's external files
+directory, and the runner pulls it off the phone. One wrinkle before reading one back:
+`DictIO.writeCombinedDictionary` can emit empty words for a history dictionary, and
+`readCombinedDictionary` builds a `FusionDictionary`, which cannot take them — filter those lines
+out first.
+
+```
+./gradlew :app:testInstrumentedUnitTest --tests '*EvaluateTest*' -PbigHeap \
   -Dcorpus.dir=$HOME/tactus-czech-corpus -Dhistory=$HOME/tactus-czech-dict/history.combined
 ```
 

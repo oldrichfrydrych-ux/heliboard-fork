@@ -132,4 +132,22 @@ class EvaluateTest {
         }
         println("best top-3: ${scores.maxByOrNull { it.value.top3 }?.key}")
     }
+
+    // The device resolves the previous word with tryLowerCaseSearch, so a sentence-initial capital
+    // finds the folded entry. Matching exactly here would report a miss the phone would not make,
+    // and it is the headline non-empty rate that the mix gets chosen on.
+    @Test fun aSentenceInitialContextMatchesTheFoldedTable() {
+        val table = dictOf(
+            " word=nevim,f=1",
+            "  bigram=co,f=200",
+            " word=co,f=1",
+        )
+        val heldOut = dictOf(
+            " word=Nevim,f=1",
+            "  bigram=co,f=1",
+            " word=co,f=1",
+        )
+        val score = evaluate(table, heldOut)
+        assertEquals(1.0, score.top1, 1e-9, "a capitalised context word was counted as a miss")
+    }
 }

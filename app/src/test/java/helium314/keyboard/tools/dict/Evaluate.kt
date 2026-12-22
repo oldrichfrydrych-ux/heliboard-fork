@@ -34,7 +34,10 @@ fun evaluate(table: FusionDictionary, heldOut: FusionDictionary): Score {
     for (word in heldOut) {
         for (bigram in word.bigrams.orEmpty()) {
             pairs++
-            val offered = successors[word.mWord].orEmpty()
+            // The device resolves the previous word with tryLowerCaseSearch, so a sentence-initial
+            // capital finds the folded entry. Matching exactly would report misses the phone does
+            // not make, and understate the rate the mix gets chosen on.
+            val offered = (successors[word.mWord] ?: successors[word.mWord.lowercase()]).orEmpty()
             if (offered.isNotEmpty()) nonEmpty++
             if (offered.firstOrNull() == bigram.mWord) hits1++
             if (bigram.mWord in offered.take(3)) hits3++
