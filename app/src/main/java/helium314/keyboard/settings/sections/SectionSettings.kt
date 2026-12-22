@@ -97,7 +97,11 @@ fun createSectionSettings(context: Context) = SettingsSections.all.map { section
             else null,
             onClick = { SettingsDestination.navigateTo(section.route) },
             leading = { SectionIcon(section.iconRes, accent) },
-        ) { NextScreenIcon() }
+            // No trailing chevron, deliberately. Every one of the ten rows opens a screen, so a
+            // chevron on each marks nothing. The rows above, inside the sections, keep theirs:
+            // there they sit beside rows that open a dialog where they stand, and the chevron is
+            // what tells the two apart.
+        )
     }
 }
 
