@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -51,6 +55,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
+/** How far the screen you are leaving recedes while the next one covers it. */
+private const val RECEDED_SCALE = 0.92f
+
+/**
+ * How far it dims at the same time.
+ *
+ * Not to nothing: during a back drag this is the screen being revealed, and it has to be visible
+ * under the finger from the first millimetre or the gesture looks like it is sliding onto blank.
+ */
+private const val RECEDED_ALPHA = 0.6f
+
 @Composable
 fun SettingsNavHost(
     onClickBack: () -> Unit,
@@ -65,6 +80,10 @@ fun SettingsNavHost(
     // duration does not change when system setting changes, but that's rare enough to not care
     val duration = (250 * getTransitionAnimationScale(LocalContext.current)).toInt()
     val animation = tween<IntOffset>(durationMillis = duration)
+
+    // Tactus: scale and alpha animate Floats, so they cannot borrow `animation`, which is typed
+    // for the slide's IntOffset. Same duration, so the two halves of one transition stay in step.
+    val recede = tween<Float>(durationMillis = duration)
 
     fun goBack() {
         if (!navController.popBackStack()) onClickBack()
@@ -81,9 +100,23 @@ fun SettingsNavHost(
     NavHost(
         navController = navController,
         startDestination = startDestination ?: SettingsDestination.Settings,
+        // Tactus: the Material forward/backward pattern rather than four flat slides, so that a
+        // back gesture reveals the screen you came from instead of sliding a blank one in beside
+        // it. navigation-compose seeks popEnter and popExit from the gesture's own progress, so
+        // these are what the drag scrubs: the screen under the finger slides away while the one
+        // behind grows back from 92% and brightens, and letting go halfway runs it backwards.
+        //
+        // The two moving screens slide without fading. They are the ones under the finger, and a
+        // slide plus a fade reads as washy rather than soft.
         enterTransition = { slideInHorizontally(initialOffsetX = { +it * dir }, animationSpec = animation) },
-        exitTransition = { slideOutHorizontally(targetOffsetX = { -it * dir }, animationSpec = animation) },
-        popEnterTransition = { slideInHorizontally(initialOffsetX = { -it * dir }, animationSpec = animation) },
+        exitTransition = {
+            scaleOut(animationSpec = recede, targetScale = RECEDED_SCALE) +
+                fadeOut(animationSpec = recede, targetAlpha = RECEDED_ALPHA)
+        },
+        popEnterTransition = {
+            scaleIn(animationSpec = recede, initialScale = RECEDED_SCALE) +
+                fadeIn(animationSpec = recede, initialAlpha = RECEDED_ALPHA)
+        },
         popExitTransition = { slideOutHorizontally(targetOffsetX = { +it * dir }, animationSpec = animation) }
     ) {
         composable(SettingsDestination.Settings) {
