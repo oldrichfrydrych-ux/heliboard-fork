@@ -3,6 +3,7 @@ package helium314.keyboard.expander.form
 
 import android.os.Handler
 import android.os.Message
+import android.view.View
 import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
 import helium314.keyboard.ShadowInputMethodService
@@ -65,6 +66,9 @@ abstract class SnippetFormHarness {
 
     private val stripField = LatinIME::class.java
         .getDeclaredField("mSuggestionStripView").apply { isAccessible = true }
+
+    /** The strip set above, for a test that asserts what the keyboard ended up drawing on it. */
+    protected val suggestionStrip: View get() = stripField.get(latinIME) as View
 
     @BeforeTest fun resetEverything() {
         ShadowInputMethodService.reset()
