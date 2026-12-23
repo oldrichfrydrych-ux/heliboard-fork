@@ -160,7 +160,11 @@ object Defaults {
     const val PREF_POPUP_KEYS_HINT_ORDER = POPUP_KEYS_LABEL_DEFAULT
     const val PREF_SHOW_POPUP_HINTS = false
     const val PREF_SHOW_TLD_POPUP_KEYS = true
-    const val PREF_MORE_POPUP_KEYS = "main"
+    // Tactus: upstream defaults this to "main", which stacks foreign diacritics (a → à â ä æ …) on top
+    // of whatever the keyboard's own languages define. This phone types Czech and English only, so the
+    // long-press popup shows just what locale_key_texts/cs.txt defines. The filtering itself is
+    // upstream's — see LocaleKeyboardInfos.createLocaleKeyTexts — so this is the whole change.
+    const val PREF_MORE_POPUP_KEYS = "normal"
     const val PREF_SPACE_TO_CHANGE_LANG = true
     const val PREF_LANGUAGE_SWIPE_DISTANCE = 5
     const val PREF_TOUCHPAD_SENSITIVITY = 50
