@@ -3,9 +3,9 @@
 Walks the 37-item checklist in `2026-12-20-f7-f11-device-walk.md` on the OnePlus CPH2493
 (Android 16), `optimized` build 16882 from `f11c72af`. Driven over adb.
 
-**Outcome: the walk is finished.** 35 items walked and passed, one (F7 item 5) is not walkable
-over adb and needs a by-hand pass, one (item 34) is inconclusive and the checklist itself calls it
-"worth seeing once". Four new findings are listed at the end. Everything changed on the phone has
+**Outcome: the walk is finished.** 35 items walked and passed over adb; one (F7 item 5) was not
+walkable over adb and was walked by hand on 2026-12-23 (see item 5), which closes F7; one (item 34)
+is inconclusive and the checklist itself calls it "worth seeing once". Four new findings are listed at the end. Everything changed on the phone has
 been put back -- see RESTORED.
 
 It took three passes: the first was cut short when another app's instrumentation suite started
@@ -42,6 +42,10 @@ That was the phase-5 item the suite could not test.
    on-screen `;` (a long-press hint on `b`) did not work either. The strip over a password field and
    over a field that declines suggestions therefore still needs a by-hand walk. Note that items 32
    and 33 below check the same gate from the suggestions side, and both pass.
+
+   **WALKED BY HAND on 2026-12-23**, by Olda on the phone, who reported F7 as done. What the strip
+   actually looked like over the two field types is his verdict alone -- it is not recorded here and
+   was not seen from a session. F7 is closed.
 6. PASS, but the CHECKLIST IS WRONG, not the app. Rotating with a form open DROPS the form:
    nothing is inserted, no debris, the trigger text stays, the typed value is lost. That is
    deliberate -- LatinIME.onFinishInputInternal calls SnippetFormController.dropOnFinishInput(),
@@ -286,8 +290,6 @@ B. 2026-12-16 23:31, version 4.3-beta2: `NullPointerException ... Object.getClas
 
 ## What is left
 
-- F7 item 5, by hand on the phone: open a snippet form in a password field and in a field that
-  declines suggestions, and look at the strip.
 - Item 34, if it is ever worth it: the checklist already expects what was seen.
 - Finding E: which screen throws the infinity-height crash.
 - The MINORs: the clipped chip under the field label (item 4), the espanso multi-line block
