@@ -85,6 +85,13 @@ fun Preference(
     modifier: Modifier = Modifier,
     description: String? = null,
     @DrawableRes icon: Int? = null,
+    /**
+     * Tactus: what goes before the title, when a plain [icon] will not do -- the sections home
+     * screen puts its tinted circle here. It lives as a slot on this row rather than as a second
+     * row renderer of the fork's own, because every size, padding and text style a settings row
+     * has is decided here, once, and a parallel renderer would drift from them.
+     */
+    leading: @Composable (() -> Unit)? = null,
     value: @Composable (RowScope.() -> Unit)? = null,
 ) {
     Row(
@@ -98,7 +105,9 @@ fun Preference(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (icon != null)
+        if (leading != null)
+            leading()
+        else if (icon != null)
             IconOrImage(icon, name, 32)
         Column(modifier = Modifier.weight(1f)) {
             Text(text = name, style = MaterialTheme.typography.bodyLarge)

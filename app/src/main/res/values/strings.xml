@@ -1542,4 +1542,22 @@ New dictionary:
     <string name="snippet_form_unlabelled">Enter text</string>
     <!-- Content description of the action at a clipboard entry that turns it into a snippet. -->
     <string name="clipboard_entry_to_snippet">Save as snippet</string>
+
+    <!-- Tactus: settings home screen sections and their group headings -->
+    <string name="settings_section_suggestions">Suggestions and correction</string>
+    <string name="settings_section_theme">Appearance and themes</string>
+    <string name="settings_section_keys">Keys and toolbar</string>
+    <string name="settings_section_feedback">Touch and sound</string>
+    <string name="settings_section_clipboard">Clipboard</string>
+    <string name="settings_group_typing">Typing</string>
+    <string name="settings_group_look">Appearance</string>
+    <string name="settings_group_behaviour">Behavior</string>
+    <string name="settings_group_system">System</string>
+    <string name="settings_category_popups">Popups and hints</string>
+    <plurals name="theming_per_app_count">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <string name="settings_preview_day">Day</string>
+    <string name="settings_preview_night">Night</string>
 </resources>

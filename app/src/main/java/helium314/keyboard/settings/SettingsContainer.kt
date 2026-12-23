@@ -8,6 +8,8 @@ import androidx.compose.runtime.Immutable
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.swipe.GestureAvailability
 import helium314.keyboard.settings.screens.createAboutSettings
+import helium314.keyboard.settings.sections.createReparentedSettings
+import helium314.keyboard.settings.sections.createSectionSettings
 import helium314.keyboard.settings.screens.createAdvancedSettings
 import helium314.keyboard.settings.screens.createAppearanceSettings
 import helium314.keyboard.settings.screens.createCorrectionSettings
@@ -41,6 +43,16 @@ class SettingsContainer(context: Context) {
             if (setting.description?.lowercase()?.split(' ')?.any { it.startsWith(term) } == true)
                 results.add(setting)
         }
+        // Tactus: a term of more than one word. Every pass above asks whether some single word
+        // starts with the whole term, so "per app" matched nothing at all -- not even "Theme per
+        // app", the setting this fork went to some trouble to make findable.
+        if (' ' in term) {
+            list.forEach { setting ->
+                if (setting.title.lowercase().contains(term)
+                    || setting.description?.lowercase()?.contains(term) == true)
+                    results.add(setting)
+            }
+        }
         return results.toList()
     }
 }
@@ -66,6 +78,7 @@ class Setting(
 private fun createSettings(context: Context) = createAboutSettings(context) + createAppearanceSettings(context) +
         createCorrectionSettings(context) + createPreferencesSettings(context) + createToolbarSettings(context) +
         createLayoutSettings(context) + createAdvancedSettings(context) +
+        createReparentedSettings(context) + createSectionSettings(context) +
         if (GestureAvailability.gestureDecodingAvailable()) createGestureTypingSettings(context) else emptyList()
 
 object SettingsWithoutKey {
@@ -85,4 +98,14 @@ object SettingsWithoutKey {
     const val BACKGROUND_IMAGE_LANDSCAPE = "background_image_landscape"
     const val CUSTOM_FONT = "custom_font"
     const val CUSTOM_EMOJI_FONT = "custom_emoji_font"
+
+    /**
+     * Tactus: the rows that open a screen which used to be a row on the home screen. Registered so
+     * the search box can find them -- the thing per-app themes lacked.
+     */
+    const val SCREEN_LAYOUTS = "screen_layouts"
+    const val SCREEN_DICTIONARIES = "screen_dictionaries"
+    const val SCREEN_THEMING = "screen_theming"
+    const val SCREEN_GESTURE_DATA = "screen_gesture_data"
+    const val APP_THEMES = "app_themes"
 }

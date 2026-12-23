@@ -3,8 +3,10 @@ package helium314.keyboard.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -55,6 +57,7 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.BackButton
 import helium314.keyboard.latin.utils.CloseIcon
 import helium314.keyboard.latin.utils.SearchIcon
+import helium314.keyboard.settings.sections.LocalSectionAccent
 import helium314.keyboard.settings.preferences.PreferenceCategory
 import helium314.keyboard.settings.preferences.PreferenceGroup
 
@@ -164,6 +167,13 @@ fun <T: Any?> SearchScreen(
     icon: @Composable (() -> Unit)? = null,
     menu: List<Pair<String, () -> Unit>>? = null,
     content: @Composable (ColumnScope.() -> Unit)? = null,
+    /**
+     * Tactus: fixed rows above a list-style screen's own list, shown only while the search box is
+     * empty. It exists so a screen whose body is a `LazyColumn` of its own items -- the language
+     * list -- can carry a couple of settings rows without its list becoming a plain Column of
+     * several hundred rows, which is what passing [content] would cost.
+     */
+    header: @Composable (() -> Unit)? = null,
 ) {
     // searchText and showSearch should have the same remember or rememberSaveable
     // saveable survives orientation changes and switching between screens, but shows the
@@ -242,6 +252,20 @@ fun <T: Any?> SearchScreen(
                             focusedContainerColor = MaterialTheme.colorScheme.surface
                         )
                     )
+                    // Tactus: the section's own colour, provided by the destination this screen is
+                    // drawn in, so a screen says which part of the settings it belongs to without
+                    // repeating it in words. Per destination and not per NavHost, so that during a
+                    // transition each of the two screens keeps its own and the bar does not change
+                    // colour before the screen does. Null on every destination that is not one of
+                    // the ten sections, and there it draws nothing.
+                    LocalSectionAccent.current?.let { accent ->
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .background(accent)
+                        )
+                    }
                 }
             }
             CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.bodyLarge) {
@@ -255,6 +279,8 @@ fun <T: Any?> SearchScreen(
                         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
                     ) { innerPadding ->
                         LazyColumn(contentPadding = innerPadding) {
+                            if (searchText.text.isBlank() && header != null)
+                                item { header() }
                             items(items) {
                                 itemContent(it)
                             }

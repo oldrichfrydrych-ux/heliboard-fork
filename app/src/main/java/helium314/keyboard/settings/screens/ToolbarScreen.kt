@@ -15,6 +15,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Defaults
+import helium314.keyboard.latin.utils.SubtypeSettings
+import helium314.keyboard.latin.utils.locale
+import helium314.keyboard.settings.sections.keysItems
+import helium314.keyboard.settings.sections.localesWithLocalizedNumberRow
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.GestureDataGatheringSettings.filterBackgroundGatheringToolbarKeys
 import helium314.keyboard.latin.utils.Log
@@ -45,7 +49,16 @@ fun ToolbarScreen(
     val toolbarMode = Settings.readToolbarMode(prefs)
     val clipboardToolbarVisible = toolbarMode != ToolbarMode.HIDDEN
         || !prefs.getBoolean(Settings.PREF_TOOLBAR_HIDING_GLOBAL, Defaults.PREF_TOOLBAR_HIDING_GLOBAL)
-    val items = listOf(
+    // Tactus: the keys come before the toolbar, because the toolbar is one row of keys and the
+    // rest of this screen is the others. keysItems holds what used to be two thirds of the
+    // "Preferences" screen; its body lives in settings/sections/ so this file takes one hunk.
+    val items = keysItems(
+        showHints = prefs.getBoolean(Settings.PREF_SHOW_HINTS, Defaults.PREF_SHOW_HINTS),
+        numberRow = prefs.getBoolean(Settings.PREF_SHOW_NUMBER_ROW, Defaults.PREF_SHOW_NUMBER_ROW),
+        localizedNumberRowAvailable = SubtypeSettings.getEnabledSubtypes(true)
+            .any { it.locale().language in localesWithLocalizedNumberRow },
+    ) + listOf(
+        R.string.settings_screen_toolbar,
         Settings.PREF_TOOLBAR_MODE,
         if (toolbarMode == ToolbarMode.HIDDEN) Settings.PREF_TOOLBAR_HIDING_GLOBAL else null,
         if (toolbarMode != ToolbarMode.HIDDEN) Settings.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE else null,
@@ -67,7 +80,7 @@ fun ToolbarScreen(
     )
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = stringResource(R.string.settings_screen_toolbar),
+        title = stringResource(R.string.settings_section_keys),
         settings = items
     )
 }
