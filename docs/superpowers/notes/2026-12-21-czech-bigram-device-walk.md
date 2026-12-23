@@ -32,11 +32,14 @@ Read straight off the installed file, strongest first:
 
 Before this, all four were empty. That was the whole complaint.
 
-## One thing this did NOT verify — and the first explanation was mine, not the fork's
+## The swipe-typing finding, and why there wasn't one
 
-`DictionaryFacilitator.getNgramProbability` returns `NOT_A_PROBABILITY` (-1) for all four pairs,
-including `je -> to`, which has no diacritics and whose successors the same test reads off the same
-file in the same run.
+**Resolved on 2026-12-22: there is no swipe-typing defect.** What follows is kept because the way it
+went wrong is worth more than the conclusion.
+
+On the first run `DictionaryFacilitator.getNgramProbability` returned `NOT_A_PROBABILITY` (-1) for
+all four pairs, including `je -> to`, which has no diacritics and whose successors the same test
+reads off the same file in the same run.
 
 That helper is **not** the suggestion strip's path -- the strip goes through each dictionary's
 `getSuggestions`, which is what the table above exercises. But it is not unused either:
@@ -52,13 +55,36 @@ throws inside its coroutine and no main dictionary is ever built. And
 — a null dictionary or any throw yields -1, indistinguishable from a genuine miss. That is why the
 sibling test got 109 from the same call and this one got -1 four times.
 
-The two calls are now in the test. **The claim that swipe typing gets nothing from this dictionary
-is withdrawn until that re-run happens**, because the measurement it rested on was invalid. The
-re-run has not happened yet: the phone was unplugged when the fix landed.
+With the two calls added, the same four probes answer **247**:
 
-If -1 survives the fix, the finding stands and is worth more than it was. One other candidate would
-remain: `getUsedLocales` builds its set from the main locale plus the subtype's secondary locales,
-so on a bilingual cs+en subtype `dictionaryGroups[0]` is not guaranteed to be the Czech group.
+```
+nevím -> co: 247    dobrý -> den: 247    mám -> to: 247    je -> to: 247
+```
+
+So `getNgramProbability` reaches this dictionary, and `Suggest.kt:327` — swipe-typing context
+rescoring — gets it too. The finding was never real; the measurement was.
 
 The lesson is the cheaper one: a -1 from an API that reports "absent" and "failed" with the same
-value is not evidence of absence until the call is known to have run.
+value is not evidence of absence until the call is known to have run. The reviewer found that by
+reading the sibling test's KDoc, which had said so all along.
+
+## Words Czech shares with English
+
+Measured in the same run, for the worry that English bigrams anchored on real frequencies would
+outrank ours at `unigram f=1`:
+
+| after | Czech offers | top successor |
+|---|---|---|
+| `to` | je, není, bylo | 247 |
+| `a` | co, já, to | 247 |
+| `on` | je, se, to | 247 |
+| `ten` | chlap, kdo, kluk | 247 |
+| `me` | — | none |
+
+`me` is empty and should be: it is not a Czech word (`mě` and `mně` are), so the accent handling did
+the right thing rather than inventing an entry.
+
+This reads one locale's dictionaries, so it shows what Czech offers for a shared word, **not** how
+that ranks against English in a bilingual subtype. The worry was that Czech would be silent for these
+words, and it is not. Ranking is still unmeasured, and the spec keeps locale weighting out of scope
+until a device result says otherwise.
