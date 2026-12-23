@@ -156,7 +156,7 @@
     <string name="load_gesture_library_button_load">Načíst knihovnu</string>
     <string name="load_gesture_library_button_delete">Odstranit knihovnu</string>
     <string name="show_popup_keys_title">Zobrazit další písmena s diakritikou ve vyskakovacím okně</string>
-    <string name="show_popup_keys_normal">Zobrazit varianty definované v jazycích klávesnice</string>
+    <string name="show_popup_keys_normal">Zobrazit varianty definované v jazycích klávesnice (výchozí)</string>
     <string name="show_popup_keys_more">Přidat společné varianty</string>
     <string name="show_popup_keys_all">Přidat všechny dostupné varianty</string>
     <string name="url_detection_title">Detekce URL</string>
@@ -330,7 +330,7 @@
     <string name="suggest_clipboard_content_summary">Zobrazit nedávno zkopírovaný obsah jako návrh</string>
     <string name="word_left" tools:keep="@string/word_left">Slovo doleva</string>
     <string name="word_right" tools:keep="@string/word_right">Slovo doprava</string>
-    <string name="show_popup_keys_main">Přidat velmi běžné varianty (výchozí)</string>
+    <string name="show_popup_keys_main">Přidat velmi běžné varianty</string>
     <string name="number_row_hints">Zobrazit nápovědy na číselném řádku</string>
     <string name="locales_with_dict">Jazyky se slovníky</string>
     <string name="button_save_file">Uložit do souboru</string>
