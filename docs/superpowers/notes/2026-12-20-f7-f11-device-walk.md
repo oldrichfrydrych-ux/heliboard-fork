@@ -28,8 +28,13 @@ or feels.
 2. Same trigger, then **Cancel**: nothing is inserted and `;zj` is still in the field, unmangled.
 3. Open a form, then **switch apps** while it is open: nothing inserted, no debris in either field.
 4. A `{choice:a|b|c}` snippet: the chips appear, one taps through, **Next** moves between fields.
-5. The strip over a **password field** and over a field that declines suggestions — it should behave
-   the same as anywhere, since it draws itself rather than using the suggestion strip.
+5. The strip over a **password field** — the expander should offer *nothing at all* there, neither
+   chip nor form, on either trigger path. Over a field that **declines suggestions** it should
+   behave as anywhere: the form and the chip go onto the suggestion strip as an external view, so
+   a field that wants no dictionary suggestions is no reason to withhold them.
+   *(Corrected 2026-12-23: this item used to say the strip "draws itself rather than using the
+   suggestion strip" and that a password field is like any other. Both were wrong — see the walk
+   results for that date.)*
 6. Rotate the phone with a form open. The state lives in a controller, not in a view.
 
 ## F8 — a snippet from a clipboard entry
