@@ -180,6 +180,17 @@ fun ExpanderScreen(
         filteredItems = { term ->
             snippets.filter { it.trigger.contains(term, true) || it.expansion.contains(term, true) }
         },
+        // Not while the store is unreadable: the warning below says so, and "add one" would be wrong.
+        header = if (snippets.isNotEmpty() || unreadable) null else {
+            {
+                Text(
+                    stringResource(R.string.expander_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+        },
         itemContent = { snippet ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,

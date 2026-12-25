@@ -177,6 +177,8 @@
     </plurals>
     <!-- Shown when the chosen file could not be written -->
     <string name="expander_export_failed">The file could not be written.</string>
+    <!-- Shown on the text expander screen while there are no snippets; ;br is an example trigger -->
+    <string name="expander_empty">A snippet turns a short trigger into longer text: type ;br and get “Best regards”.</string>
     <string name="prefs_suggestion_override_apps">Force suggestions in these apps</string>
     <string name="prefs_suggestion_override_apps_summary">Show suggestions in apps that ask for them to be hidden. Applies only to the apps you choose, unlike “Always show suggestions”.</string>
     <plurals name="prefs_suggestion_override_apps_count">
