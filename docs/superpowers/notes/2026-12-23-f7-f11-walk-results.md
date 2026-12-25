@@ -3,10 +3,14 @@
 Walks the 37-item checklist in `2026-12-20-f7-f11-device-walk.md` on the OnePlus CPH2493
 (Android 16), `optimized` build 16882 from `f11c72af`. Driven over adb.
 
-**Outcome: the walk is finished.** 35 items walked and passed over adb; one (F7 item 5) was not
-walkable over adb and was walked by hand on 2026-12-23 (see item 5), which closes F7; one (item 34)
-is inconclusive and the checklist itself calls it "worth seeing once". Four new findings are listed at the end. Everything changed on the phone has
-been put back -- see RESTORED.
+**Outcome: the walk is finished.** 36 items walked and passed -- item 5 by hand on the phone,
+since it cannot be driven over adb -- and one (item 34) is inconclusive, where the checklist itself
+calls it "worth seeing once". Four new findings are listed at the end, and the by-hand pass of item
+5 turned up a fifth that is a real bug: see `2026-12-23-snippet-form-invisible.md`. Everything the
+walk changed on the phone has been put back -- see RESTORED. What the debugging that followed left
+there outlived the walk: the phone went off USB before it could be cleared, so the four test
+snippets (`;zj`, `qqw`, `qqx`, `qqz`) were deleted only on 2026-12-25. The `optimized` build
+carrying the fix stays, installed over the keyboard.
 
 It took three passes: the first was cut short when another app's instrumentation suite started
 stealing focus (see WHY THE FIRST PASS STOPPED), the second covered F10/F11 and the schedule, the
@@ -43,9 +47,20 @@ That was the phase-5 item the suite could not test.
    over a field that declines suggestions therefore still needs a by-hand walk. Note that items 32
    and 33 below check the same gate from the suggestions side, and both pass.
 
-   **WALKED BY HAND on 2026-12-23**, by Olda on the phone, who reported F7 as done. What the strip
-   actually looked like over the two field types is his verdict alone -- it is not recorded here and
-   was not seen from a session. F7 is closed.
+   **Walked by hand on 2026-12-23, and it passes -- but the checklist's wording is wrong twice.**
+   Olda's verdict on the fields themselves: "as for correctness in the fields, it is right."
+   - *Password field*: the checklist says the strip "should behave the same as anywhere". It
+     should not, and does not: `TextExpanderController` refuses to expand or offer anything in a
+     password field at all (`isPasswordField`, checked on both the immediate and the separator
+     path), and `SnippetChipView` refuses the chip there too. A password box is not a place to
+     paste a stored snippet. The app is right; the line in the checklist is the mistake.
+   - *"it draws itself rather than using the suggestion strip"*: it does use the strip.
+     `LatinIME.trySnippetSuggestion` hands the form and the chip to
+     `SuggestionStripView.setExternalSuggestionView`, which is the strip.
+
+   The hand walk also turned up a real bug that no item on the checklist asks about: the form
+   opened without being drawn, which looks exactly like a frozen keyboard. Root cause, evidence
+   and fix in `2026-12-23-snippet-form-invisible.md`.
 6. PASS, but the CHECKLIST IS WRONG, not the app. Rotating with a form open DROPS the form:
    nothing is inserted, no debris, the trigger text stays, the typed value is lost. That is
    deliberate -- LatinIME.onFinishInputInternal calls SnippetFormController.dropOnFinishInput(),
