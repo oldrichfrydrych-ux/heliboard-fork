@@ -1,6 +1,11 @@
 # F7 to F11 on the phone — device walk checklist
 
-**Status on 2026-12-20: NOT WALKED.** The build is on the phone — `optimized`, versionCode 13192,
+**Status on 2026-12-23: WALKED AND CLOSED.** The results are in
+`2026-12-23-f7-f11-walk-results.md`: 35 items walked over adb and passed, F7 item 5 walked by hand
+by Olda on 2026-12-23, item 34 left inconclusive by choice. Four new findings and five MINORs are
+listed there; this file is the checklist as it stood, kept for the record.
+
+**Status on 2026-12-20 was: NOT WALKED.** The build is on the phone — `optimized`, versionCode 13192,
 release `tactus-2026-12-20`, installed over 10101 with `firstInstallTime` unchanged, so settings,
 snippets and the hand-added Czech dictionary survived. The settings activity opens without a crash.
 Nothing below has been exercised by hand.

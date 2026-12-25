@@ -8,8 +8,9 @@ since it cannot be driven over adb -- and one (item 34) is inconclusive, where t
 calls it "worth seeing once". Four new findings are listed at the end, and the by-hand pass of item
 5 turned up a fifth that is a real bug: see `2026-12-23-snippet-form-invisible.md`. Everything the
 walk changed on the phone has been put back -- see RESTORED. What the debugging that followed left
-there has not: four test snippets (`;zj`, `qqw`, `qqx`, `qqz`) and an `optimized` build carrying
-the fix, installed over the keyboard. The phone went off USB before they could be cleared.
+there outlived the walk: the phone went off USB before it could be cleared, so the four test
+snippets (`;zj`, `qqw`, `qqx`, `qqz`) were deleted only on 2026-12-25. The `optimized` build
+carrying the fix stays, installed over the keyboard.
 
 It took three passes: the first was cut short when another app's instrumentation suite started
 stealing focus (see WHY THE FIRST PASS STOPPED), the second covered F10/F11 and the schedule, the
