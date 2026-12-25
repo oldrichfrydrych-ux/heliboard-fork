@@ -320,6 +320,8 @@ private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismis
         neutralButtonText = if (isNew) null else stringResource(R.string.delete),
         onNeutral = { SnippetStore.delete(ctx, snippet); onDismiss() },
         title = { Text(stringResource(if (isNew) R.string.expander_add_snippet else R.string.expander_edit_snippet)) },
+        // The fields are taller than what an open keyboard leaves, so they scroll and the buttons stay.
+        scrollContent = true,
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextField(
