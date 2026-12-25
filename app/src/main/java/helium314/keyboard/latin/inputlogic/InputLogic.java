@@ -1223,11 +1223,33 @@ public final class InputLogic {
         final ImmediateExpansion expansion = TextExpanderController.immediateExpansion(
                 mConnection, mWordComposer.getTypedWord(), mExpanderShiftAtWordStart,
                 mLatinIME, editorInfo == null ? 0 : editorInfo.inputType);
+        // A trigger whose body asks something opens a form instead of expanding, so this runs
+        // whether or not there was an expansion to apply.
+        drawSnippetFormIfOpen();
         if (expansion == null) {
             return false;
         }
         performExpansion(expansion);
         return true;
+    }
+
+    /**
+     * Draws a snippet form that has just been opened, and does nothing when none is.
+     *
+     * An open form takes every keystroke (see the top of {@link #onCodeInput}), so one that is
+     * open but not drawn is a keyboard that looks dead. The expander opens it from inside a
+     * keystroke, after the strip has already been painted for a world with no form in it --
+     * {@link #handleSeparatorEvent} paints it a dozen lines before calling the expander at all --
+     * and nothing would paint it again until the next field started input. That is what "it gets
+     * stuck and I have to tap elsewhere" was: the tap elsewhere was drawing the form.
+     *
+     * {@link SuggestionStripViewAccessor#setNeutralSuggestionStrip()} is what the keyboard already
+     * calls to put something of its own on the strip, and it offers the form before anything else.
+     */
+    private void drawSnippetFormIfOpen() {
+        if (SnippetFormController.isOpen()) {
+            mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+        }
     }
 
     /**
@@ -1278,6 +1300,9 @@ public final class InputLogic {
         SnippetFormController.cancel();
         final ImmediateExpansion insertion = TextExpanderController.panelInsertion(
                 mConnection, mWordComposer.getTypedWord(), snippet, mLatinIME);
+        // A row whose body asks something opens a form in place of inserting anything, so this
+        // runs before the early return below.
+        drawSnippetFormIfOpen();
         if (insertion == null) {
             return;
         }
@@ -1458,6 +1483,7 @@ public final class InputLogic {
         TextExpanderController.onSeparatorCommitted(mConnection, mLatinIME,
                 mExpanderShiftAtWordStart,
                 expanderEditorInfo == null ? 0 : expanderEditorInfo.inputType);
+        drawSnippetFormIfOpen();
 
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
     }

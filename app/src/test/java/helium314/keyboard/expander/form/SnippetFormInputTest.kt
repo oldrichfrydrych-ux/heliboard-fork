@@ -9,6 +9,8 @@ import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowInputMethodService
 import helium314.keyboard.ShadowLocaleManagerCompat
 import helium314.keyboard.expander.ExpanderShadowKeyboardSwitcher
+import helium314.keyboard.expander.Snippet
+import helium314.keyboard.expander.TriggerMode
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.R
 import org.junit.runner.RunWith
@@ -136,6 +138,46 @@ class SnippetFormInputTest : SnippetFormHarness() {
         assertNull(SnippetFormView.create(latinIME, parent))
         SnippetFormController.open("{input:Číslo}", 0, 0, FormTrigger("", "", "", false))
         assertNotNull(SnippetFormView.create(latinIME, parent))
+    }
+
+    /**
+     * Reported from the device: a snippet that asks something "almost never works -- it gets
+     * stuck and nothing happens, I have to tap elsewhere".
+     *
+     * The form was open all along, and `InputLogic` was handing it every keystroke as designed --
+     * but nothing had drawn it, so the keyboard looked dead. `handleSeparatorEvent` paints the
+     * strip *before* it runs the expander, and the form the expander then opens arrives too late
+     * to be seen. The next thing to paint the strip was the next field's `onStartInputView`:
+     * tapping elsewhere, which is exactly what the report describes.
+     *
+     * Asserted on the strip rather than on `isOpen()`, because a form nobody can see is the bug.
+     */
+    @Test fun `a form opened by a separator is drawn on the strip at once`() {
+        snippet(";zj", "Zjištění č. {input:Číslo}: ", TriggerMode.ON_DELIMITER)
+        chainInput(";zj ")
+        assertTrue(SnippetFormController.isOpen(), "the separator should have opened a form")
+        assertTrue(texts(suggestionStrip).contains("Číslo"), texts(suggestionStrip).toString())
+    }
+
+    /**
+     * The same for the other path. It was never as badly broken -- the keystroke that opens the
+     * form there also asks for a suggestion update, so the form did arrive, half a second later --
+     * but "at once" is the contract for both, and half a second of dead keyboard is still dead.
+     */
+    @Test fun `a form opened by an immediate trigger is drawn on the strip at once`() {
+        snippet(";zj", "Zjištění č. {input:Číslo}: ", TriggerMode.IMMEDIATE)
+        chainInput(";zj")
+        assertTrue(SnippetFormController.isOpen(), "the trigger should have opened a form")
+        assertTrue(texts(suggestionStrip).contains("Číslo"), texts(suggestionStrip).toString())
+    }
+
+    /** And the third way in: a row tapped in the snippets panel, which asks before inserting. */
+    @Test fun `a form opened from the snippets panel is drawn on the strip at once`() {
+        val asking = Snippet(";zj", "Zjištění č. {input:Číslo}: ", TriggerMode.IMMEDIATE)
+        snippet(asking.trigger, asking.expansion, asking.mode)
+        insertSnippet(asking)
+        assertTrue(SnippetFormController.isOpen(), "the panel tap should have opened a form")
+        assertTrue(texts(suggestionStrip).contains("Číslo"), texts(suggestionStrip).toString())
     }
 
     @Test fun `an input field with an empty label shows the fallback prompt`() {
