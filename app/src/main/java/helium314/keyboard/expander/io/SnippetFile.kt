@@ -27,7 +27,7 @@ sealed interface SnippetFileRead {
  * editor: [Snippet]'s own field names, pretty-printed, wrapped in a format version.
  *
  * ```json
- * { "version": 1, "snippets": [ { "trigger": ";zj", "expansion": "Zjištění: " } ] }
+ * { "version": 2, "snippets": [ { "trigger": ";zj", "expansion": "Zjištění: " } ] }
  * ```
  *
  * A **bare array** of snippets is read too, as version 1 — that is the shape the preference itself
@@ -40,8 +40,11 @@ sealed interface SnippetFileRead {
  */
 object SnippetFile {
     /** The file format's version, not the app's. Raise it only for a change that an older build
-     *  could not read faithfully. */
-    const val VERSION = 1
+     *  could not read faithfully.
+     *
+     *  2: [Snippet.apps], which an older build would drop, turning a snippet kept to one app into
+     *  one that expands everywhere. */
+    const val VERSION = 2
 
     /** Only for writing: reading takes `snippets` straight off the parsed object, so a hand-written
      *  file that forgot `version` is still read rather than refused for a missing field. */

@@ -9,7 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SnippetFileTest {
-    private val one = Snippet(";zj", "Zjištění: ", TriggerMode.IMMEDIATE, "Zjištění", "Audit")
+    private val one = Snippet(";zj", "Zjištění: ", TriggerMode.IMMEDIATE, "Zjištění", "Audit", setOf("mail"))
 
     private fun snippetsOf(text: String) =
         (SnippetFile.decode(text) as SnippetFileRead.Snippets).snippets
@@ -19,7 +19,7 @@ class SnippetFileTest {
 
     @Test fun `the file names its version and is pretty-printed`() {
         val text = SnippetFile.encode(listOf(one))
-        assertTrue(text.contains("\"version\": 1"))
+        assertTrue(text.contains("\"version\": 2"))
         assertTrue(text.contains("\n  "))
     }
 
@@ -27,6 +27,7 @@ class SnippetFileTest {
         val text = SnippetFile.encode(listOf(Snippet(";a", "b")))
         assertFalse(text.contains("mode"))
         assertFalse(text.contains("folder"))
+        assertFalse(text.contains("apps"))
     }
 
     @Test fun `a bare array is read as version 1`() =
@@ -36,8 +37,13 @@ class SnippetFileTest {
 
     @Test fun `a newer version is refused and says which`() =
         assertEquals(
-            SnippetFileRead.TooNew(2),
-            SnippetFile.decode("""{"version":2,"snippets":[]}"""))
+            SnippetFileRead.TooNew(3),
+            SnippetFile.decode("""{"version":3,"snippets":[]}"""))
+
+    @Test fun `a version 1 file is still read`() =
+        assertEquals(
+            listOf(Snippet(";a", "b", TriggerMode.IMMEDIATE, "n", "f")),
+            snippetsOf("""{"version":1,"snippets":[{"trigger":";a","expansion":"b","mode":"IMMEDIATE","name":"n","folder":"f"}]}"""))
 
     @Test fun `an unknown field in a version 1 file is ignored`() =
         assertEquals(

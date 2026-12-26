@@ -39,4 +39,8 @@ data class Snippet(
     val name: String = "",
     /** The group it is filed under in the panel, or empty for none. */
     val folder: String = "",
+    /**
+     * The packages this snippet keeps to, or empty for every app. See [SnippetApps].
+     */
+    val apps: Set<String> = emptySet(),
 )

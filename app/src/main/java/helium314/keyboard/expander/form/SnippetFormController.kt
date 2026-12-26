@@ -27,6 +27,8 @@ data class FormResult(
     /** The trigger as the snippet stores it, the other half of the case rule. */
     val storedTrigger: String,
     val shiftWasPressed: Boolean,
+    /** Answers to the fields that say `last`, by label, to remember once the text is in the field. */
+    val lastValues: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -77,6 +79,7 @@ object SnippetFormController {
      * single-option `{choice:}`), in which case the caller expands it the ordinary way. The two
      * replace counts are kept as given and handed back by [finish]: the expansion is applied as one
      * edit on Done, so a single backspace reverts it exactly as it reverts any other expansion.
+     * [last] is what was remembered for this snippet, by label.
      */
     @JvmStatic
     fun open(
@@ -84,11 +87,12 @@ object SnippetFormController {
         composingToReplace: Int,
         committedToReplace: Int,
         trigger: FormTrigger,
+        last: Map<String, String> = emptyMap(),
     ): Boolean {
         val fields = SnippetFormParser.fields(template)
         if (fields.isEmpty()) return false
-        val candidate = SnippetForm(template, fields)
-        if (candidate.isComplete) return false
+        val candidate = SnippetForm(template, fields, last)
+        if (!candidate.asksSomething) return false
         form = candidate
         this.composingToReplace = composingToReplace
         this.committedToReplace = committedToReplace
@@ -135,6 +139,13 @@ object SnippetFormController {
         onChanged?.invoke()
     }
 
+    /** Keeps the filled-in value of the active field, for a tap on it. */
+    @JvmStatic
+    fun keep() {
+        form?.keep()
+        onChanged?.invoke()
+    }
+
     @JvmStatic
     fun next() {
         form?.next()
@@ -170,13 +181,19 @@ object SnippetFormController {
     }
 
     /**
-     * Closes the form and reports what to insert, or null when none is open.
+     * Closes the form and reports what to insert, or null when none is open or when a sum still
+     * needs a number, in which case the form stays open and says so.
      *
      * Closing is part of finishing, so a second Done cannot insert the text twice.
      */
     @JvmStatic
     fun finish(): FormResult? {
         val open = form ?: return null
+        // A sum needs a number that is not there: the form stays, on the field in question.
+        if (open.askForNumber()) {
+            onChanged?.invoke()
+            return null
+        }
         val result = FormResult(
             template = open.resolved(),
             composingToReplace = composingToReplace,
@@ -185,6 +202,7 @@ object SnippetFormController {
             typedTrigger = trigger.typedTrigger,
             storedTrigger = trigger.storedTrigger,
             shiftWasPressed = trigger.shiftWasPressed,
+            lastValues = open.toRemember,
         )
         form = null
         onChanged?.invoke()
