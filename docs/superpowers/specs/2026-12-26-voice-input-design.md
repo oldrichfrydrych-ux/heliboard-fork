@@ -31,7 +31,7 @@ pages, suggests starting with the project it was forked from:
 | Czech | only after importing a model by hand; the model it promotes is Russian and English | listed among the 25 languages of the included model |
 | Download | 10 MB, no model | 433 MB with the model |
 | Way back | by itself after the text is inserted | one tap: the keyboard key inserts the text, then switches (since 1.0.2) |
-| Internet permission | inherited from the original, not checked | removed in its manifest |
+| Internet permission | not requested in its manifest | removed in its manifest |
 | Upkeep | forked from the version before the rewrite | 385 stars, released on 2026-12-26 |
 
 **Recommended: the original, `offline-voice-input-1.0.3.apk`.** Two cautions. Version 1.0.0 was a complete
