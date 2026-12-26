@@ -47,6 +47,8 @@ import helium314.keyboard.expander.form.FormResult;
 import helium314.keyboard.expander.form.SnippetFormController;
 import helium314.keyboard.expander.form.SnippetFormView;
 import helium314.keyboard.expander.chip.SnippetChipView;
+import helium314.keyboard.textedit.TextEditRow;
+import helium314.keyboard.textedit.TextEditing;
 import helium314.keyboard.event.InputTransaction;
 import helium314.keyboard.keyboard.KeyboardId;
 import helium314.keyboard.keyboard.KeyboardLayoutSet;
@@ -966,6 +968,7 @@ public class LatinIME extends InputMethodService implements
         // F7: a form open when the field goes away is dropped and inserts nothing. A form restored
         // into a different field would put text where it was never asked for.
         SnippetFormController.dropOnFinishInput();
+        TextEditing.onFieldGone(); // T8
 
         mDictionaryFacilitator.onFinishInput();
         closeMainKeyboard();
@@ -998,6 +1001,7 @@ public class LatinIME extends InputMethodService implements
                     + ", nss=" + newSelStart + ", nse=" + newSelEnd
                     + ", cs=" + composingSpanStart + ", ce=" + composingSpanEnd);
         }
+        TextEditRow.onSelectionChanged(this); // T8
 
         // This call happens whether our view is displayed or not, but if it's not then we should
         // not attempt recorrection. This is true even with a hardware keyboard connected: if the
@@ -1423,6 +1427,11 @@ public class LatinIME extends InputMethodService implements
         updateStateAfterInputTransaction(completeInputTransaction);
     }
 
+    /** For the row of text edits (T8). */
+    public InputLogic getInputLogic() {
+        return mInputLogic;
+    }
+
     /**
      *  Shows a chip for a snippet whose trigger is being typed, if there is one. Returns whether
      *  it did. See {@link helium314.keyboard.expander.chip.SnippetChip}.
@@ -1440,6 +1449,7 @@ public class LatinIME extends InputMethodService implements
             mSuggestionStripView.setExternalSuggestionView(form, false);
             return true;
         }
+        if (TextEditRow.show(this, mSuggestionStripView)) return true; // T8
         final View chip = SnippetChipView.create(this, mSuggestionStripView, whileTyping);
         if (chip == null) return false;
         mSuggestionStripView.setExternalSuggestionView(chip, false);
