@@ -599,7 +599,7 @@
     <string name="expander_problem_linked">Volby se jménem „%s“ musí mít stejný počet možností.</string>
     <string name="expander_problem_label">Výpočet používá „%s“, ale žádné pole se tak nejmenuje.</string>
     <string name="expander_problem_sum">Výpočet „%s“ nejde spočítat.</string>
-    <string name="snippet_form_number">%s: je potřeba číslo</string>
+    <string name="snippet_form_number">Chybí číslo: %s</string>
     <!-- Search in the clipboard history. The first is also the name of its toolbar key. -->
     <string name="search_clipboard" tools:keep="@string/search_clipboard">Hledat ve schránce</string>
     <string name="clip_search_no_match">Nic nenalezeno</string>

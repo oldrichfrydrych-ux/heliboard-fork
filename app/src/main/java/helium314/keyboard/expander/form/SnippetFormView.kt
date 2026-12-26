@@ -2,6 +2,7 @@
 package helium314.keyboard.expander.form
 
 import android.graphics.Typeface
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -122,6 +123,8 @@ object SnippetFormView {
                 // Review Focus 5: an `{input:}` with no label still has to say what it wants.
                 latinIME.getString(R.string.snippet_form_unlabelled)
             field.kind == FormField.Kind.INPUT -> field.label
+            // Linked choices have a name, and it says more than the general prompt.
+            field.group != null -> field.group
             else -> latinIME.getString(R.string.snippet_form_unlabelled)
         }
         answers.removeAllViews()
@@ -150,6 +153,10 @@ object SnippetFormView {
             KeyboardTypeface.applyToTextView(this)
             setTextColor(colors.get(ColorType.KEY_TEXT))
             setTypeface(typeface, Typeface.BOLD)
+            // A long label must not push the answer and Done off the strip.
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            maxWidth = (resources.displayMetrics.widthPixels * 0.4f).toInt()
             val pad = (resources.displayMetrics.density * 6).toInt()
             setPadding(pad, 0, pad, 0)
         }

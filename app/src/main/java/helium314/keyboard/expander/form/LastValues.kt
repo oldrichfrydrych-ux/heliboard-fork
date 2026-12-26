@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.expander.form
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.view.inputmethod.EditorInfo
 import helium314.keyboard.compat.isDeviceLocked
@@ -72,6 +73,7 @@ object LastValues {
      * covers it too, but is rebuilt only when the kind of field changes, and for number fields it
      * never looks at the request at all.
      */
+    @SuppressLint("InlinedApi") // a constant: before Android 8 no app sets it, so the check finds nothing
     private fun mayRemember(context: Context): Boolean {
         val field = (context as? LatinIME)?.currentInputEditorInfo ?: return false
         return field.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0 &&
