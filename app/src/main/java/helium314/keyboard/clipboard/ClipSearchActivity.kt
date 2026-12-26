@@ -147,6 +147,7 @@ class ClipSearchActivity : ComponentActivity(), OnKeyEventListener {
     }
 
     override fun onSnippetFromClip(clipId: Long) = Unit // the action is not offered here
+    override fun onPartPicked(part: String) = Unit // neither are the parts
 
     companion object {
         private var ime: WeakReference<LatinIME>? = null

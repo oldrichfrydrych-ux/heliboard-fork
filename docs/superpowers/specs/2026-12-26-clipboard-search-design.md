@@ -1,7 +1,6 @@
 # Clipboard search and recognised parts (T5) — design
 
-**Status: approved by Olda on 2026-12-26. Steps 1 and 2 are built; step 3, the recognised parts, comes
-in a pull request of its own. Builds on T1 (PR 70).**
+**Status: approved by Olda on 2026-12-26. All three steps are built.**
 
 ## Intent
 
@@ -105,3 +104,8 @@ only in the clipboard history, and the phase is two pull requests.
   tap. The original panel does the same, so it is left as it was.
 - The incognito icon in the strip changes only at the next letter, in any field that asks for
   incognito. After closing the search it can therefore stay for a moment in an ordinary field.
+- The buttons are only in the clipboard panel, as decided; the search window shows its rows without them.
+- A mistyped IBAN is offered as nothing, and its digits are not offered as a code or a phone either.
+- "Nearby" is 40 characters, and of several numbers the one nearest to the word wins. Codes written in
+  groups, such as "123 456", are not recognised.
+- A part that touches the 1000-character limit is left out, because the rest of it may lie behind it.
