@@ -18,30 +18,33 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 
 /**
- * The twelve presets the fork ships, as six light/dark pairs.
+ * The twenty presets the fork ships, as ten light/dark pairs.
  *
- * The last six -- Mint, Caret and Depth -- are built from the five colours of the "Zkratka"
+ * Mint, Caret and Depth are built from the five colours of the "Zkratka"
  * launcher icon (mint ground #DFF0EA, white key, sage ellipsis #8CC4B5, deep green #0B7A67,
  * caret amber #FFC56B). Each pair keeps those colours and only changes which one is the ground,
  * which the keys and which the accent, so the keyboard reads as the icon's own.
  *
+ * The last eight -- Cobalt, Rouge, Dot and Sky -- are deliberately minimal: see [minimal].
+ *
  * They are seeded as ordinary **user** colour themes rather than built-ins. A slot preference
  * accepts only a built-in name from `KeyboardTheme.getAvailableDefaultColors` or a user theme
  * name discovered by scanning `user_colors_*`; there is no read-only user theme in between.
- * Making these genuinely read-only would mean six new branches in `getAvailableDefaultColors`
- * *and* six in `getThemeColors`, inside `KeyboardTheme.kt` — real monthly merge risk for a
+ * Making these genuinely read-only would mean a new branch for each in `getAvailableDefaultColors`
+ * *and* in `getThemeColors`, inside `KeyboardTheme.kt` — real monthly merge risk for a
  * cosmetic property. So they are editable and deletable, and [resetAll] takes the place of
  * read-only.
  *
  * Soft Lavender's values are not invented: they are pinned by the spec's `.kbtheme` example and
  * by the motion prototype, which agree. The others are chosen to fit their stated character,
- * and every one of the twelve is held to 4.5:1 for both label and hint against its own key colour
+ * and every one of them is held to 4.5:1 for both label and hint against its own key colour
  * by [ShippedThemesTest].
  */
 object ShippedThemes {
     val names: List<String> = listOf(
         "Soft Lavender", "Soft Night", "Paper", "Graphite", "High Contrast Light", "AMOLED Black",
         "Mint", "Mint Dark", "Caret", "Caret Dark", "Depth", "Depth Dark",
+        "Cobalt", "Cobalt Dark", "Rouge", "Rouge Dark", "Dot", "Dot Dark", "Sky", "Sky Dark",
     )
 
     /**
@@ -62,7 +65,7 @@ object ShippedThemes {
         }
     }
 
-    /** Puts all six back to their shipped values, overwriting edits and recreating deleted ones.
+    /** Puts every preset back to their shipped values, overwriting edits and recreating deleted ones.
      *  This is what the editor's "Reset shipped presets" does. */
     fun resetAll(context: Context) = names.forEach { write(context, it) }
 
@@ -164,8 +167,8 @@ object ShippedThemes {
             KbTheme(shape = ShapeTokens(keyRadiusDp = 10f, keyGapScale = 1.05f)),
         )
         // Depth / Depth Dark -- the green stops being ink and becomes the surface, as on the
-        // icon's expanded key. The only two presets whose spacebar is not the key colour, and
-        // the light one is the only one whose suggestion text is not the label colour: the strip
+        // icon's expanded key. Their spacebar is not the key colour, and
+        // the light one is the only preset whose suggestion text is not the label colour: the strip
         // sits on the background, where white label text would be unreadable.
         "Depth" -> Preset(
             colors(
@@ -183,8 +186,53 @@ object ShippedThemes {
             ),
             KbTheme(shape = ShapeTokens(keyRadiusDp = 12f, keyGapScale = 1.15f)),
         )
+        // Cobalt, Rouge, Dot, Sky -- the minimal pairs, all through [minimal]: no visible key tiles,
+        // one ground, one ink, and Enter as the only strong shape. In Cobalt and Rouge the letters
+        // themselves carry the colour. Their dark accents are deeper than the letters, because the
+        // Enter icon is white unless the accent is very bright, and a pastel would swallow it.
+        "Cobalt" -> minimal(
+            ground = 0xFFF6F7FB, ink = 0xFF1F3FD6, hint = 0xFF5468BE, accent = 0xFF1F3FD6, spacebar = 0xFFE1E6F8,
+        )
+        "Cobalt Dark" -> minimal(
+            ground = 0xFF0D1020, ink = 0xFFAEBEFF, hint = 0xFF7F92DC, accent = 0xFF4460F0, spacebar = 0xFF1D2446,
+        )
+        "Rouge" -> minimal(
+            ground = 0xFFFBF6F6, ink = 0xFFB0123B, hint = 0xFF9A5064, accent = 0xFFB0123B, spacebar = 0xFFF4DFE3,
+        )
+        "Rouge Dark" -> minimal(
+            ground = 0xFF190D11, ink = 0xFFFFA9BC, hint = 0xFFC77A8D, accent = 0xFFD42A55, spacebar = 0xFF321C22,
+        )
+        // Dot -- neutral throughout; the orange Enter is the only colour on the board.
+        "Dot" -> minimal(
+            ground = 0xFFE6E7E9, ink = 0xFF16181A, hint = 0xFF5C5F63, accent = 0xFFE0450E, spacebar = 0xFFD3D5D8,
+        )
+        "Dot Dark" -> minimal(
+            ground = 0xFF1D1F22, ink = 0xFFF2F3F4, hint = 0xFF9A9EA3, accent = 0xFFE0450E, spacebar = 0xFF303338,
+        )
+        // Sky -- here the ground carries the colour and the ink is a deep or pale tone of it.
+        "Sky" -> minimal(
+            ground = 0xFFCFE0F7, ink = 0xFF0C2C5E, hint = 0xFF3F5A87, accent = 0xFF0C2C5E, spacebar = 0xFFB9D0EF,
+        )
+        "Sky Dark" -> minimal(
+            ground = 0xFF0D2A50, ink = 0xFFD6E6FF, hint = 0xFF8FAEDD, accent = 0xFFD6E6FF, spacebar = 0xFF1A3E6E,
+        )
         else -> null
     }
+
+    /**
+     * A preset with no visible key tiles: keys and functional keys are the [ground] itself, so the
+     * letters sit straight on it and look the same with key borders on or off. Only the spacebar, a
+     * quiet tint, and Enter are drawn as shapes. The spacebar text takes the [ink] rather than the
+     * hint colour, which does not reach 4.5:1 on that tint in every pair.
+     */
+    private fun minimal(ground: Long, ink: Long, hint: Long, accent: Long, spacebar: Long) = Preset(
+        colors(
+            background = ground, keys = ground, functional = ground,
+            text = ink, hint = hint, accent = accent, gesture = accent,
+            spacebar = spacebar, spacebarText = ink,
+        ),
+        KbTheme(shape = ShapeTokens(keyRadiusDp = 12f)),
+    )
 
     /**
      * The ten colours upstream stores per theme name. `auto = false` with an explicit colour is
