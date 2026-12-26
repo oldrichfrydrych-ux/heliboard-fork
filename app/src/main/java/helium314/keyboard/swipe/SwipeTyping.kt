@@ -3,7 +3,6 @@ package helium314.keyboard.swipe
 
 import android.content.Context
 import helium314.keyboard.keyboard.Keyboard
-import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.common.ComposedData
 import helium314.keyboard.latin.settings.Defaults
@@ -56,6 +55,12 @@ object SwipeTyping {
         service = started
         started.loadCached()
     }
+
+    /**
+     * Told of every finished gesture, whichever engine answers it. Null except in the measuring
+     * build, whose recording screen sets it; nothing in the everyday keyboard does.
+     */
+    @Volatile internal var onGestureFinished: ((List<SwipePoint>, Keyboard) -> Unit)? = null
 
     /** Asked once per process, from every keyboard appearance. */
     private val buildRequested = Once()
@@ -152,9 +157,11 @@ object SwipeTyping {
         ngramContext: NgramContext,
         locale: Locale,
         nativeAnswered: Boolean,
-        probability: (String) -> Int = { Dictionary.NOT_A_PROBABILITY },
+        finished: Boolean = false,
+        answers: (String) -> List<LanguageAnswer> = { emptyList() },
     ): SuggestionResults? {
         if (!composedData.mIsBatchMode) return null
+        if (finished) onGestureFinished?.invoke(pointsOf(composedData), keyboard)
         val choice = choice()
         val builtInAnswers = choice.builtInAnswers(nativeAnswered)
         // One line per gesture, because from outside the keyboard four quite different situations
@@ -170,16 +177,16 @@ object SwipeTyping {
                 " builtInAnswers=$builtInAnswers state=${state()} locale=$locale"
         }
         if (!builtInAnswers) return null
-        val pointers = composedData.mInputPointers
-        val points = GesturePoints.pointsFrom(
-            pointers.xCoordinates, pointers.yCoordinates, pointers.times,
-            pointers.pointerIds, pointers.pointerSize,
-        )
-        val results = resultsWith(builtIn, points, keyboard, ngramContext, locale, probability)
+        val points = pointsOf(composedData)
+        val results = resultsWith(builtIn, points, keyboard, ngramContext, locale, answers)
         // How many candidates survived, not which: a count says whether the decoder had anything,
         // and "nothing" is the answer we keep failing to distinguish from "never ran".
         SwipeLog.debug(TAG) { "gesture: builtIn offered ${results?.size ?: 0} from ${points.size} points" }
         return results
+    }
+
+    private fun pointsOf(composedData: ComposedData): List<SwipePoint> = composedData.mInputPointers.let {
+        GesturePoints.pointsFrom(it.xCoordinates, it.yCoordinates, it.times, it.pointerIds, it.pointerSize)
     }
 
     /**
@@ -197,7 +204,7 @@ object SwipeTyping {
         keyboard: Keyboard,
         ngramContext: NgramContext,
         locale: Locale,
-        probability: (String) -> Int = { Dictionary.NOT_A_PROBABILITY },
+        answers: (String) -> List<LanguageAnswer> = { emptyList() },
     ): SuggestionResults? = try {
         if (points.size < 2) null
         else {
@@ -207,7 +214,7 @@ object SwipeTyping {
                 // Re-ranked wide, handed over whole: resultsFrom builds a TreeSet of CAPACITY that
                 // keeps the best by score, so the cut to three happens there, on the adjusted
                 // numbers, and nothing here has to do it.
-                val ranked = SwipeContextRanker.reranked(candidates, ngramContext.isValid, probability)
+                val ranked = SwipeContextRanker.reranked(candidates, ngramContext, answers = answers)
                 SwipeSuggestions.resultsFrom(ranked, ngramContext, locale)
             }
         }

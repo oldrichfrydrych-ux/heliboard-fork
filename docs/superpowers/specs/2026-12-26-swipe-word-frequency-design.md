@@ -1,6 +1,7 @@
 # Swipe word frequency (T2) — design
 
-**Status: proposed, awaiting Olda's approval. No code written.**
+**Status: approved 2026-12-26 and measured. Result, including where it departed from this design:
+`docs/superpowers/notes/2026-12-26-swipe-word-frequency.md`.**
 
 ## Intent
 

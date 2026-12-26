@@ -32,6 +32,7 @@ import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
 import helium314.keyboard.latin.suggestions.SuggestedWords
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import helium314.keyboard.latin.suggestions.SuggestionResults
+import helium314.keyboard.swipe.LanguageAnswer
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.getSecondaryLocales
@@ -576,20 +577,23 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         return suggestions
     }
 
-    // Spell checker is using this, and has its own instance of DictionaryFacilitatorImpl,
     /**
-     * Tactus (F3): the main dictionary's view of how likely [word] is after [ngramContext].
-     *
-     * Group zero, which is the main locale. A gesture is decoded against one keyboard and one
-     * index; asking every locale's dictionaries would make the number mean something else.
+     * Tactus (T3): every active language on [word] after [ngramContext], the main one first.
      * Everything is caught: this sits on the decode path, and a re-rank is never worth a crash.
      */
-    override fun getNgramProbability(ngramContext: NgramContext, word: String): Int =
-        runCatching {
-            dictionaryGroups[0].getDict(Dictionary.TYPE_MAIN)
-                ?.getNgramProbability(ngramContext, word)
-        }.getOrNull() ?: Dictionary.NOT_A_PROBABILITY
+    override fun getLanguageAnswers(ngramContext: NgramContext, word: String): List<LanguageAnswer> = runCatching {
+        dictionaryGroups.map { group ->
+            val main = group.getDict(Dictionary.TYPE_MAIN)
+            LanguageAnswer(
+                group.locale,
+                group.getWeightForLocale(dictionaryGroups, true),
+                main?.getNgramProbability(ngramContext, word) ?: Dictionary.NOT_A_PROBABILITY,
+                main?.getNgramLift(ngramContext, word) ?: LanguageAnswer.NO_LIFT,
+            )
+        }
+    }.getOrDefault(emptyList())
 
+    // Spell checker is using this, and has its own instance of DictionaryFacilitatorImpl,
     // meaning that it always has default mConfidence. So we cannot choose to only check preferred
     // locale, and instead simply return true if word is in any of the available dictionaries
     override fun isValidSpellingWord(word: String): Boolean =

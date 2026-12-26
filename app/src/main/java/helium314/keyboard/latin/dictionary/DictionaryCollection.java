@@ -11,6 +11,7 @@ import helium314.keyboard.latin.common.ComposedData;
 import helium314.keyboard.latin.makedict.WordProperty;
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion;
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo;
+import helium314.keyboard.swipe.LanguageAnswer;
 import helium314.keyboard.latin.utils.Log;
 
 import java.util.ArrayList;
@@ -55,6 +56,15 @@ public final class DictionaryCollection extends Dictionary {
             final int p = dictionaries.get(i).getNgramProbability(ngramContext, word);
             if (p > best) best = p;
         }
+        return best;
+    }
+
+    /** Tactus (T3): the best member, each measured against its own frequency for the word. */
+    @Override
+    public float getNgramLift(final NgramContext ngramContext, final String word) {
+        float best = LanguageAnswer.NO_LIFT;
+        for (final Dictionary dictionary : mDictionaries)
+            best = Math.max(best, dictionary.getNgramLift(ngramContext, word));
         return best;
     }
 

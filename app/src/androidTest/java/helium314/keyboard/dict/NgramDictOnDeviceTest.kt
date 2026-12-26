@@ -76,7 +76,7 @@ class NgramDictOnDeviceTest {
         removeNgramDict(cacheDir)
         val control = resetCzechDictionaries(context, locale)
         assertEquals(
-            Dictionary.NOT_A_PROBABILITY, control.getNgramProbability(NgramContext(WordInfo(FIRST)), SECOND),
+            Dictionary.NOT_A_PROBABILITY, control.getLanguageAnswers(NgramContext(WordInfo(FIRST)), SECOND).first().probability,
             "\"$FIRST $SECOND\" was already known before this test installed anything",
         )
 
@@ -90,7 +90,7 @@ class NgramDictOnDeviceTest {
         )
 
         val facilitator = resetCzechDictionaries(context, locale)
-        val probability = facilitator.getNgramProbability(NgramContext(WordInfo(FIRST)), SECOND)
+        val probability = facilitator.getLanguageAnswers(NgramContext(WordInfo(FIRST)), SECOND).first().probability
         assertTrue(
             probability != Dictionary.NOT_A_PROBABILITY,
             "the main collection does not know \"$FIRST $SECOND\", so the ngram dictionary was not loaded into it",

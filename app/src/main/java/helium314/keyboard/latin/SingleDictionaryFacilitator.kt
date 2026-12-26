@@ -14,6 +14,7 @@ import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
 import helium314.keyboard.latin.suggestions.Suggest
 import helium314.keyboard.latin.suggestions.SuggestedWords
 import helium314.keyboard.latin.suggestions.SuggestionResults
+import helium314.keyboard.swipe.LanguageAnswer
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -114,9 +115,13 @@ class SingleDictionaryFacilitator(private val dict: Dictionary) : DictionaryFaci
         timeStampInSeconds: Long, event: DictionaryFacilitator.UnlearnEvent) {}
 
 
-    /** Tactus (F3): whatever the one dictionary says, which for a spell-checker session is nothing. */
-    override fun getNgramProbability(ngramContext: NgramContext, word: String): Int =
-        dict.getNgramProbability(ngramContext, word)
+    /** Tactus (T3): the one dictionary, which has no other language to be weighed against. */
+    override fun getLanguageAnswers(ngramContext: NgramContext, word: String): List<LanguageAnswer> = listOf(
+        LanguageAnswer(
+            mainLocale, 1f, dict.getNgramProbability(ngramContext, word), dict.getNgramLift(ngramContext, word),
+        )
+    )
+
     override fun isValidSpellingWord(word: String): Boolean = dict.isValidWord(word)
 
     override fun isValidSuggestionWord(word: String) = isValidSpellingWord(word)
