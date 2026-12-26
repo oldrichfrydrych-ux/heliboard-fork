@@ -149,12 +149,10 @@ class ClipboardHistoryManager(
         removeClipboardSuggestion()
     }
 
-    fun canRemove(index: Int) = clipboardDao?.isPinned(index) == false
+    fun canRemove(id: Long) = clipboardDao?.get(id)?.isPinned == false
 
-    fun removeEntry(index: Int) {
-        if (canRemove(index))
-            clipboardDao?.deleteClipAt(index)
-    }
+    /** False if the clip is pinned, or no longer there. */
+    fun removeEntry(id: Long) = canRemove(id) && clipboardDao?.deleteClip(id) == true
 
     fun sortHistoryEntries() {
         clipboardDao?.sort()
@@ -167,6 +165,9 @@ class ClipboardHistoryManager(
     fun getHistorySize() = clipboardDao?.count() ?: 0
 
     fun getHistoryEntry(position: Int) = clipboardDao?.getAt(position)
+
+    /** A copy: what the search window shows must not change under it. */
+    fun getHistoryEntries() = clipboardDao?.getAll()?.toList().orEmpty()
 
     fun getHistoryEntryContent(id: Long) = clipboardDao?.get(id)
 

@@ -145,11 +145,10 @@ class ClipboardDao private constructor(private val db: Database) {
         db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = ${entry.id}", null)
     }
 
-    fun isPinned(index: Int) = cache[index].isPinned
-
     fun getAt(index: Int) = cache[index]
 
-    fun get(id: Long) = cache.first { it.id == id }
+    /** Null if the clip has been removed since its id was read. */
+    fun get(id: Long) = cache.firstOrNull { it.id == id }
 
     fun getAll(): List<ClipboardHistoryEntry> = cache
 
@@ -158,7 +157,7 @@ class ClipboardDao private constructor(private val db: Database) {
     fun sort() = cache.sort()
 
     fun togglePinned(id: Long) = synchronized(this) {
-        val entry = cache.first { it.id == id }
+        val entry = get(id) ?: return@synchronized
         entry.isPinned = !entry.isPinned
         entry.timeStamp = System.currentTimeMillis()
         if (listener != null) {
@@ -176,8 +175,9 @@ class ClipboardDao private constructor(private val db: Database) {
     }
 
     // RecyclerView initiates this, so we don't call listener (or we'll get an IndexOutOfRangeException from RecyclerView)
-    fun deleteClipAt(index: Int) {
-        delete(listOf(cache[index]))
+    fun deleteClip(id: Long): Boolean {
+        delete(listOf(get(id) ?: return false))
+        return true
     }
 
     private fun delete(entries: List<ClipboardHistoryEntry>) = synchronized(this) {
@@ -210,13 +210,16 @@ class ClipboardDao private constructor(private val db: Database) {
         if (indicesToRemove.isEmpty())
             return // nothing to remove
         delete(cache.filter { !it.isPinned })
-        listener?.onClipsRemoved(indicesToRemove[0], indicesToRemove.size)
+        // One by one and from the end: a pinned clip may sit between them, and the rows still to be
+        // reported must keep their positions.
+        indicesToRemove.asReversed().forEach { listener?.onClipsRemoved(it, 1) }
     }
 
     fun clear() {
         if (count() == 0) return
+        val removed = count()
         cache.clear()
-        listener?.onClipsRemoved(0, count())
+        listener?.onClipsRemoved(0, removed)
         db.writableDatabase.delete(TABLE, null, null)
     }
 
