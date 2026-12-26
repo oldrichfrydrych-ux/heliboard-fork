@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.swipe
+
+import java.io.DataOutputStream
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * The stored index: which dictionaries a word came from and how frequent each says it is, with the
+ * prior computed on load rather than written down.
+ */
+class SourcedIndexTest {
+    private val fingerprint = "cs:abc123,en:def456"
+    private val formula = WordPrior.LOG_RANK
+
+    private val cs = SourceWords("cs", listOf("ano" to 200, "no" to 100, "česky" to 10))
+    private val en = SourceWords("en", listOf("yes" to 90, "no" to 90, "rare" to 3))
+
+    private fun temp() = File.createTempFile("index", ".bin").apply { deleteOnExit() }
+    private fun WordIndex.of(word: String) = words.single { it.word == word }
+
+    @Test fun aWordTakesTheHigherOfItsPriorsAndKeepsBothLanguages() {
+        val index = SourcedIndex.of(listOf(cs, en), formula, cap = 100).index(formula)
+        assertEquals(1f, index.of("no").prior) // shares first place in English, second in Czech
+        assertEquals(listOf("cs", "en"), index.languagesOf(index.of("no")))
+        assertEquals(listOf("cs"), index.languagesOf(index.of("česky")))
+    }
+
+    @Test fun eachDictionaryIsRankedOnItsOwnScale() {
+        val index = SourcedIndex.of(listOf(cs, en), formula, cap = 100).index(formula)
+        assertEquals(index.of("ano").prior, index.of("yes").prior)
+    }
+
+    @Test fun twoDictionariesOfOneLanguageShareIt() {
+        val more = SourceWords("cs", listOf("ano" to 5, "nový" to 5))
+        val index = SourcedIndex.of(listOf(cs, more), formula, cap = 100).index(formula)
+        assertEquals(listOf("cs"), index.languagesOf(index.of("ano")))
+        assertEquals(listOf("cs"), index.languagesOf(index.of("nový")))
+    }
+
+    @Test fun theCapKeepsTheHighestPriorsAndDoesNotMoveThem() {
+        val whole = SourcedIndex.of(listOf(cs, en), formula, cap = 100).index(formula)
+        val cut = SourcedIndex.of(listOf(cs, en), formula, cap = 3).index(formula)
+        assertEquals(3, cut.words.size)
+        assertEquals(whole.words.take(3), cut.words)
+    }
+
+    /** One stored file answers for every formula: that is why facts are stored and not a prior. */
+    @Test fun oneStoredIndexGivesEveryFormula() {
+        val stored = SourcedIndex.of(listOf(cs, en), formula, cap = 100)
+        for (other in WordPrior.entries) {
+            assertEquals(
+                SourcedIndex.of(listOf(cs, en), other, cap = 100).index(other).words,
+                stored.index(other).words, other.name,
+            )
+        }
+    }
+
+    @Test fun itRoundTripsThroughAFile() {
+        val stored = SourcedIndex.of(listOf(cs, en), formula, cap = 100)
+        val file = temp()
+        stored.write(file, fingerprint)
+        val back = assertNotNull(SourcedIndex.read(file, fingerprint))
+        for (each in WordPrior.entries) assertEquals(stored.index(each).words, back.index(each).words)
+        assertEquals(listOf("cs", "en"), back.index(formula).let { it.languagesOf(it.of("no")) })
+    }
+
+    @Test fun aFrequencyPastWhatADictionaryCanHoldIsClampedRatherThanWrapped() {
+        val file = temp()
+        SourcedIndex.of(listOf(SourceWords("cs", listOf("a1" to 300, "b1" to 255, "c1" to 200))), formula, 9)
+            .write(file, fingerprint)
+        val index = assertNotNull(SourcedIndex.read(file, fingerprint)).index(WordPrior.FREQUENCY)
+        assertEquals(1f, index.of("a1").prior)
+        assertTrue(index.of("c1").prior < 1f)
+    }
+
+    /** What an update finds on the phone: a file from before frequencies were stored. */
+    @Test fun aVersionOneFileReadsAsNoIndex() {
+        val file = temp()
+        DataOutputStream(file.outputStream()).use {
+            it.writeInt(0x53574950); it.writeInt(1); it.writeUTF(fingerprint)
+            it.writeInt(1); it.writeUTF("hello"); it.writeFloat(0.9f)
+        }
+        assertNull(SourcedIndex.read(file, fingerprint))
+    }
+
+    @Test fun missingJunkStaleAndTruncatedFilesReadAsNoIndex() {
+        assertNull(SourcedIndex.read(File("nope.bin"), fingerprint))
+        assertNull(SourcedIndex.read(temp().apply { writeText("not an index") }, fingerprint))
+        val file = temp()
+        SourcedIndex.of(listOf(cs, en), formula, cap = 100).write(file, fingerprint)
+        assertNull(SourcedIndex.read(file, "cs:999999"))
+        file.writeBytes(file.readBytes().let { it.copyOf(it.size - 3) })
+        assertNull(SourcedIndex.read(file, fingerprint))
+    }
+
+    /** An oversized allocation is an `Error`, not an `Exception`, and once killed the keyboard. */
+    @Test fun aCorruptSizeReadsAsNoIndex() {
+        val file = temp()
+        DataOutputStream(file.outputStream()).use {
+            it.writeInt(0x53574950); it.writeInt(2); it.writeUTF(fingerprint)
+            it.writeByte(0); it.writeInt(Int.MAX_VALUE)
+        }
+        assertNull(SourcedIndex.read(file, fingerprint))
+    }
+
+    /** The next-word dictionary sits among the indexed ones with every word at frequency 1. */
+    @Test fun theNextWordDictionaryAddsNoWords() {
+        assertTrue(!IndexBuilder.shouldIndex("nevím", 1, isNotAWord = false, isOffensive = false,
+            blockOffensive = true, scriptHasCases = true))
+    }
+}

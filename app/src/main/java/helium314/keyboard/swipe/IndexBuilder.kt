@@ -93,7 +93,7 @@ object IndexBuilder {
      * So the hash goes through [scramble] first. The word itself is the last resort, for scramble
      * collisions only, where the bias it reintroduces is confined to a handful of words.
      */
-    private val BEST_FIRST: Comparator<Pair<String, Int>> =
+    internal val BEST_FIRST: Comparator<Pair<String, Int>> =
         compareByDescending<Pair<String, Int>> { it.second }
             .thenBy { scramble(it.first) }
             .thenBy { it.first }
@@ -116,6 +116,12 @@ object IndexBuilder {
         h *= 0xc2b2ae35.toInt()
         return h xor (h ushr 16)
     }
+
+    /** The same order for words that already have a prior: ties by [scramble], never by spelling. */
+    internal val BEST_PRIOR_FIRST: Comparator<IndexedWord> =
+        compareByDescending<IndexedWord> { it.prior }
+            .thenBy { scramble(it.word) }
+            .thenBy { it.word }
 
     /** [BEST_FIRST] reversed, so a bounded heap's head is the entry a better candidate evicts. */
     private val WORST_FIRST: Comparator<Pair<String, Int>> = BEST_FIRST.reversed()
@@ -168,6 +174,9 @@ object IndexBuilder {
             }
         }
 
+        /** The kept words with their frequencies, most probable first. */
+        fun kept(): List<Pair<String, Int>> = heap.sortedWith(BEST_FIRST)
+
         /** The kept words, most probable first, with rank-normalised priors. */
         fun result(): List<IndexedWord> = fromProbabilities(heap.toList(), cap)
     }
@@ -212,11 +221,7 @@ object IndexBuilder {
         // would evict every accented word at the boundary.
         return WordIndex(
             best.map { IndexedWord(it.key, it.value) }
-                .sortedWith(
-                    compareByDescending<IndexedWord> { it.prior }
-                        .thenBy { scramble(it.word) }
-                        .thenBy { it.word }
-                )
+                .sortedWith(BEST_PRIOR_FIRST)
                 .take(cap)
         )
     }
@@ -241,7 +246,14 @@ object IndexBuilder {
         file: File,
         cap: Int = DEFAULT_CAP,
         blockOffensive: Boolean = true,
-    ): List<IndexedWord> {
+    ): List<IndexedWord> = fromProbabilities(sourceFrom(file, cap, blockOffensive).words, cap)
+
+    /** The walk behind [fromDictionaryFile], with the frequencies and the language it found. */
+    fun sourceFrom(
+        file: File,
+        cap: Int = DEFAULT_CAP,
+        blockOffensive: Boolean = true,
+    ): SourceWords {
         // Throwing, not returning empty. `getDictionaryFileHeaderOrNull` swallows the IOException
         // that a corrupt or truncated header raises and answers null, which is the likeliest shape
         // of an unreadable dictionary on a device -- and an empty answer gets cached.
@@ -270,7 +282,7 @@ object IndexBuilder {
                 }
                 token = next.mNextToken
             } while (token != 0)
-            collector.result()
+            SourceWords(header.mLocaleString, collector.kept())
         } finally {
             // Closed on every path: a throw here used to leak the native handle and the mmap for
             // the life of the process, and the catch that used to be below swallowed the throw.

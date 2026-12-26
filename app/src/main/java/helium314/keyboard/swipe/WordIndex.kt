@@ -6,8 +6,9 @@ import java.io.DataOutputStream
 import java.io.File
 
 /** A word the decoder can offer, with how likely it is before any gesture is considered.
- *  [prior] is `0f..1f`, rank-normalised within its source dictionary. */
-data class IndexedWord(val word: String, val prior: Float)
+ *  [prior] is `0f..1f`, computed within its source dictionary. [languages] is a bit per language,
+ *  read through [WordIndex.languagesOf]. */
+data class IndexedWord(val word: String, val prior: Float, val languages: Int = 0)
 
 /**
  * The decoder's vocabulary.
@@ -19,7 +20,10 @@ data class IndexedWord(val word: String, val prior: Float)
  * only kind of staleness that matters: without it an index outlives the dictionary it came from
  * and offers words the user has removed.
  */
-class WordIndex(val words: List<IndexedWord>) {
+class WordIndex(val words: List<IndexedWord>, private val languages: List<String> = emptyList()) {
+    /** The languages of the dictionaries holding [word]; empty where that is not known. */
+    fun languagesOf(word: IndexedWord): List<String> =
+        languages.filterIndexed { i, _ -> i < Int.SIZE_BITS && word.languages and (1 shl i) != 0 }
 
     /**
      * Writes the index, tagged with [fingerprint].
