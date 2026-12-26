@@ -92,14 +92,17 @@ class WordPriorComparisonTest {
         out.appendLine("leader $leader, best log rank $log, leader over log $overLog, chosen $chosen")
 
         for ((name, records) in listOf("unused Czech" to unusedCzech, "English" to english)) {
-            val pair = inParallel(listOf(baseline, chosen)) {
+            val pair = inParallel(listOf(baseline, chosen, leader).distinct()) {
                 hits(records, indexes.getValue(it.formula), it.weight, floors.take(1))
             }
             val old = pair.getValue(baseline)[0]
-            val new = pair.getValue(chosen)[0]
-            out.appendLine("%s: top1 %.4f -> %.4f %s, top3 %.4f -> %.4f %s".format(
+            // The leader is a second look at the same recordings, so its bar is 0.025, not 0.05.
+            for (point in listOf(chosen, leader).distinct()) {
+                val new = pair.getValue(point)[0]
+                out.appendLine("%s, $point: top1 %.4f -> %.4f %s, top3 %.4f -> %.4f %s".format(
                 name, rate(old.top1), rate(new.top1), PairedComparison.of(old.top1, new.top1),
                 rate(old.top3), rate(new.top3), PairedComparison.of(old.top3, new.top3)))
+            }
         }
         File(indexFile.parentFile, "word-prior-comparison.txt").writeText(out.toString())
     }
@@ -146,7 +149,7 @@ class WordPriorComparisonTest {
     private companion object {
         const val TODAY = "TODAY"
         const val SHIPPED_WEIGHT = 0.15f
-        const val THREADS = 4
+        val THREADS = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 8)
         const val ENGLISH = 1000
         const val ENGLISH_SEED = 20261226
         val WEIGHTS = listOf(0f, 0.05f, 0.1f, 0.15f, 0.2f, 0.3f, 0.45f, 0.6f, 0.9f, 1.2f)
