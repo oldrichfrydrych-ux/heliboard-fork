@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.swipe
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import helium314.keyboard.swipe.harness.RealIndexFixture
 import helium314.keyboard.swipe.harness.SwipeHarness
 import org.junit.Test
-import org.junit.runner.RunWith
 import java.io.File
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -17,7 +15,6 @@ import kotlin.test.assertTrue
  * Leaves the uncut index where `tools/run-device-tests.sh` collects it, for the formula comparison
  * on the PC, and measures here what only a phone can say: load time, memory and decode time.
  */
-@RunWith(AndroidJUnit4::class)
 class SourcedIndexOnDeviceTest {
 
     @Test fun buildTheIndexWithFrequencies() {
