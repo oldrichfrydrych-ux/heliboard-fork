@@ -599,4 +599,14 @@
     <string name="clip_search_no_match">Nic nenalezeno</string>
     <string name="clip_search_clear">Vymazat hledání</string>
     <string name="clip_part_paste">Vložit jen %s</string>
+    <string name="edit_text" tools:keep="@string/edit_text">Upravit text</string>
+    <string name="text_edit_case">Změnit velikost písmen</string>
+    <string name="text_edit_accents">Bez háčků</string>
+    <string name="text_edit_spaces">Uklidit mezery</string>
+    <string name="text_edit_task">Úkol</string>
+    <string name="text_edit_event">Událost</string>
+    <string name="text_edit_close">Zavřít úpravy textu</string>
+    <string name="text_edit_select_first">Nejdřív označ text</string>
+    <string name="text_edit_too_long">Označený text je moc dlouhý</string>
+    <string name="text_edit_password">V poli pro heslo to nejde</string>
 </resources>
