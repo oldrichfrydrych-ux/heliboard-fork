@@ -50,7 +50,6 @@ import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.PreferenceGroup
-import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.theming.settings.knownThemeNames
 import helium314.keyboard.latin.utils.AppsUtils
@@ -75,7 +74,7 @@ import kotlinx.coroutines.withContext
 fun AppsScreen(onClickBack: () -> Unit) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
-    observePrefChanges()
+    prefChanges()
     val installed = rememberInstalledApps()
     var adding by rememberSaveable { mutableStateOf(false) }
 
@@ -144,13 +143,16 @@ fun AppsScreen(onClickBack: () -> Unit) {
 }
 
 /** What differs, in a few words, in the order the app's page shows it. */
-internal fun AppProfileSummary.describe(context: Context): String = listOfNotNull(
+internal fun AppProfileSummary.describe(context: Context): String =
+    parts(context).joinToString(", ").replaceFirstChar { it.uppercase() }
+
+internal fun AppProfileSummary.parts(context: Context): List<String> = listOfNotNull(
     if (theme) context.getString(R.string.app_profile_summary_theme) else null,
     heightPercent?.let { context.getString(R.string.app_profile_summary_height, percent(it)) },
     if (ownPinnedKeys) context.getString(R.string.app_profile_summary_pinned_keys) else null,
     folder?.let { context.getString(R.string.app_profile_summary_folder, it) },
     if (forcedSuggestions) context.getString(R.string.app_profile_summary_suggestions) else null,
-).joinToString(", ").replaceFirstChar { it.uppercase() }
+)
 
 internal fun percent(value: Int) = "$value %"
 
@@ -165,13 +167,16 @@ internal fun rememberInstalledApps(): List<Triple<String, String, Drawable?>>? {
     return apps
 }
 
-/** Draws the caller again whenever any preference changes. */
+/**
+ * Read this to be drawn again whenever any preference changes.
+ *
+ * It returns a value on purpose: a composable returning nothing is redrawn on its own, without its
+ * caller. And a row whose arguments did not change is skipped when its screen is redrawn, so each row
+ * that reads a preference reads this too.
+ */
 @Composable
-internal fun observePrefChanges() {
-    val changes = (LocalContext.current.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
-    if ((changes?.value ?: 0) < 0)
-        Log.v("irrelevant", "reading the value is what subscribes to it")
-}
+internal fun prefChanges(): Int =
+    (LocalContext.current.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()?.value ?: 0
 
 @Composable
 internal fun AppIcon(icon: Drawable?) {

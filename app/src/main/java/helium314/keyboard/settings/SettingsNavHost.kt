@@ -96,7 +96,8 @@ fun SettingsNavHost(
 
     // Tactus: the live route, read here only for the navigation guard at the foot of this
     // function. The section accent is NOT taken from here -- see `section` below for why.
-    val route = navController.currentBackStackEntryAsState().value?.destination?.route
+    val entry = navController.currentBackStackEntryAsState().value
+    val route = SettingsDestination.shown(entry?.destination?.route) { entry?.arguments?.getString(it) }
 
     /**
      * A destination that carries its own section accent, if it is one of the ten.
@@ -289,6 +290,10 @@ object SettingsDestination {
     const val Clipboard = "clipboard"
     const val AppThemes = "app_themes"
     const val AppProfile = "app_profile/"
+    /** The target that leads to the page being shown: its [route], with each argument in its place. */
+    internal fun shown(route: String?, argument: (String) -> String?): String? =
+        route?.replace(Regex("""\{(\w+)\}""")) { argument(it.groupValues[1]).orEmpty() }
+
     val navTarget = MutableStateFlow(Settings)
 
     private val navScope = CoroutineScope(Dispatchers.Default)

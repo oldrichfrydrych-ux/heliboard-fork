@@ -1609,7 +1609,7 @@ New dictionary:
     <string name="app_profile_language_forget">Forget</string>
     <string name="app_profile_remove">Remove from the list</string>
     <string name="app_profile_remove_confirm">Remove</string>
-    <!-- %s is a list such as "Theme, height 90 %" -->
+    <!-- %s is a list such as "theme, height 90 %" -->
     <string name="app_profile_remove_message">The keyboard will behave in this app as it does elsewhere. This will be lost: %s.</string>
     <!-- Parts of a comma-separated line saying what differs in an app -->
     <string name="app_profile_summary_theme">theme</string>

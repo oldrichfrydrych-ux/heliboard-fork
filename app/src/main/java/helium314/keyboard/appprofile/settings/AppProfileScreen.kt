@@ -64,7 +64,7 @@ import helium314.keyboard.theming.settings.AppThemePickerDialog
 fun AppProfileScreen(packageName: String, onClickBack: () -> Unit) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
-    observePrefChanges()
+    prefChanges()
     val app = rememberInstalledApps()?.find { it.first == packageName }
     val profile = AppProfile.configuredApps(prefs)[packageName] ?: AppProfileSummary()
 
@@ -107,6 +107,7 @@ fun AppProfileScreen(packageName: String, onClickBack: () -> Unit) {
 
 @Composable
 private fun ThemeRow(packageName: String, night: Boolean) {
+    prefChanges()
     val ctx = LocalContext.current
     var picking by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(if (night) R.string.app_profile_theme_night else R.string.app_profile_theme_day)
@@ -141,6 +142,7 @@ private fun HeightRow(packageName: String) {
  */
 @Composable
 private fun PinnedKeysRow(packageName: String) {
+    prefChanges()
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
     val key = AppProfile.PREF_PINNED_PREFIX + packageName
@@ -161,6 +163,7 @@ private fun PinnedKeysRow(packageName: String) {
 
 @Composable
 private fun FolderRow(packageName: String) {
+    prefChanges()
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -199,6 +202,7 @@ private fun SnippetsHereRow(packageName: String) {
 /** The same list as the dialog in Text correction, seen from one app. */
 @Composable
 private fun ForceSuggestionsRow(packageName: String) {
+    prefChanges()
     val ctx = LocalContext.current
     val apps = SuggestionOverride.forcedApps(ctx.prefs())
     val forced = packageName in apps
@@ -213,6 +217,7 @@ private fun ForceSuggestionsRow(packageName: String) {
 /** The keyboard records this itself, so it can only be forgotten here, not chosen. */
 @Composable
 private fun LanguageRow(packageName: String) {
+    prefChanges()
     val prefs = LocalContext.current.prefs()
     val key = Settings.PREF_SAVED_APP_SUBTYPE_PREFIX + packageName
     val language = prefs.getString(key, null)
@@ -244,9 +249,8 @@ private fun RemoveButton(packageName: String, profile: AppProfileSummary, onRemo
         }
     }
     if (asking) {
-        val language = ctx.prefs().contains(Settings.PREF_SAVED_APP_SUBTYPE_PREFIX + packageName)
-        val lost = profile.describe(ctx) +
-            if (language) ", " + stringResource(R.string.app_profile_summary_language) else ""
+        val language = if (ctx.prefs().contains(Settings.PREF_SAVED_APP_SUBTYPE_PREFIX + packageName)) stringResource(R.string.app_profile_summary_language) else null
+        val lost = (profile.parts(ctx) + listOfNotNull(language)).joinToString(", ")
         ConfirmationDialog(
             onDismissRequest = { asking = false },
             onConfirmed = {

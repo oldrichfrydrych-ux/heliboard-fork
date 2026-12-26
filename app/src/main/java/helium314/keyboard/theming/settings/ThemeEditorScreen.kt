@@ -319,13 +319,13 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                 }
             }
 
-            // Apps with a theme of their own. Below the mode, because it is the same question one
+            // Apps with a profile of their own, themes included. Below the mode, because it is the same question one
             // level down: which theme each slot names, here for one app instead of everywhere.
             // Tactus: a screen now, not a dialog, so the search box can find it.
             val configuredApps = remember(refreshKey) { AppProfile.configuredApps(prefs).size }
             ScheduleRow(
                 stringResource(R.string.theming_per_app),
-                if (configuredApps == 0) stringResource(R.string.theming_per_app_empty) else "$configuredApps",
+                "$configuredApps",
             ) { SettingsDestination.navigateTo(SettingsDestination.AppThemes) }
 
             PreferenceCategory(stringResource(R.string.theming_category_share))
