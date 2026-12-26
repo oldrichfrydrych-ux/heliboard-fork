@@ -21,13 +21,14 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import helium314.keyboard.appprofile.settings.AppProfileScreen
+import helium314.keyboard.appprofile.settings.AppsScreen
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.settings.SettingsSubtype.Companion.toSettingsSubtype
 import helium314.keyboard.latin.settings.getTransitionAnimationScale
 import helium314.keyboard.settings.screens.AboutScreen
 import helium314.keyboard.settings.screens.AdvancedSettingsScreen
 import helium314.keyboard.settings.screens.AppearanceScreen
-import helium314.keyboard.theming.settings.AppThemesScreen
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -95,7 +96,8 @@ fun SettingsNavHost(
 
     // Tactus: the live route, read here only for the navigation guard at the foot of this
     // function. The section accent is NOT taken from here -- see `section` below for why.
-    val route = navController.currentBackStackEntryAsState().value?.destination?.route
+    val entry = navController.currentBackStackEntryAsState().value
+    val route = SettingsDestination.shown(entry?.destination?.route) { entry?.arguments?.getString(it) }
 
     /**
      * A destination that carries its own section accent, if it is one of the ten.
@@ -170,9 +172,12 @@ fun SettingsNavHost(
         }
         // Tactus: two thirds of what upstream called "Preferences", on screens whose names say
         // what is on them. The third is on the toolbar screen, with the other keys.
-        // Tactus: per-app themes, which used to be a dialog inside the theme editor.
+        // Tactus: what the keyboard does differently per app, as a list and as a page for one app.
         screen(SettingsDestination.AppThemes) {
-            AppThemesScreen(onClickBack = ::goBack)
+            AppsScreen(onClickBack = ::goBack)
+        }
+        screen(SettingsDestination.AppProfile + "{app}") {
+            AppProfileScreen(it.arguments?.getString("app")!!, onClickBack = ::goBack)
         }
         screen(SettingsDestination.Feedback) {
             FeedbackScreen(onClickBack = ::goBack)
@@ -278,12 +283,17 @@ object SettingsDestination {
     /**
      * Tactus: the three screens the sections home screen needs that upstream has no route for.
      * [Feedback] and [Clipboard] are two thirds of what upstream called "Preferences"; the
-     * remaining third moved into [Toolbar]. [AppThemes] is per-app theming, which used to be a
-     * dialog inside the theme editor and so could not be reached by search.
+     * remaining third moved into [Toolbar]. [AppThemes] is the list of apps the
+     * keyboard behaves differently in, named for the per-app themes it began as; [AppProfile] is one of them.
      */
     const val Feedback = "feedback"
     const val Clipboard = "clipboard"
     const val AppThemes = "app_themes"
+    const val AppProfile = "app_profile/"
+    /** The target that leads to the page being shown: its [route], with each argument in its place. */
+    internal fun shown(route: String?, argument: (String) -> String?): String? =
+        route?.replace(Regex("""\{(\w+)\}""")) { argument(it.groupValues[1]).orEmpty() }
+
     val navTarget = MutableStateFlow(Settings)
 
     private val navScope = CoroutineScope(Dispatchers.Default)

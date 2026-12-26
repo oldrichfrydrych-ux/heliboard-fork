@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import helium314.keyboard.appprofile.AppProfile
 import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.expander.Snippet
 import helium314.keyboard.expander.SnippetApps
@@ -33,6 +34,7 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ResourceUtils
+import helium314.keyboard.latin.utils.prefs
 
 /**
  * The snippets panel: the keyboard's own list of the user's snippets, for the ones you cannot
@@ -60,8 +62,13 @@ class SnippetsPanelView @JvmOverloads constructor(
     private var placeholderView: TextView? = null
     private var headerView: TextView? = null
 
-    /** The folder the user has tapped, or empty for all of them. */
+    /** The folder being shown, or empty for all of them. */
     private var folder: String = ""
+    /** The folder last tapped in an app without a folder of its own, kept across openings. A visit to
+     *  an app that has one must not change it. */
+    private var keptFolder: String = ""
+    /** Whether this app opens the panel on a folder of its own, see [AppProfile.folder]. */
+    private var appHasFolder = false
     private var foldersScroll: View? = null
     private var foldersRow: LinearLayout? = null
     private var adapter: SnippetsAdapter? = null
@@ -105,6 +112,9 @@ class SnippetsPanelView @JvmOverloads constructor(
     ) {
         this.latinIME = latinIME
         this.actionListener = keyboardActionListener
+        val appFolder = AppProfile.folder(context.prefs(), latinIME.currentInputEditorInfo?.packageName)
+        appHasFolder = appFolder != null
+        folder = appFolder ?: keptFolder
         findViews()
 
         // Everything below is rebuilt per open rather than once per view, because the keyboard's
@@ -227,7 +237,7 @@ class SnippetsPanelView @JvmOverloads constructor(
     private fun fillFolders(snippets: List<Snippet>) {
         val row = foldersRow ?: return
         val folders = SnippetPanel.folders(snippets)
-        if (folder.isNotEmpty() && folder !in folders) folder = ""
+        if (folder.isNotEmpty() && folder !in folders) choose("")
         foldersScroll?.visibility = if (folders.isEmpty()) GONE else VISIBLE
         row.removeAllViews()
         if (folders.isEmpty()) return
@@ -236,13 +246,18 @@ class SnippetsPanelView @JvmOverloads constructor(
         }
     }
 
+    private fun choose(name: String) {
+        folder = name
+        if (!appHasFolder) keptFolder = name
+    }
+
     private fun folderChip(name: String): View = TextView(context).apply {
         text = if (name.isEmpty()) context.getString(R.string.snippets_panel_folder_all) else name
         setPadding(CHIP_PADDING, CHIP_PADDING / 2, CHIP_PADDING, CHIP_PADDING / 2)
         maxLines = 1
         alpha = if (name == folder) 1f else 0.6f
         setOnClickListener {
-            folder = name
+            choose(name)
             fill()
         }
     }

@@ -813,8 +813,10 @@ public class LatinIME extends InputMethodService implements
         // we want to reload the settings before calling updateKeyboardTheme, because updateKeyboardTheme reads SettingsValues.mToolbarMode
         if (isDifferentTextField || !currentSettingsValues.hasSameOrientation(getResources().getConfiguration())) {
             loadSettings();
-            if (hasSuggestionStripView())
+            if (hasSuggestionStripView()) {
+                mSuggestionStripView.updatePinnedKeys(); // they can differ per app
                 mSuggestionStripView.updateVoiceKey();
+            }
         }
 
         mKeyboardSwitcher.updateKeyboardTheme(mDisplayContext);
