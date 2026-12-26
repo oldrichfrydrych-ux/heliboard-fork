@@ -2,7 +2,6 @@
 package helium314.keyboard.swipe.harness
 
 import helium314.keyboard.swipe.IndexBuilder
-import helium314.keyboard.swipe.IndexedWord
 import helium314.keyboard.swipe.PruneTuning
 import helium314.keyboard.swipe.ScoreWeights
 import helium314.keyboard.swipe.SourcedIndex
@@ -92,24 +91,55 @@ class WordPriorComparisonTest {
         out.appendLine("leader $leader, best log rank $log, leader over log $overLog, chosen $chosen")
 
         for ((name, records) in listOf("unused Czech" to unusedCzech, "English" to english)) {
-            val pair = inParallel(listOf(baseline, chosen)) {
+            val pair = inParallel(listOf(baseline, chosen, leader).distinct()) {
                 hits(records, indexes.getValue(it.formula), it.weight, floors.take(1))
             }
             val old = pair.getValue(baseline)[0]
-            val new = pair.getValue(chosen)[0]
-            out.appendLine("%s: top1 %.4f -> %.4f %s, top3 %.4f -> %.4f %s".format(
+            // The leader is a second look at the same recordings, so its bar is 0.025, not 0.05.
+            for (point in listOf(chosen, leader).distinct()) {
+                val new = pair.getValue(point)[0]
+                out.appendLine("%s, $point: top1 %.4f -> %.4f %s, top3 %.4f -> %.4f %s".format(
                 name, rate(old.top1), rate(new.top1), PairedComparison.of(old.top1, new.top1),
                 rate(old.top3), rate(new.top3), PairedComparison.of(old.top3, new.top3)))
+            }
         }
         File(indexFile.parentFile, "word-prior-comparison.txt").writeText(out.toString())
     }
 
+    /**
+     * What words only the user has cost everyone else's. The recordings hold none, so 500 rare
+     * dictionary words that nobody swiped stand in: taken out, and put back as learned ones.
+     */
+    @Test fun learnedWordsSpoilFewGestures() {
+        val indexFile = env("SWIPE_SOURCED_INDEX") ?: return
+        val gesturesFile = env("SWIPE_REAL_GESTURES") ?: return
+        val index = SourcedIndex.read(indexFile, RealIndexFixture.SOURCED_FINGERPRINT)!!
+            .index(WordPrior.SHIPPED, IndexBuilder.DEFAULT_CAP)
+        val records = gesturesFile.inputStream().buffered().use { SwipeHarness.parse(it) }
+            .let(::usableRecords).drop(RealIndexFixture.WARMUP)
+        val targets = records.mapTo(HashSet()) { it.targetWord!!.lowercase() }
+        val learned = index.words.takeLast(index.words.size / 3)
+            .filter { it.word.lowercase() !in targets }.shuffled(Random(ENGLISH_SEED)).take(500)
+            .mapTo(HashSet()) { it.word }
+        val rest = WordIndex(index.words.filter { it.word !in learned }, learnedPrior = index.learnedPrior)
+
+        val floors = listOf(PruneTuning().minimumScore)
+        val cases = mapOf("in the dictionary" to index, "learned" to rest.withLearned(learned.toList()))
+        val hits = inParallel(cases.keys.toList()) { hits(records, cases.getValue(it), ScoreWeights().prior, floors)[0] }
+        val before = hits.getValue("in the dictionary")
+        val after = hits.getValue("learned")
+        File(indexFile.parentFile, "learned-words.txt").writeText(
+            "learned prior %.4f, 500 words: top1 %.4f -> %.4f %s, top3 %.4f -> %.4f %s\n".format(
+                index.learnedPrior, rate(before.top1), rate(after.top1), PairedComparison.of(before.top1, after.top1),
+                rate(before.top3), rate(after.top3), PairedComparison.of(before.top3, after.top3)))
+    }
+
     /** What ships today: an even rank in which words of equal frequency are ordered by a hash. */
-    private fun todaysIndex(stored: SourcedIndex): WordIndex = IndexBuilder.merge(
+    private fun todaysIndex(stored: SourcedIndex): WordIndex = RankPrior.merge(
         (0 until stored.sourceCount).map { source ->
             val words = stored.words.indices.filter { stored.frequency(it, source) != 0 }
                 .map { stored.words[it] to stored.frequency(it, source) }
-            IndexBuilder.fromProbabilities(words, words.size)
+            RankPrior.of(words)
         },
         IndexBuilder.DEFAULT_CAP,
     )
@@ -146,7 +176,7 @@ class WordPriorComparisonTest {
     private companion object {
         const val TODAY = "TODAY"
         const val SHIPPED_WEIGHT = 0.15f
-        const val THREADS = 4
+        val THREADS = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 8)
         const val ENGLISH = 1000
         const val ENGLISH_SEED = 20261226
         val WEIGHTS = listOf(0f, 0.05f, 0.1f, 0.15f, 0.2f, 0.3f, 0.45f, 0.6f, 0.9f, 1.2f)

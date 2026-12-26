@@ -92,8 +92,8 @@ class SwipeScorerTest {
      * Swept on 2026-12-20 over 850 recorded gestures against a 300 000-word index built on the
      * phone from real dictionaries, which is the measurement the 2026-12-08 sweep said it owed:
      * that one ran against indexes built from each batch's own target words, where the prior
-     * channel is part answer key. `prior` moved from `0.6f` to `0.15f`, worth 10.7 points of top-1
-     * at one cap. `shape` stays at `1f` — `2f` scores 0.59 points higher, which is inside the
+     * channel is part answer key. `prior` moved from `0.6f` to `0.15f` then, and to
+     * `0.3f` on 2026-12-26 with [WordPrior.FREQUENCY] in place of the rank it was tuned for. `shape` stays at `1f` — `2f` scores 0.59 points higher, which is inside the
      * 3.4-point noise of n = 850, and `1f` carries the better top-3. `location` is 1f by
      * construction: the combiner divides by the weights' sum, so only the ratios mean anything.
      * See `docs/superpowers/notes/2026-12-20-real-index-weight-sweep.md`.
@@ -105,6 +105,6 @@ class SwipeScorerTest {
     @Test fun theShippedWeightsAreTheMeasuredOnes() {
         assertEquals(1f, ScoreWeights().location)
         assertEquals(1f, ScoreWeights().shape)
-        assertEquals(0.15f, ScoreWeights().prior)
+        assertEquals(0.3f, ScoreWeights().prior)
     }
 }

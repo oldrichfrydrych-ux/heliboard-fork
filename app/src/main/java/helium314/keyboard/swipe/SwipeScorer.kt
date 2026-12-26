@@ -8,7 +8,14 @@ package helium314.keyboard.swipe
  * [location] is `1f` by construction: the combiner divides by the weights' sum, so only the ratios
  * mean anything and there are two degrees of freedom, not three.
  *
- * **[prior] was swept on 2026-12-20 against an index built from real dictionaries**, which is the
+ * **[prior] is `0.3f` since 2026-12-26**, when the prior became the dictionary's own frequency
+ * ([WordPrior.FREQUENCY]) instead of an even rank. Against the rank at its best weight, `0.15f`, that
+ * put the right word first in 28 more gestures and lost 10 of the 850 it was chosen on, and
+ * gained 40 for 8 and 56 for 19 on Czech and English recordings nothing was tuned on. The numbers are in
+ * `docs/superpowers/notes/2026-12-26-swipe-word-frequency.md`. What follows is the rank's history,
+ * and its weights mean nothing for the frequency.
+ *
+ * **The rank was swept on 2026-12-20 against an index built from real dictionaries**, which is the
  * measurement the earlier sweep said was owed and could not take. Holding [shape] at `1f` over 850
  * recorded gestures and 300 000 words from `cs/main_user.dict` and `en-US/main.dict`:
  *
@@ -35,7 +42,7 @@ package helium314.keyboard.swipe
  * `docs/superpowers/notes/2026-12-20-real-index-weight-sweep.md`; the sweep it replaces, in
  * `docs/superpowers/notes/2026-12-08-swipe-weight-sweep.md`.
  */
-data class ScoreWeights(val location: Float = 1f, val shape: Float = 1f, val prior: Float = 0.15f)
+data class ScoreWeights(val location: Float = 1f, val shape: Float = 1f, val prior: Float = 0.3f)
 
 /**
  * How well a gesture matches a word.

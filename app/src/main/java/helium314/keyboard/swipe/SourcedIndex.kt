@@ -51,7 +51,21 @@ class SourcedIndex private constructor(
             out.add(IndexedWord(words[i], best, mask))
         }
         out.sortWith(IndexBuilder.BEST_PRIOR_FIRST)
-        return WordIndex(if (out.size > cap) ArrayList(out.subList(0, cap)) else out, distinct)
+        return WordIndex(
+            if (out.size > cap) ArrayList(out.subList(0, cap)) else out, distinct, learnedPrior(priors),
+        )
+    }
+
+    /** What rank [WordIndex.LEARNED_RANK] of the largest dictionary gets, or its last word's prior
+     *  if it is shorter than that. */
+    private fun learnedPrior(priors: List<FloatArray>): Float {
+        val largest = counts.indices.maxByOrNull { counts[it].sum() } ?: return 1f
+        var remaining = minOf(WordIndex.LEARNED_RANK, counts[largest].sum())
+        for (frequency in FREQUENCIES - 1 downTo 0) {
+            remaining -= counts[largest][frequency]
+            if (remaining <= 0) return priors[largest][frequency]
+        }
+        return 1f
     }
 
     /**

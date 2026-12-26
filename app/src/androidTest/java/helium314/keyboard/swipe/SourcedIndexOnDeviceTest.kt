@@ -19,19 +19,26 @@ class SourcedIndexOnDeviceTest {
 
     @Test fun buildTheIndexWithFrequencies() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val dir = File(context.filesDir, "swipe")
-        val dicts = dir.listFiles { f: File -> f.isFile && f.name.endsWith(".dict") }
-            ?.sortedBy { it.name }.orEmpty()
-        assertTrue(dicts.isNotEmpty(), "no .dict in ${dir.absolutePath}")
+        // The dictionaries themselves, not copies: the copies earlier measurements used lived in
+        // files/swipe and are gone. English comes from the APK because an install with a new
+        // versionCode deletes the extracted one until the keyboard next runs.
+        val czech = File(context.filesDir, "dicts/cs/main_user.dict")
+        assertTrue(czech.isFile, "no Czech dictionary at ${czech.absolutePath}")
+        val english = File(context.cacheDir, "measured-en-US.dict")
+        context.assets.open("dicts/main_en-US.dict").use { from ->
+            english.outputStream().use { from.copyTo(it) }
+        }
+        val dicts = listOf(czech, english)
         val outside = File(assertNotNull(context.getExternalFilesDir(null)), "swipe")
         assertTrue(outside.isDirectory || outside.mkdirs(), "could not create ${outside.absolutePath}")
 
         val report = StringBuilder()
         val sources = dicts.map { dict ->
-            IndexBuilder.sourceFrom(dict).also {
+            IndexBuilder.fromDictionaryFile(dict).also {
                 report.appendLine("${dict.name}: ${it.words.size} words, language ${it.language}")
             }
         }
+        english.delete()
         val uncut = File(outside, "sourced-index.bin")
         SourcedIndex.of(sources, FORMULA, Int.MAX_VALUE).write(uncut, RealIndexFixture.SOURCED_FINGERPRINT)
         assertNotNull(SourcedIndex.read(uncut, RealIndexFixture.SOURCED_FINGERPRINT))
@@ -46,7 +53,7 @@ class SourcedIndexOnDeviceTest {
         shipped.delete()
 
         val records = SwipeHarness.usable(
-            File(dir, "gestures.json").inputStream().buffered().use { SwipeHarness.parse(it) })
+            File(outside, "gestures.json").inputStream().buffered().use { SwipeHarness.parse(it) })
         val decoder = SwipeDecoder(index)
         SwipeHarness.run(records.take(RealIndexFixture.WARMUP), decoder, index)
         report.append(SwipeHarness.run(records.drop(RealIndexFixture.WARMUP), decoder, index))
@@ -67,6 +74,6 @@ class SourcedIndexOnDeviceTest {
     }
 
     private companion object {
-        val FORMULA = WordPrior.LOG_RANK
+        val FORMULA = WordPrior.SHIPPED
     }
 }

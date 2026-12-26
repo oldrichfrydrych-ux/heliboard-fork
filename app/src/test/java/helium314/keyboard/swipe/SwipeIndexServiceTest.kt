@@ -39,10 +39,11 @@ class SwipeIndexServiceTest {
             listed++
             return files
         }
-        override fun wordsFrom(file: File): List<IndexedWord> {
+        override fun wordsFrom(file: File): SourceWords {
             walks++
             if (fail) throw IllegalStateException("the walk failed")
-            return (1..wordsEach).map { IndexedWord("${file.nameWithoutExtension}$it", 1f / it) }
+            return SourceWords("cs",
+                (1..wordsEach).map { "${file.nameWithoutExtension}$it" to maxOf(1, 200 - it) })
         }
     }
 
@@ -218,9 +219,9 @@ class SwipeIndexServiceTest {
         val good = dict("main_cs", "one")
         val source = object : DictionarySource {
             override fun files() = listOf(dict("main_broken", "x"), good)
-            override fun wordsFrom(file: File): List<IndexedWord> =
+            override fun wordsFrom(file: File): SourceWords =
                 if (file.name.contains("broken")) throw IllegalStateException("bad header")
-                else listOf(IndexedWord("ok", 1f))
+                else SourceWords("cs", listOf("ok" to 100))
         }
         val service = SwipeIndexService(source, cache(), now)
         service.refresh()
@@ -244,6 +245,27 @@ class SwipeIndexServiceTest {
         second.refresh()
         assertEquals(walksAfterBuild, source.walks, "the second service walked the dictionaries again")
         assertEquals(1, assertNotNull(second.index()).words.size)
+    }
+
+    /**
+     * What an update meets on the phone: an index from before frequencies were stored, under a
+     * fingerprint that still matches because no dictionary changed.
+     */
+    @Test fun anIndexInTheOldFormatIsReplacedByABuildAndOffersNothingUntilThen() {
+        val file = cache()
+        val service = SwipeIndexService(FakeDictionaries(listOf(dict("main_cs", "one"))), file, now)
+        java.io.DataOutputStream(file.outputStream()).use {
+            it.writeInt(0x53574950); it.writeInt(1); it.writeUTF(service.fingerprint())
+            it.writeInt(1); it.writeUTF("old"); it.writeFloat(1f)
+        }
+
+        service.loadCached()
+        assertNull(service.index())
+        assertFalse(service.isUpToDate(), "nothing would ask for the rebuild")
+
+        assertTrue(service.buildBlocking())
+        assertTrue(assertNotNull(service.index()).words.none { it.word == "old" })
+        assertNotNull(SourcedIndex.read(file, service.fingerprint()), "the old file was left in place")
     }
 
     /** Review Focus 3: a dictionary changed under a cached index. The words in that file may no
@@ -398,14 +420,14 @@ class SwipeIndexServiceTest {
         service.refresh()
 
         val cached = assertNotNull(
-            WordIndex.read(cacheFile, service.fingerprint()),
+            SourcedIndex.read(cacheFile, service.fingerprint()),
             "nothing was cached, so this proves nothing",
         )
         assertTrue(
-            cached.words.none { it.word.startsWith("contacts") },
-            "a contact name was written to disk: ${cached.words.map { it.word }}",
+            cached.words.none { it.startsWith("contacts") },
+            "a contact name was written to disk: ${cached.words}",
         )
-        assertTrue(cached.words.any { it.word.startsWith("main_cs") })
+        assertTrue(cached.words.any { it.startsWith("main_cs") })
     }
 
     @Test fun aCachedBaseStillLoadsAndGetsThePersonalWordsOnTop() {

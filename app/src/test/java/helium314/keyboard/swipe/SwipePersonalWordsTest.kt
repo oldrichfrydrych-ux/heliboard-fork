@@ -23,11 +23,11 @@ class SwipePersonalWordsTest {
         val walked = mutableListOf<String>()
         var failOn: String? = null
         override fun files(): List<File> = files
-        override fun wordsFrom(file: File): List<IndexedWord> {
+        override fun wordsFrom(file: File): SourceWords {
             walks++
             walked += file.name
             if (file.name == failOn) throw IllegalStateException("torn read")
-            return (1..wordsEach).map { IndexedWord("${file.nameWithoutExtension}$it", 0.5f / it) }
+            return SourceWords("cs", (1..wordsEach).map { "${file.nameWithoutExtension}$it" to maxOf(1, 200 - it) })
         }
     }
 
@@ -39,7 +39,7 @@ class SwipePersonalWordsTest {
 
         val words = PersonalWords.words(source)
 
-        assertTrue(words.any { it.word.startsWith("UserHistoryDictionary") }, "got $words")
+        assertTrue(words.any { it.startsWith("UserHistoryDictionary") }, "got $words")
     }
 
     /**
@@ -60,31 +60,40 @@ class SwipePersonalWordsTest {
     }
 
     /**
-     * The whole point of the overlay, and the thing that would have gone quietly wrong.
-     *
-     * `IndexBuilder.merge` sorts by prior and takes `DEFAULT_CAP`. A base already at the cap would
-     * therefore evict its lowest-prior words to fit the overlay -- and if a learned word's prior
-     * lands low, the word this feature exists for is the one dropped. Personal words are additive:
-     * they never evict a dictionary word and can never be evicted by one.
+     * Personal words are additive: they never evict a dictionary word and are never cut
+     * themselves, or the word this feature exists for would be the one dropped.
      */
     @Test fun personalWordsAreAdditiveAndEvictNothing() {
-        val base = WordIndex((1..50).map { IndexedWord("base$it", 1f - it / 100f) })
-        val overlay = listOf(IndexedWord("mum", 0.001f), IndexedWord("Vrchlabi", 0.002f))
+        val base = WordIndex((1..50).map { IndexedWord("base$it", 1f - it / 100f) }, learnedPrior = 0.01f)
 
-        val layered = PersonalWords.layered(base, overlay)
+        val layered = PersonalWords.layered(base, listOf("mum", "Vrchlabi"))
 
         assertEquals(52, layered.words.size)
-        assertTrue(layered.words.any { it.word == "mum" }, "the lowest-prior personal word was cut")
-        assertTrue(base.words.all { b -> layered.words.any { it.word == b.word } }, "a base word was evicted")
+        assertTrue(base.words.all { it in layered.words }, "a base word was evicted or changed")
     }
 
-    @Test fun aWordInBothAppearsOnceAtTheHigherPrior() {
-        val base = WordIndex(listOf(IndexedWord("ahoj", 0.4f)))
+    /**
+     * A learned dictionary holds a few hundred words, so ranking it on its own scale put its top
+     * word level with the most common word in Czech.
+     */
+    @Test fun aWordOnlyTheUserHasGetsTheFixedPriorAndNotFirstPlace() {
+        val base = WordIndex(listOf(IndexedWord("je", 1f), IndexedWord("rare", 0.1f)), learnedPrior = 0.6f)
 
-        val layered = PersonalWords.layered(base, listOf(IndexedWord("ahoj", 0.9f)))
+        val layered = PersonalWords.layered(base, listOf("Vrchlabi", "mum"))
 
-        assertEquals(1, layered.words.size, "the word was duplicated")
-        assertEquals(0.9f, layered.words.single().prior)
+        assertEquals(listOf(0.6f, 0.6f), layered.words.filter { it.word in setOf("Vrchlabi", "mum") }.map { it.prior })
+        assertEquals("je", layered.words.first().word)
+        assertEquals("rare", layered.words.last().word)
+    }
+
+    @Test fun aWordTheDictionaryKnowsKeepsTheDictionarysPriorAndLanguage() {
+        val base = WordIndex(listOf(IndexedWord("ahoj", 0.4f, languages = 1)), listOf("cs"), learnedPrior = 0.9f)
+
+        val layered = PersonalWords.layered(base, listOf("ahoj", "mum", "mum"))
+
+        assertEquals(IndexedWord("ahoj", 0.4f, languages = 1), layered.words.single { it.word == "ahoj" })
+        assertEquals(1, layered.words.count { it.word == "mum" }, "two personal files, one word")
+        assertEquals(listOf("cs"), layered.languagesOf(layered.words.single { it.word == "ahoj" }))
     }
 
     @Test fun anEmptyOverlayLeavesTheIndexExactlyAsItWas() {
