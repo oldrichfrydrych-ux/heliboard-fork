@@ -1,6 +1,6 @@
 # Edits of selected text, and sending it to Iter and Lente (T8) — design
 
-**Status: proposed, waiting for Olda's approval. No code yet.**
+**Status: approved by Olda on 2026-12-26, built the same day.**
 
 ## Intent
 
@@ -66,7 +66,8 @@ its package. No new permission. Nothing is stored or logged.
 ## Where the code goes
 
 - new `textedit/`: `TextEdits.kt` (the changes themselves), `EditHistory.kt` (undo),
-  `TextEditView.kt` (the row), `SendTo.kt` (which app, and the intent)
+  `TextEditing.kt` (the edits on the field), `TextEditRow.kt` (the row), `SendTo.kt` (which app, and the
+  intent), `EditTextKey.kt` (switches the key on once)
 - upstream, hooks only: one toolbar key and its code, showing the row where the strip already gives
   way to the snippet form, and one call each in `InputLogic` for replacing the selection and for Undo
 - the new key is switched on once in the toolbar of an existing user, like the clipboard search was
@@ -87,9 +88,9 @@ Then in the emulator, and last on the phone by hand.
 Joining lines broken by a PDF, editing without a selection, translating or rewriting, choosing the
 date or list in the keyboard, and any change in Iter or Lente.
 
-## To decide
+## Decided by Olda, 2026-12-26
 
-1. **One key with a row of buttons (proposed)**, or five separate toolbar keys. Separate keys save a
+1. **One key with a row of buttons**, not five separate toolbar keys. Separate keys save a
    tap, but the toolbar is already full and their icons would be hard to tell apart.
-2. **Whole selection to Iter and Lente (proposed)**: the first line is not split from the rest, and
+2. **Whole selection to Iter and Lente**: the first line is not split from the rest, and
    each app sorts the text in its own way.

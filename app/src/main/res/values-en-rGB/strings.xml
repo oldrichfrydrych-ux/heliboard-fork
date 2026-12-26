@@ -308,4 +308,14 @@
     <string name="search_clipboard" tools:keep="@string/search_clipboard">Search clipboard</string>
     <string name="clip_search_no_match">Nothing found</string>
     <string name="clip_search_clear">Clear the search</string>
+    <string name="edit_text" tools:keep="@string/edit_text">Edit text</string>
+    <string name="text_edit_case">Change case</string>
+    <string name="text_edit_accents">No accents</string>
+    <string name="text_edit_spaces">Tidy spaces</string>
+    <string name="text_edit_task">Task</string>
+    <string name="text_edit_event">Event</string>
+    <string name="text_edit_close">Close text edits</string>
+    <string name="text_edit_select_first">Select some text first</string>
+    <string name="text_edit_too_long">Too much text selected</string>
+    <string name="text_edit_password">Not available in a password field</string>
 </resources>
