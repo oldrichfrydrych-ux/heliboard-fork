@@ -10,8 +10,10 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import helium314.keyboard.clipboard.ClipPartButtons
 import helium314.keyboard.expander.ClipToSnippet
 import helium314.keyboard.latin.ClipboardHistoryEntry
 import helium314.keyboard.latin.ClipboardHistoryManager
@@ -35,6 +37,8 @@ class ClipboardAdapter(
      */
     var snippetActionEnabled = false
     var snippetStoreWritable = false
+    /** Tactus (T5): whether rows get buttons for the parts recognised in them. */
+    var offersParts = false
     var itemBackgroundId = 0
     var itemTypeFace: Typeface? = null
     var itemTextColor = 0
@@ -81,6 +85,7 @@ class ClipboardAdapter(
         private val contentTextView: TextView
         private val contentImageView: ImageView
         private val toSnippetView: ImageView
+        private val partsView: LinearLayout = view.findViewById(R.id.clipboard_entry_parts)
 
         init {
             view.apply {
@@ -131,6 +136,9 @@ class ClipboardAdapter(
                         historyEntry.text, historyEntry.filename,
                         snippetActionEnabled, snippetStoreWritable))
                     View.VISIBLE else View.GONE
+            // Tactus (T5)
+            ClipPartButtons.show(partsView, historyEntry.text.takeIf { offersParts && historyEntry.filename == null },
+                historyEntry.id, itemTypeFace, keyEventListener)
             contentImageView.visibility = if (historyEntry.filename != null) View.VISIBLE else View.GONE
             contentTextView.visibility = if (contentTextView.text.isNullOrEmpty()) View.GONE else View.VISIBLE
         }

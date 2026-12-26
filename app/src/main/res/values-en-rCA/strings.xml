@@ -225,6 +225,7 @@
     <string name="search_clipboard">Search clipboard</string>
     <string name="clip_search_no_match">Nothing found</string>
     <string name="clip_search_clear">Clear the search</string>
+    <string name="clip_part_paste">Paste only %s</string>
     <string name="edit_text">Edit text</string>
     <string name="text_edit_case">Change case</string>
     <string name="text_edit_accents">No accents</string>

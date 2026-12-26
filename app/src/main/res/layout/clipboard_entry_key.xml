@@ -41,6 +41,13 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="4"/>
+        <!-- Tactus (T5): the buttons for recognised parts, filled by ClipPartButtons. -->
+        <LinearLayout
+            android:id="@+id/clipboard_entry_parts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone"/>
     </LinearLayout>
 
     <!-- Tactus (F8): turns this entry into a snippet. Gone unless the entry has text and the text

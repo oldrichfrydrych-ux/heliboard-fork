@@ -595,6 +595,7 @@
     <string name="search_clipboard" tools:keep="@string/search_clipboard">Hledat ve schránce</string>
     <string name="clip_search_no_match">Nic nenalezeno</string>
     <string name="clip_search_clear">Vymazat hledání</string>
+    <string name="clip_part_paste">Vložit jen %s</string>
     <string name="edit_text" tools:keep="@string/edit_text">Upravit text</string>
     <string name="text_edit_case">Změnit velikost písmen</string>
     <string name="text_edit_accents">Bez háčků</string>
