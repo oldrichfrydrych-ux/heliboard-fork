@@ -27,6 +27,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
+import androidx.core.view.children
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import helium314.keyboard.event.HapticEvent
@@ -163,15 +164,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             setupKey(button, colors)
             toolbar.addView(button)
         }
-        for (pinnedKey in getPinnedToolbarKeys(context.prefs())) {
-            val button = createToolbarKey(context, pinnedKey)
-            button.layoutParams = toolbarKeyLayoutParams
-            setupKey(button, colors)
-            pinnedKeys.addView(button)
-            val pinnedKeyInToolbar = toolbar.findViewWithTag<View>(pinnedKey)
-            if (pinnedKeyInToolbar != null && Settings.getValues().mQuickPinToolbarKeys)
-                pinnedKeyInToolbar.background = enabledToolKeyBackground
-        }
+        updatePinnedKeys()
         toolbarContainer.doOnNextLayout {
             // set min with of the toolbar so the weight of the toolbar keys actually does something
             // todo: results in requestLayout() improperly called by android.widget.LinearLayout during layout: running second layout pass
@@ -528,6 +521,26 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             if (parent is ViewGroup) {
                 parent.removeView(debugInfoView)
             }
+        }
+    }
+
+    /** Makes the pinned keys the ones for the current app. Does nothing if they already are, which is the usual case.
+     *  Compares with the views and not a remembered list, because pinning by long press changes the views directly. */
+    fun updatePinnedKeys() {
+        val keys = getPinnedToolbarKeys(context.prefs())
+        val shown = pinnedKeys.children.map { it.tag }.toList()
+        if (keys == shown) return
+        val colors = Settings.getValues().mColors
+        shown.forEach { toolbar.findViewWithTag<View>(it)?.background = defaultToolbarBackground.constantState?.newDrawable(resources) }
+        pinnedKeys.removeAllViews()
+        for (pinnedKey in keys) {
+            val button = createToolbarKey(context, pinnedKey)
+            button.layoutParams = toolbarKeyLayoutParams
+            setupKey(button, colors)
+            pinnedKeys.addView(button)
+            val pinnedKeyInToolbar = toolbar.findViewWithTag<View>(pinnedKey)
+            if (pinnedKeyInToolbar != null && Settings.getValues().mQuickPinToolbarKeys)
+                pinnedKeyInToolbar.background = enabledToolKeyBackground
         }
     }
 
