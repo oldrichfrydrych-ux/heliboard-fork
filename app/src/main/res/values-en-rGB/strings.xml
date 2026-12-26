@@ -308,4 +308,5 @@
     <string name="search_clipboard" tools:keep="@string/search_clipboard">Search clipboard</string>
     <string name="clip_search_no_match">Nothing found</string>
     <string name="clip_search_clear">Clear the search</string>
+    <string name="clip_part_paste">Paste only %s</string>
 </resources>

@@ -163,6 +163,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         // and the clipboard list binds a row for every entry.
         clipboardAdapter.snippetActionEnabled = SnippetStore.isEnabled(context)
         clipboardAdapter.snippetStoreWritable = !SnippetStore.isUnreadable(context)
+        clipboardAdapter.offersParts = true
         setupBottomRowKeyboard(editorInfo, keyboardActionListener)
 
         placeholderView.apply {
@@ -245,6 +246,14 @@ class ClipboardHistoryView @JvmOverloads constructor(
         ClipToSnippet.offer(text)
         keyboardActionListener.onCodeInput(
             KeyCode.SETTINGS, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+    }
+
+    /** Tactus (T5) */
+    override fun onPartPicked(part: String) {
+        keyboardActionListener.onTextInput(part)
+        keyboardActionListener.onReleaseKey(KeyCode.NOT_SPECIFIED, false)
+        if (Settings.getValues().mAlphaAfterClipHistoryEntry)
+            keyboardActionListener.onCodeInput(KeyCode.ALPHA, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
     }
 
     override fun onClipInserted(position: Int) {
