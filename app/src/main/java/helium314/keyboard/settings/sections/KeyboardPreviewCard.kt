@@ -28,7 +28,7 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.theming.ThemeResolver
 import helium314.keyboard.theming.ThemeSlots
-import helium314.keyboard.theming.perapp.AppThemes
+import helium314.keyboard.appprofile.AppProfile
 import helium314.keyboard.theming.settings.ThemeThumbnail
 
 /**
@@ -75,7 +75,7 @@ fun KeyboardPreviewCard() {
     val prefs = ctx.prefs()
     val night = ThemeSlots.isNight(ctx)
     val themeName = ThemeResolver.activeThemeName(ctx, night)
-    val configured = AppThemes.configuredApps(prefs).size
+    val configured = AppProfile.configuredApps(prefs).size
     val subtitle = previewSubtitle(
         slotLabel = stringResource(if (night) R.string.settings_preview_night else R.string.settings_preview_day),
         themeName = themeLabel(ctx, themeName),

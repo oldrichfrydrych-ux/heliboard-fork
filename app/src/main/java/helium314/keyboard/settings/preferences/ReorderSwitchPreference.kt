@@ -25,11 +25,11 @@ import helium314.keyboard.settings.dialogs.ReorderDialog
 import helium314.keyboard.settings.GetIconOrEmpty
 
 @Composable
-fun ReorderSwitchPreference(setting: Setting, default: String) {
+fun ReorderSwitchPreference(setting: Setting, default: String, description: String? = setting.description) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
     Preference(
         name = setting.title,
-        description = setting.description,
+        description = description,
         onClick = { showDialog = true },
     )
     if (showDialog) {

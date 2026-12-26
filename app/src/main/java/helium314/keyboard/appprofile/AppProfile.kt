@@ -54,11 +54,14 @@ object AppProfile {
      */
     fun heightPercent(prefs: SharedPreferences, app: String?): Int? {
         if (app.isNullOrBlank()) return null
-        val stored = prefs.getInt(PREF_HEIGHT_PREFIX + app, USUAL_HEIGHT_PERCENT)
-        return ((stored / HEIGHT_STEP.toFloat()).roundToInt() * HEIGHT_STEP)
+        return validHeight(prefs.getInt(PREF_HEIGHT_PREFIX + app, USUAL_HEIGHT_PERCENT))
+    }
+
+    /** [percent] on a whole step and in range, or null when that is the usual height. */
+    fun validHeight(percent: Int): Int? =
+        ((percent / HEIGHT_STEP.toFloat()).roundToInt() * HEIGHT_STEP)
             .coerceIn(MIN_HEIGHT_PERCENT, MAX_HEIGHT_PERCENT)
             .takeIf { it != USUAL_HEIGHT_PERCENT }
-    }
 
     /**
      * The height scale for the current app, from the [usual] one for this orientation.

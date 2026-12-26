@@ -21,13 +21,14 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import helium314.keyboard.appprofile.settings.AppProfileScreen
+import helium314.keyboard.appprofile.settings.AppsScreen
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.settings.SettingsSubtype.Companion.toSettingsSubtype
 import helium314.keyboard.latin.settings.getTransitionAnimationScale
 import helium314.keyboard.settings.screens.AboutScreen
 import helium314.keyboard.settings.screens.AdvancedSettingsScreen
 import helium314.keyboard.settings.screens.AppearanceScreen
-import helium314.keyboard.theming.settings.AppThemesScreen
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -170,9 +171,12 @@ fun SettingsNavHost(
         }
         // Tactus: two thirds of what upstream called "Preferences", on screens whose names say
         // what is on them. The third is on the toolbar screen, with the other keys.
-        // Tactus: per-app themes, which used to be a dialog inside the theme editor.
+        // Tactus: what the keyboard does differently per app, as a list and as a page for one app.
         screen(SettingsDestination.AppThemes) {
-            AppThemesScreen(onClickBack = ::goBack)
+            AppsScreen(onClickBack = ::goBack)
+        }
+        screen(SettingsDestination.AppProfile + "{app}") {
+            AppProfileScreen(it.arguments?.getString("app")!!, onClickBack = ::goBack)
         }
         screen(SettingsDestination.Feedback) {
             FeedbackScreen(onClickBack = ::goBack)
@@ -278,12 +282,13 @@ object SettingsDestination {
     /**
      * Tactus: the three screens the sections home screen needs that upstream has no route for.
      * [Feedback] and [Clipboard] are two thirds of what upstream called "Preferences"; the
-     * remaining third moved into [Toolbar]. [AppThemes] is per-app theming, which used to be a
-     * dialog inside the theme editor and so could not be reached by search.
+     * remaining third moved into [Toolbar]. [AppThemes] is the list of apps the
+     * keyboard behaves differently in, named for the per-app themes it began as; [AppProfile] is one of them.
      */
     const val Feedback = "feedback"
     const val Clipboard = "clipboard"
     const val AppThemes = "app_themes"
+    const val AppProfile = "app_profile/"
     val navTarget = MutableStateFlow(Settings)
 
     private val navScope = CoroutineScope(Dispatchers.Default)

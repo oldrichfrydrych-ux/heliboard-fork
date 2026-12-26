@@ -897,20 +897,16 @@ New dictionary:
     <string name="theming_schedule_active_day">The day theme is active now.</string>
     <!-- Shown under the two schedule times when both are set to the same time. -->
     <string name="theming_schedule_empty">Both times are the same, so the night theme is never selected.</string>
-    <!-- Row in the theme editor opening the list of apps with their own themes. -->
-    <string name="theming_per_app">Theme per app</string>
-    <!-- Note under the "Theme per app" row and at the top of its dialog. -->
-    <string name="theming_per_app_note">Apps listed here use their own themes. Everywhere else the themes above apply.</string>
-    <!-- Shown in place of the list while no app has its own theme. -->
-    <string name="theming_per_app_empty">No app has its own theme yet.</string>
-    <!-- Opens the app picker from the list of apps with their own themes. -->
+    <!-- Row opening the list of apps the keyboard behaves differently in, and the title of that list. -->
+    <string name="theming_per_app">Apps</string>
+    <!-- Note under the "Apps" row and at the top of its list. -->
+    <string name="theming_per_app_note">What the keyboard does differently per app. Everywhere else the usual settings apply.</string>
+    <!-- Shown in place of the list while it is empty. -->
+    <string name="theming_per_app_empty">The keyboard behaves the same in every app so far.</string>
+    <!-- Opens the app picker from the list of apps. -->
     <string name="theming_per_app_add">Add app</string>
-    <!-- Label of the day half of one app's pair of themes. -->
-    <string name="theming_per_app_day">Day</string>
-    <!-- Label of the night half of one app's pair of themes. -->
-    <string name="theming_per_app_night">Night</string>
-    <!-- Choice that clears one half of an app's pair, so that half falls back to the themes above. -->
-    <string name="theming_per_app_none">None</string>
+    <!-- Value of anything on an app page that does not differ from the usual settings. -->
+    <string name="theming_per_app_none">As elsewhere</string>
     <!-- Marks a row whose app is no longer installed, or has no launcher icon. -->
     <string name="theming_per_app_not_installed">Not installed</string>
     <string name="theming_category_share">Share</string>
@@ -1591,4 +1587,35 @@ New dictionary:
     <string name="text_edit_select_first">Select some text first</string>
     <string name="text_edit_too_long">Too much text selected</string>
     <string name="text_edit_password">Not available in a password field</string>
+    <!-- One app's page in the settings: what the keyboard does differently in that app. -->
+    <string name="app_profile_nothing">Nothing is different here yet. The app joins the list once you change something.</string>
+    <string name="app_profile_theme_day">Day theme</string>
+    <string name="app_profile_theme_night">Night theme</string>
+    <!-- Height of the keyboard in one app, as a percentage of the usual height -->
+    <string name="app_profile_height">Height</string>
+    <string name="app_profile_tools">Toolbar and snippets</string>
+    <string name="app_profile_pinned_keys">Pinned toolbar keys</string>
+    <!-- State of "Pinned toolbar keys" when the app has its own; %d is how many are pinned -->
+    <string name="app_profile_pinned_keys_own">Own: %d</string>
+    <string name="app_profile_pinned_keys_hidden">The current toolbar mode shows no pinned keys.</string>
+    <string name="app_profile_folder">Snippet folder</string>
+    <!-- Row with the number of snippets that work in this app only -->
+    <string name="app_profile_snippets_here">Snippets only here</string>
+    <string name="app_profile_force_suggestions">Force suggestions</string>
+    <string name="app_profile_force_suggestions_summary">Also in fields that ask for none</string>
+    <string name="app_profile_language">Remembered language</string>
+    <string name="app_profile_language_none">None yet</string>
+    <string name="app_profile_language_off">Remembering is off. It can be turned on in Languages.</string>
+    <string name="app_profile_language_forget">Forget</string>
+    <string name="app_profile_remove">Remove from the list</string>
+    <string name="app_profile_remove_confirm">Remove</string>
+    <!-- %s is a list such as "Theme, height 90 %" -->
+    <string name="app_profile_remove_message">The keyboard will behave in this app as it does elsewhere. This will be lost: %s.</string>
+    <!-- Parts of a comma-separated line saying what differs in an app -->
+    <string name="app_profile_summary_theme">theme</string>
+    <string name="app_profile_summary_height">height %s</string>
+    <string name="app_profile_summary_pinned_keys">pinned keys</string>
+    <string name="app_profile_summary_folder">folder %s</string>
+    <string name="app_profile_summary_suggestions">suggestions forced</string>
+    <string name="app_profile_summary_language">remembered language</string>
 </resources>

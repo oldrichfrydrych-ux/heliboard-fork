@@ -1,6 +1,6 @@
 # App profile (T6): design
 
-**Status: waiting for Olda's approval.** Nothing here is built yet. Approving it also answers R3 of
+**Status: approved on 2026-12-26**, with all three decisions below. That also answers R3 of
 the assignment (see *Decisions*).
 
 ## Intent
