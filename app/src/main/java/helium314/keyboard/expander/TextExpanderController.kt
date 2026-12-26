@@ -452,6 +452,7 @@ object TextExpanderController {
         if (text.isNullOrEmpty()) return null
         if (text.last() !in gate) return null
         val snippets = SnippetStore.getAll(context)
+        val usable = SnippetApps.here(context, snippets)
         var body = ""
         // The engine resolves exactly one template per match, the one it chose, so this records the
         // body that won. It is the body the form is parsed from: `found.text` has already been
@@ -459,10 +460,10 @@ object TextExpanderController {
         // place. The stored trigger comes the same way, for the case rule at Done.
         var trigger = ""
         val found = ExpanderEngine.immediateMatch(
-            text, composingWord.length, snippets, shiftWasPressed
+            text, composingWord.length, usable, shiftWasPressed
         ) { template ->
             body = template
-            trigger = snippets.firstOrNull { it.expansion == template }?.trigger ?: ""
+            trigger = usable.firstOrNull { it.expansion == template }?.trigger ?: ""
             // A field that answers itself is answered before anything else, so a single-option
             // {choice:} never reaches the text as written and never opens a form.
             resolvePlaceholders(SnippetFormParser.answerSelfEvident(template), context, snippets = snippets)
@@ -483,7 +484,8 @@ object TextExpanderController {
     ) {
         if (!SnippetStore.isEnabled(context) || isPasswordField(inputType)) return
         val snippets = SnippetStore.getAll(context)
-        if (snippets.isEmpty()) return
+        val usable = SnippetApps.here(context, snippets)
+        if (usable.isEmpty()) return
 
         // The separator that was just typed is already the last character committed to the field.
         val textWithSeparator = connection.getTextBeforeCursor(MAX_LOOKBACK, 0) ?: return
@@ -493,9 +495,9 @@ object TextExpanderController {
 
         var body = ""
         var storedTrigger = ""
-        val match = ExpanderEngine.match(textBeforeSeparator, snippets, shiftWasPressed) { template ->
+        val match = ExpanderEngine.match(textBeforeSeparator, usable, shiftWasPressed) { template ->
             body = template
-            storedTrigger = snippets.firstOrNull { it.expansion == template }?.trigger ?: ""
+            storedTrigger = usable.firstOrNull { it.expansion == template }?.trigger ?: ""
             resolvePlaceholders(SnippetFormParser.answerSelfEvident(template), context, snippets = snippets)
         }
         if (match == null) {
