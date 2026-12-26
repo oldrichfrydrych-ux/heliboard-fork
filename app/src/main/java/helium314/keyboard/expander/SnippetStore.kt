@@ -3,6 +3,7 @@ package helium314.keyboard.expander
 
 import android.content.Context
 import androidx.core.content.edit
+import helium314.keyboard.expander.form.LastValues
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -143,6 +144,7 @@ object SnippetStore {
         // and the panel's order would lie for weeks afterwards.
         if (original != null && !original.trigger.equals(updated.trigger, ignoreCase = true))
             SnippetUsage.rename(context, original.trigger, updated.trigger)
+        LastValues.onSaved(context, original, updated)
         saveAll(context, list.sortedBy { it.trigger.lowercase() })
     }
 
@@ -164,6 +166,7 @@ object SnippetStore {
 
     fun delete(context: Context, snippet: Snippet) {
         SnippetUsage.forget(context, snippet.trigger)
+        LastValues.forget(context, snippet.trigger)
         saveAll(context, getAll(context).filterNot { it == snippet })
     }
 }
