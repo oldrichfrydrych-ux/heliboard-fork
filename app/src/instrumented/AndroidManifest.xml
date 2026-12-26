@@ -3,7 +3,7 @@
     Copyright (C) 2026 The Tactus keyboard contributors
     SPDX-License-Identifier: GPL-3.0-only
 
-    Instrumented-variant manifest overlay. It exists for one tag.
+    Instrumented-variant manifest overlay. It exists for one tag and one screen.
 
     `profileable android:shell="true"` is what lets `simpleperf` attach from an adb shell on an
     unrooted phone. Without it, profiling needs either root or a debuggable build, and a debuggable
@@ -18,5 +18,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <profileable android:shell="true" />
+
+        <!-- T3: records swiped sentences. A launcher entry of its own, so a sitting can be started
+             from the phone; it goes away with this build. -->
+        <activity
+            android:name="helium314.keyboard.swipe.record.SwipeRecorderActivity"
+            android:label="Tactus: nahrávání"
+            android:screenOrientation="portrait"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

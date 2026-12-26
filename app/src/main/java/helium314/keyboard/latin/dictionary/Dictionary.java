@@ -14,6 +14,7 @@ import helium314.keyboard.latin.common.ComposedData;
 import helium314.keyboard.latin.makedict.WordProperty;
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion;
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo;
+import helium314.keyboard.swipe.LanguageAnswer;
 
 /**
  * Abstract base class for a dictionary that can do a fuzzy search for words based on a set of key
@@ -126,6 +127,11 @@ public abstract class Dictionary {
      */
     public int getNgramProbability(final NgramContext ngramContext, final String word) {
         return NOT_A_PROBABILITY;
+    }
+
+    /** Tactus (T3): the same answer as [LanguageAnswer.lift] measures it. */
+    public float getNgramLift(final NgramContext ngramContext, final String word) {
+        return LanguageAnswer.lift(getNgramProbability(ngramContext, word), getFrequency(word));
     }
 
     /**

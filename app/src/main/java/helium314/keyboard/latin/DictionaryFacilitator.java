@@ -17,6 +17,7 @@ import helium314.keyboard.latin.dictionary.Dictionary;
 import helium314.keyboard.latin.dictionary.DictionaryStats;
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion;
 import helium314.keyboard.latin.suggestions.SuggestionResults;
+import helium314.keyboard.swipe.LanguageAnswer;
 
 import java.util.List;
 import java.util.Locale;
@@ -133,14 +134,10 @@ public interface DictionaryFacilitator {
 
 
     /**
-     * Tactus (F3): the probability of [word] after [ngramContext] from the main dictionary, or
-     * [Dictionary.NOT_A_PROBABILITY].
-     *
-     * Added because nothing on this interface returned a probability and the dictionaries
-     * themselves are unreachable -- dictionaryGroups and DictionaryGroup.mainDict are both private.
-     * The swipe decoder re-ranks its candidates with it.
+     * Tactus (T3): what each active language says about [word] after [ngramContext], main language
+     * first. The swipe decoder re-ranks with it, and the dictionaries are private to the facilitator.
      */
-    int getNgramProbability(@NonNull NgramContext ngramContext, @NonNull String word);
+    @NonNull List<LanguageAnswer> getLanguageAnswers(@NonNull NgramContext ngramContext, @NonNull String word);
 
     boolean isValidSpellingWord(final String word);
 

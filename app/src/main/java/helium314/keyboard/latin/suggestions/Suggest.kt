@@ -321,10 +321,10 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val suggestionResults = SwipeTyping.resultsFor(
             wordComposer.composedDataSnapshot, keyboard, ngramContext, locale,
             nativeResults.isNotEmpty(),
-            // F3: how likely each candidate is after the previous word. The facilitator is the only
-            // way to ask -- the dictionaries behind it are private -- and the decoder re-ranks with
-            // it. With an empty context every answer is NOT_A_PROBABILITY and nothing moves.
-            { word -> mDictionaryFacilitator.getNgramProbability(ngramContext, word) },
+            finished = inputStyle == InputStyle.TAIL_BATCH,
+            // F3: how likely each candidate is after the previous word, in every active language. The
+            // facilitator is the only way to ask -- the dictionaries behind it are private.
+            answers = { word -> mDictionaryFacilitator.getLanguageAnswers(ngramContext, word) },
         ) ?: nativeResults
 
         val capsMode = getCapsModeForGesture(wordComposer, keyboard)

@@ -75,7 +75,7 @@ class InstallCzechDictTest {
         // (DictionaryFacilitator.java:136), so it is a diagnostic here, not the verdict.
         val facilitator = resetCzechDictionaries(context, locale)
         val probed = PROBES.associateWith { (first, second) ->
-            facilitator.getNgramProbability(NgramContext(WordInfo(first)), second)
+            facilitator.getLanguageAnswers(NgramContext(WordInfo(first)), second).first().probability
         }
 
         // And straight off the installed file, for what the strip would actually offer.
@@ -91,7 +91,7 @@ class InstallCzechDictTest {
             val successors = predictionsAfter(target, locale, word).take(3)
             val top = successors.firstOrNull()
             successors to top?.let {
-                facilitator.getNgramProbability(NgramContext(WordInfo(word)), it)
+                facilitator.getLanguageAnswers(NgramContext(WordInfo(word)), it).first().probability
             }
         }
 

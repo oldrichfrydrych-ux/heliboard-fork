@@ -4,6 +4,8 @@ package helium314.keyboard.swipe
 import helium314.keyboard.keyboard.Key
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.latin.NgramContext
+import helium314.keyboard.latin.common.ComposedData
+import helium314.keyboard.latin.common.InputPointers
 import org.mockito.Mockito
 import java.util.Locale
 import kotlin.test.Test
@@ -109,15 +111,34 @@ class SwipeTypingTest {
             SwipeCandidate("hello", 0.90f),
             SwipeCandidate("he", 0.55f),
         )
-        fun run(probability: (String) -> Int) = SwipeTyping.resultsWith(
-            Fake(answers), points, board(), NgramContext.EMPTY_PREV_WORDS_INFO, cs, probability,
-        )?.map { it.word to it.score }
+        fun run(probability: Int) = SwipeTyping.resultsWith(
+            Fake(answers), points, board(), NgramContext.EMPTY_PREV_WORDS_INFO, cs,
+        ) { listOf(LanguageAnswer(cs, 1f, probability, 0f)) }?.map { it.word to it.score }
 
-        val before = run { helium314.keyboard.latin.dictionary.Dictionary.NOT_A_PROBABILITY }
+        val before = run(-1)
         // A lookup that would reorder everything if the empty context did not stop it first.
-        val after = run { if (it == "he") 255 else 0 }
+        val after = run(255)
 
         assertEquals(before, after, "an empty context still changed the result")
     }
 
+    /** What the recording screen depends on: one call per stroke, with the whole stroke, even when
+     *  another engine answered it. */
+    @Test fun aFinishedGestureIsReportedOnceAndAnUnfinishedOneNever() {
+        val keyboard = board()
+        val pointers = InputPointers(4)
+        pointers.addPointerAt(0, 5, 5, 0, 0)
+        pointers.addPointerAt(1, 25, 5, 0, 50)
+        val gesture = ComposedData(pointers, true, "")
+        val seen = ArrayList<List<SwipePoint>>()
+        SwipeTyping.onGestureFinished = { points, on -> if (on === keyboard) seen.add(points) }
+        try {
+            for (finished in listOf(false, false, true)) SwipeTyping.resultsFor(
+                gesture, keyboard, NgramContext.EMPTY_PREV_WORDS_INFO, cs, nativeAnswered = true, finished = finished,
+            )
+        } finally {
+            SwipeTyping.onGestureFinished = null
+        }
+        assertEquals(listOf(points), seen)
+    }
 }

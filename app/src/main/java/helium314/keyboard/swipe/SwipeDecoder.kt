@@ -5,7 +5,12 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 /** A word the decoder offers for a gesture, with its combined score. */
-data class SwipeCandidate(val word: String, val score: Float)
+data class SwipeCandidate(
+    val word: String,
+    val score: Float,
+    /** The languages it is a word of, as their dictionaries name them; empty where not known. */
+    val languages: List<String> = emptyList(),
+)
 
 /**
  * Where a word left the pipeline, in the order the gates run.
@@ -128,7 +133,7 @@ class SwipeDecoder(
                 ) {
                     var at = best.size
                     while (at > 0 && outranks(score, word.word, best[at - 1])) at--
-                    best.add(at, SwipeCandidate(word.word, score))
+                    best.add(at, SwipeCandidate(word.word, score, index.languagesOf(word)))
                     if (best.size > max) best.removeAt(best.size - 1)
                 }
             }

@@ -1,6 +1,7 @@
 # Swipe context in two languages (T3) — design
 
-**Status: proposed, awaiting Olda's approval. No code written. Builds on T2 (PR 72).**
+**Status: approved by Olda on 2026-12-26, with 600 words, learned pairs left to T4, and sentences
+written by Claude. Builds on T2 (PR 72).**
 
 ## Intent
 
@@ -118,8 +119,8 @@ Without recordings, code and tests can be prepared, but no weight is set and not
 Diacritics, finger speed, learning from corrections, the T2 formula and weight, tapping, and new
 dictionaries.
 
-## For Olda to decide
+## Decided by Olda, 2026-12-26
 
-1. **600 words instead of 300**, or fewer with a weaker answer?
-2. **Learned pairs in T4** instead of here?
-3. May Claude write the sentences, or will Olda supply his own?
+1. 600 words.
+2. Learned pairs belong to T4.
+3. Claude writes the sentences; Olda may change any of them.

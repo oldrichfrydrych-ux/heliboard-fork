@@ -1,70 +1,67 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.swipe
 
-import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.NgramContext
+import helium314.keyboard.latin.multilingual.LocaleWeighting
 
 /**
- * Re-ranks a gesture's candidates by how likely each word is after the previous one.
+ * How much the previous word and the language being written may move a gesture's candidates.
  *
- * ### Why it changes the scores rather than the order
+ * [SHIPPED] is F3 as it was before T3. The rest is what T3 measures; see
+ * `docs/superpowers/specs/2026-12-26-swipe-context-languages-design.md`.
+ */
+data class ContextTuning(
+    /** A perfect pair multiplies a score by one plus this. */
+    val weight: Float = 0.35f,
+    /** Every active language is asked about the previous word, rather than the main one only. */
+    val allLanguages: Boolean = false,
+    /** Pairs count by [LanguageAnswer.lift] rather than by the dictionary's own number. */
+    val lifted: Boolean = false,
+    /** What a language loses per step of confidence it is behind. Zero ignores the language. */
+    val languageStep: Float = 0f,
+) {
+    companion object {
+        val SHIPPED = ContextTuning()
+    }
+}
+
+/**
+ * Re-ranks a gesture's candidates by the previous word and the language being written.
  *
- * `SuggestionResults` is a `TreeSet` ordered by score that drops whatever falls past its capacity,
- * so handing it a re-ordered list would achieve exactly nothing -- it sorts by score again on the
- * way in. The re-rank has to move the number.
+ * It moves the scores and not only the order, because `SuggestionResults` sorts by score again on
+ * the way in and drops whatever falls past its capacity.
  *
- * That also does the truncation for free: [SwipeTyping] decodes wider than the strip shows, hands
- * the whole re-ranked list to `SwipeSuggestions.resultsFrom`, and the `TreeSet` keeps the best
- * three *by adjusted score*. Nothing here needs to cut the list, and nothing downstream needed
- * changing.
- *
- * ### Why multiplicative
- *
- * `adjusted = score * (1 + CONTEXT_WEIGHT * p)`, with `p` zero whenever there is no context, no
- * dictionary or no bigram. With no context every multiplier is exactly `1f`, so the scores are not
- * merely ordered as before -- they are the same floats, bit for bit, and what reaches
- * `SuggestedWordInfo` is unchanged. A fourth weighted term inside [SwipeScorer] would have changed
- * its divisor and moved every score in the app, the goldens included.
+ * It multiplies, so that where nothing is known every factor is exactly 1 and the scores are the
+ * same floats as without it. A fourth weighted term inside [SwipeScorer] would have changed its
+ * divisor and moved every score in the app.
  */
 object SwipeContextRanker {
 
-    /**
-     * How far context may push.
-     *
-     * At 0.35 a perfect bigram multiplies a score by 1.35, which reorders words whose shapes were
-     * close and leaves a clearly better shape alone -- `aStrongBigramDoesNotRescueABadlyShapedWord`
-     * pins that end of it. Deliberately not swept: there is no data to sweep against until the
-     * counters from F2 have run, so this starts where being wrong is cheap.
-     */
-    const val CONTEXT_WEIGHT = 0.35f
-
-    /** Binary-dictionary probabilities are 0..255. */
-    private const val MAX_PROBABILITY = 255f
-
     fun reranked(
         candidates: List<SwipeCandidate>,
-        hasContext: Boolean,
-        probability: (String) -> Int,
+        context: NgramContext,
+        tuning: ContextTuning = ContextTuning.SHIPPED,
+        answers: (String) -> List<LanguageAnswer>,
     ): List<SwipeCandidate> {
-        if (!hasContext || candidates.size < 2) return candidates
+        if (!context.isValid || candidates.size < 2) return candidates
+        // The start of a sentence is a context a dictionary may know pairs for, but the language of
+        // the sentence before it says little about this one.
+        val afterWord = !context.isBeginningOfSentenceContext
         return try {
-            var anyKnown = false
+            var moved = false
             val adjusted = candidates.map { candidate ->
-                val p = probability(candidate.word)
-                if (p == Dictionary.NOT_A_PROBABILITY || p < 0) candidate
+                val known = answers(candidate.word)
+                val pair = pairStrength(known, tuning)
+                val language = if (afterWord) languageFactor(candidate.languages, known, tuning) else 1f
+                if (pair == null && language == 1f) candidate
                 else {
-                    anyKnown = true
-                    candidate.copy(
-                        score = candidate.score * (1f + CONTEXT_WEIGHT * (p / MAX_PROBABILITY)),
-                    )
+                    moved = true
+                    candidate.copy(score = candidate.score * (1f + tuning.weight * (pair ?: 0f)) * language)
                 }
             }
-            // Returning the original list, not an equal copy, when the dictionary knew nothing about
-            // any of them: the common case for a language whose dictionary carries no bigrams at all.
-            //
-            // Sorted even though the TreeSet downstream sorts again, so that a function called
-            // "reranked" returns them ranked and can be tested without one. sortedByDescending is
-            // stable, so words whose adjusted scores tie keep the decoder's own order.
-            if (anyKnown) adjusted.sortedByDescending { it.score } else candidates
+            // The original list when nothing was known. Sorted by a stable sort, so words whose
+            // scores tie keep the decoder's own order.
+            if (moved) adjusted.sortedByDescending { it.score } else candidates
         } catch (t: Throwable) {
             // A re-rank is never worth a gesture, let alone the keyboard. Throwable rather than
             // Exception for the same reason SwipeTyping.resultsWith gives.
@@ -73,5 +70,35 @@ object SwipeContextRanker {
         }
     }
 
-    private const val TAG = "SwipeContextRanker"
+    /** From 0 to 1, or null when no dictionary asked knows the pair. */
+    private fun pairStrength(answers: List<LanguageAnswer>, tuning: ContextTuning): Float? =
+        (if (tuning.allLanguages) answers else answers.take(1))
+            .filter { it.probability >= 0 }
+            .maxOfOrNull { if (tuning.lifted) it.lift else it.probability / LanguageAnswer.MAX_PROBABILITY }
+
+    /**
+     * 1 for a word of the language being written, less for a word only of another.
+     *
+     * A word of two languages takes the better one. A word whose language is not known, which is one
+     * only the user has, is left alone.
+     */
+    private fun languageFactor(
+        languages: List<String>,
+        answers: List<LanguageAnswer>,
+        tuning: ContextTuning,
+    ): Float {
+        if (tuning.languageStep == 0f || answers.size < 2) return 1f
+        val own = answers.filter { answer -> languages.any { sameLanguage(it, answer) } }
+        if (own.isEmpty()) return 1f
+        // LocaleWeighting's weights fall by its own step, so a different one scales the distance to 1.
+        val scale = tuning.languageStep / LocaleWeighting.GESTURE_STEP
+        fun best(of: List<LanguageAnswer>) = of.maxOf { 1f - (1f - it.weight) * scale }
+        return best(own) / best(answers)
+    }
+
+    /** A dictionary names itself `en_US` where the keyboard may be set to `en_GB`. */
+    private fun sameLanguage(dictionary: String, answer: LanguageAnswer): Boolean =
+        dictionary.substringBefore('_').substringBefore('-').equals(answer.locale.language, ignoreCase = true)
+
+        private const val TAG = "SwipeContextRanker"
 }

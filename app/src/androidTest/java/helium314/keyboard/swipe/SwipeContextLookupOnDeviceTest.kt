@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
  *
  * The decode itself barely changes: `max` only sizes the decoder's bounded best-of list and the
  * scoring loop runs over the whole surviving index either way. So the entire new cost of F3 is
- * `DECODE_WIDTH` calls to `getNgramProbability` per gesture, and that is what this times, against
+ * `DECODE_WIDTH` calls to `getLanguageAnswers` per gesture, and that is what this times, against
  * the real dictionaries, in the app's own process, with ART warmed up.
  *
  * The budget it has to fit inside is the spec's **50 ms p95** for a whole decode.
@@ -62,7 +62,7 @@ class SwipeContextLookupOnDeviceTest {
         val words = listOf("same", "quick", "brown", "xylophone", "keyboard", "and", "other", "zzzz")
 
         var known = 0
-        repeat(WARMUP) { for (w in words) if (facilitator.getNgramProbability(ngram, w) != Dictionary.NOT_A_PROBABILITY) known++ }
+        repeat(WARMUP) { for (w in words) if (facilitator.getLanguageAnswers(ngram, w).first().probability != Dictionary.NOT_A_PROBABILITY) known++ }
 
         // The guard that makes this a measurement rather than a number. If nothing was found, the
         // lookups returned early without reaching the dictionary and the timings below describe a
@@ -76,7 +76,7 @@ class SwipeContextLookupOnDeviceTest {
         val times = ArrayList<Long>(ROUNDS)
         repeat(ROUNDS) {
             val started = System.nanoTime()
-            for (w in words) facilitator.getNgramProbability(ngram, w)
+            for (w in words) facilitator.getLanguageAnswers(ngram, w).first().probability
             times.add(System.nanoTime() - started)
         }
         times.sort()
