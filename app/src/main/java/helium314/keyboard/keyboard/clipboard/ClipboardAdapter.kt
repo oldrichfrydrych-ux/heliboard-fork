@@ -50,9 +50,28 @@ class ClipboardAdapter(
         holder.setContent(getItem(position))
     }
 
-    private fun getItem(position: Int) = clipboardHistoryManager?.getHistoryEntry(position)
+    /** Tactus (T5): the rows shown while a search narrows the list; null shows the whole history. */
+    var shownEntries: List<ClipboardHistoryEntry>? = null
+    /** Tactus (T5): a row was pinned or removed here, so whoever narrows the list must read it anew. */
+    var onHistoryChanged: (() -> Unit)? = null
 
-    override fun getItemCount() = clipboardHistoryManager?.getHistorySize() ?: 0
+    private fun getItem(position: Int) = shownEntries.let {
+        if (it != null) it.getOrNull(position) else clipboardHistoryManager?.getHistoryEntry(position)
+    }
+
+    override fun getItemCount() = shownEntries?.size ?: clipboardHistoryManager?.getHistorySize() ?: 0
+
+    /** Tactus (T5): by id, because a position is only right for the list it was read from. */
+    fun removeEntry(clipId: Long) {
+        val position = (0..<itemCount).firstOrNull { getItem(it)?.id == clipId } ?: return
+        if (clipboardHistoryManager?.removeEntry(clipId) == true) {
+            shownEntries = shownEntries?.filterNot { it.id == clipId }
+            notifyItemRemoved(position)
+            onHistoryChanged?.invoke()
+        } else {
+            notifyItemChanged(position) // still there, so bring the swiped row back
+        }
+    }
 
     inner class ViewHolder(
             view: View
@@ -130,6 +149,7 @@ class ClipboardAdapter(
 
         override fun onLongClick(view: View): Boolean {
             clipboardHistoryManager?.toggleClipPinned(view.tag as Long)
+            onHistoryChanged?.invoke()
             return true
         }
     }

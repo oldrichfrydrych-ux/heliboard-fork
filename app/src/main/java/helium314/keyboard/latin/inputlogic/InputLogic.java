@@ -25,6 +25,7 @@ import android.view.inputmethod.EditorInfo;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import helium314.keyboard.clipboard.ClipSearchActivity;
 import helium314.keyboard.autocaps.AutoCapsOverride;
 import helium314.keyboard.compat.AppWorkarounds;
 import helium314.keyboard.event.Event;
@@ -912,6 +913,10 @@ public final class InputLogic {
                 break;
             case KeyCode.TIMESTAMP:
                 mLatinIME.onTextInput(TimestampKt.getTimestamp(mLatinIME));
+                break;
+            case KeyCode.CLIPBOARD_SEARCH:
+                commitTyped(sv, LastComposedWord.NOT_A_SEPARATOR);
+                ClipSearchActivity.open(mLatinIME);
                 break;
             case KeyCode.EMOJI_SEARCH:
                 commitTyped(sv, LastComposedWord.NOT_A_SEPARATOR);
