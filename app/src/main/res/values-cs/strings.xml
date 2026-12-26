@@ -591,4 +591,8 @@
     <string name="settings_preview_night">Noc</string>
     <string name="settings_screen_theming">Editor motivu</string>
     <string name="theming_per_app">Motiv podle aplikace</string>
+    <!-- Search in the clipboard history. The first is also the name of its toolbar key. -->
+    <string name="search_clipboard" tools:keep="@string/search_clipboard">Hledat ve schránce</string>
+    <string name="clip_search_no_match">Nic nenalezeno</string>
+    <string name="clip_search_clear">Vymazat hledání</string>
 </resources>

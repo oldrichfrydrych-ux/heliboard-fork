@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-License-Identifier: GPL-3.0-only
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/clip_search_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#80000000">
+    <!-- Clickable, so that a tap between the rows does not close the window. -->
+    <LinearLayout
+        android:id="@+id/clip_search_panel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:clickable="true"
+        android:focusable="false"
+        android:orientation="vertical"
+        tools:ignore="KeyboardInaccessibleWidget,UselessParent">
+        <!-- The weight only ever shrinks it, on a screen with less room than this. -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="260dp"
+            android:layout_weight="1"
+            tools:ignore="InefficientWeight">
+            <TextView
+                android:id="@+id/clip_search_empty"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:text="@string/clip_search_no_match"
+                android:textSize="16sp"
+                android:visibility="invisible" />
+            <helium314.keyboard.keyboard.clipboard.ClipboardHistoryRecyclerView
+                android:id="@+id/clip_search_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </FrameLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:orientation="horizontal">
+            <ImageButton
+                android:id="@+id/clip_search_back"
+                android:layout_width="48dp"
+                android:layout_height="match_parent"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@string/spoken_description_action_previous"
+                android:src="@drawable/ic_arrow_back" />
+            <EditText
+                android:id="@+id/clip_search_query"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:hint="@string/search_clipboard"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:paddingHorizontal="12dp"
+                android:textSize="16sp" />
+            <ImageButton
+                android:id="@+id/clip_search_clear"
+                android:layout_width="48dp"
+                android:layout_height="match_parent"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@string/clip_search_clear"
+                android:src="@drawable/ic_close" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

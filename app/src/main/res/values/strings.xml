@@ -1562,4 +1562,8 @@ New dictionary:
     </plurals>
     <string name="settings_preview_day">Day</string>
     <string name="settings_preview_night">Night</string>
+    <!-- Search in the clipboard history. The first is also the name of its toolbar key. -->
+    <string name="search_clipboard" tools:keep="@string/search_clipboard">Search clipboard</string>
+    <string name="clip_search_no_match">Nothing found</string>
+    <string name="clip_search_clear">Clear the search</string>
 </resources>

@@ -1,6 +1,7 @@
 # Clipboard search and recognised parts (T5) — design
 
-**Status: proposed, awaiting Olda's approval. No code written. Builds on T1 (PR 70).**
+**Status: approved by Olda on 2026-12-26. Steps 1 and 2 are built; step 3, the recognised parts, comes
+in a pull request of its own. Builds on T1 (PR 70).**
 
 ## Intent
 
@@ -93,10 +94,14 @@ Then in the emulator, and last on the phone by hand.
 Search inside images, Czech account numbers in the `123456789/0800` form, editing clips, and
 encrypting the history.
 
-## For Olda to decide
+## Decided by Olda
 
-1. **Search in a window above the keyboard**, which briefly covers the app being written in?
-2. **Buttons for recognised parts only in the clipboard history**, or also in the strip offer right
-   after copying? The strip is quicker for codes but has room for one offer. Proposed: history only.
-3. **One pull request or two?** Proposed: two, step 1 with the search and then the recognised parts,
-   so each stays small enough to try.
+Approved as proposed: the search runs in a window above the keyboard, buttons for recognised parts are
+only in the clipboard history, and the phase is two pull requests.
+
+## Found while building
+
+- Swiping a **pinned** clip sideways pastes it: the list ignores the swipe, so the row takes it for a
+  tap. The original panel does the same, so it is left as it was.
+- The incognito icon in the strip changes only at the next letter, in any field that asks for
+  incognito. After closing the search it can therefore stay for a moment in an ordinary field.
