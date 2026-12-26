@@ -37,6 +37,7 @@ import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.ReorderSwitchPreference
 import helium314.keyboard.settings.preferences.SwitchPreference
 import helium314.keyboard.latin.utils.previewDark
+import helium314.keyboard.voice.settings.VOICE_INPUT_SETTING
 
 @Composable
 fun ToolbarScreen(
@@ -77,6 +78,7 @@ fun ToolbarScreen(
         if (toolbarMode == ToolbarMode.EXPANDABLE) Settings.PREF_AUTO_HIDE_TOOLBAR else null,
         if (toolbarMode != ToolbarMode.HIDDEN) Settings.PREF_SHOW_ONLY_TOOLBAR_WITH_HARDWARE_KEYBOARD else null,
         if (toolbarMode != ToolbarMode.HIDDEN) Settings.PREF_VARIABLE_TOOLBAR_DIRECTION else null,
+        VOICE_INPUT_SETTING, // Tactus
     )
     SearchSettingsScreen(
         onClickBack = onClickBack,

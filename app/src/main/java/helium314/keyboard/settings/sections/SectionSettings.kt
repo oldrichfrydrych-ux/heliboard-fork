@@ -11,6 +11,7 @@ import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.settings.SettingsWithoutKey
 import helium314.keyboard.settings.preferences.Preference
+import helium314.keyboard.voice.settings.createVoiceInputSetting
 
 /**
  * The rows that open another screen.
@@ -103,7 +104,7 @@ fun createSectionSettings(context: Context) = SettingsSections.all.map { section
             // what tells the two apart.
         )
     }
-}
+} + createVoiceInputSetting(context)
 
 /**
  * The two theming rows on the appearance screen, in order.
