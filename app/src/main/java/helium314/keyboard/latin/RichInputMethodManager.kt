@@ -56,6 +56,9 @@ class RichInputMethodManager private constructor() {
 
     val isShortcutImeReady get() = shortcuts.isNotEmpty()
 
+    /** Tactus: called on a background thread when [isShortcutImeReady] changes, which is after the keyboard was shown. */
+    var onShortcutImeReadyChanged: (() -> Unit)? = null
+
     fun getEnabledInputMethodSubtypes(imi: InputMethodInfo, allowsImplicitlySelectedSubtypes: Boolean) =
         inputMethodInfoCache.getEnabledInputMethodSubtypeList(imi, allowsImplicitlySelectedSubtypes)
 
@@ -150,10 +153,12 @@ class RichInputMethodManager private constructor() {
         LanguageOnSpacebarUtils.onSubtypeChanged(richSubtype, implicitlyEnabledSubtype, systemLocale)
         LanguageOnSpacebarUtils.setEnabledSubtypes(SubtypeSettings.getEnabledSubtypes(true))
 
+        val wasReady = isShortcutImeReady
         // TODO: Update an icon for shortcut IME
         shortcuts = inputMethodManager.shortcutInputMethodsAndSubtypes.entries.flatMap { (imi, subtypes) ->
             subtypes.map { Shortcut(imi, it) }
         }
+        if (isShortcutImeReady != wasReady) onShortcutImeReadyChanged?.invoke()
         if (DEBUG) {
             val new = shortcuts.joinToString("; ") { "${it.imi.id}: ${it.subtype.locale()}, ${it.subtype.mode}" }
             Log.d(TAG, ("Update shortcut IMEs to: $new"))

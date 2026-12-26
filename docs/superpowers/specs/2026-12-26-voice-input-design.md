@@ -1,6 +1,7 @@
 # Dictation without the internet (T9): design and trial
 
-**Status: waiting for approval.** Nothing here has been tried on a phone.
+**Status: approved on 2026-12-26**, with both decisions below; that also answers R4. The settings row and
+the late key (point 4) are built and checked in the emulator. The trial with the voice app is still to come.
 
 ## Intent
 
@@ -17,7 +18,8 @@ the owner chooses and installs (R4). Tactus gets no microphone and no `INTERNET`
 3. **The key vanishes without a word** when no voice keyboard is enabled. It is also hidden in password
    and e-mail fields and where the app asks for no microphone, which is right and stays.
 4. **A newly enabled voice keyboard may show up one opening late.** The list is refreshed in the
-   background while the settings that hide the key are being read. Expected from the code, not seen.
+   background while the settings that hide the key are being read. Confirmed in the emulator:
+   the key appeared, and disappeared, one opening late.
 5. **Tactus cannot bring itself back.** Once another keyboard is active, only that one can switch
    back. Whether the return works depends on the voice app.
 
@@ -68,8 +70,9 @@ A tap opens a short explanation: speech is turned into text by another app, that
 turned on as a keyboard, only the first one is used, and the key is hidden in password and e-mail fields. Its
 one button opens the system's keyboard list. Tactus names no app and links nowhere.
 
-If the trial confirms point 4, the key is updated when the refreshed list differs from the old one.
-If it does not, that code stays as it is.
+Point 4 is fixed: whether the *field* allows the key is decided when the field opens, whether a voice
+keyboard *exists* is asked when the key is drawn, and the strip draws it again when the background
+read brings a different answer. Nothing waits for that read.
 
 ## Files
 
@@ -79,7 +82,10 @@ New: `voice/VoiceInput.kt` (the enabled voice keyboards, in the order the key us
 | upstream file | change |
 |---|---|
 | `settings/screens/ToolbarScreen.kt` | one item in the list, one `Setting` |
-| `latin/RichInputMethodManager.kt` | only if point 4 is confirmed |
+| `settings/sections/SectionSettings.kt` (ours) | registers the row for search |
+| `latin/RichInputMethodManager.kt` | reports that a voice keyboard appeared or went away |
+| `latin/InputAttributes.java` | no longer asks whether a voice keyboard exists |
+| `latin/suggestions/SuggestionStripView.kt` | asks instead, and listens for the change |
 
 Strings go to the default file, the four English variants and Czech.
 
