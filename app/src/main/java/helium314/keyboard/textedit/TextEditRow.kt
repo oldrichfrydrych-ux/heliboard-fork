@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.textedit
+
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.view.isVisible
+import helium314.keyboard.event.HapticEvent
+import helium314.keyboard.keyboard.KeyboardTypeface
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.AudioAndHapticFeedbackManager
+import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.R
+import helium314.keyboard.latin.common.ColorType
+import helium314.keyboard.latin.common.Constants.NOT_A_COORDINATE
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.suggestions.SuggestionStripView
+import helium314.keyboard.latin.utils.InputTypeUtils
+import helium314.keyboard.latin.utils.Log
+import helium314.keyboard.latin.utils.ToolbarMode
+import helium314.keyboard.latin.utils.dpToPx
+
+/**
+ * The buttons that edit the selected text, in place of the suggestions (T8).
+ *
+ * Goes through the strip's `setExternalSuggestionView`, as the snippet form does, so the keyboard
+ * underneath stays usable. The strip asks for it anew whenever it redraws.
+ */
+object TextEditRow {
+    private const val TAG = "TextEditRow"
+
+    private var isShown = false
+    private var cameFromToolbar = false
+    private var shownFor = false // whether there was a selection
+    private var scrolledTo = 0
+
+    /** Puts the row into [strip] if it is open, and returns whether it did. */
+    @JvmStatic fun show(latinIME: LatinIME, strip: SuggestionStripView): Boolean {
+        val toolbar = strip.findViewById<View>(R.id.toolbar_container)
+        if (!TextEditing.isOpen) {
+            // Where the toolbar is all there is, nothing else would bring it back.
+            if (isShown && Settings.getValues().mToolbarMode == ToolbarMode.TOOLBAR_KEYS) strip.setToolbarVisibility(true)
+            isShown = false
+            scrolledTo = 0
+            return false
+        }
+        val row = try {
+            build(latinIME, strip)
+        } catch (e: Exception) { // better no row than no suggestions
+            Log.e(TAG, "building the row failed", e)
+            TextEditing.close()
+            return false
+        }
+        if (!isShown) cameFromToolbar = toolbar.isVisible
+        strip.setExternalSuggestionView(row, false)
+        strip.setToolbarVisibility(false) // the key was in the toolbar, which covers the row
+        isShown = true
+        return true
+    }
+
+    /** Redraws the row when text has been selected, or no longer is. */
+    @JvmStatic fun onSelectionChanged(latinIME: LatinIME) {
+        if (!TextEditing.isOpen) return
+        latinIME.mHandler.post { // once the keyboard knows of the new selection
+            if (TextEditing.isOpen && latinIME.inputLogic.mConnection.hasSelection() != shownFor)
+                latinIME.setNeutralSuggestionStrip()
+        }
+    }
+
+    private fun build(latinIME: LatinIME, strip: SuggestionStripView): View {
+        val connection = latinIME.inputLogic.mConnection
+        shownFor = connection.hasSelection()
+        val row = LinearLayout(latinIME).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
+        }
+        row.addView(ImageView(latinIME).apply {
+            setImageResource(R.drawable.ic_arrow_back)
+            Settings.getValues().mColors.setColor(this, ColorType.TOOL_BAR_KEY)
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = latinIME.getString(R.string.text_edit_close)
+            onTap(this) {
+                TextEditing.close()
+                latinIME.setNeutralSuggestionStrip()
+                if (cameFromToolbar) strip.setToolbarVisibility(true)
+            }
+        }, LinearLayout.LayoutParams(40.dpToPx(latinIME.resources), MATCH_PARENT))
+
+        val inputType = latinIME.currentInputEditorInfo?.inputType ?: 0
+        val hint = when {
+            InputTypeUtils.isAnyPasswordInputType(inputType) -> R.string.text_edit_password
+            !shownFor -> R.string.text_edit_select_first
+            connection.expectedSelectionEnd - connection.expectedSelectionStart > TextEditing.MOST_CHARS -> R.string.text_edit_too_long
+            else -> null
+        }
+        val content = if (hint == null) buttons(latinIME) else label(latinIME, latinIME.getString(hint))
+        row.addView(content, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+        if (TextEditing.canUndo && hint != R.string.text_edit_password)
+            row.addView(button(latinIME, latinIME.getString(R.string.undo)) { latinIME.onCodeInput(KeyCode.UNDO, NOT_A_COORDINATE, NOT_A_COORDINATE, false) })
+        return row
+    }
+
+    private fun buttons(latinIME: LatinIME): View {
+        val list = LinearLayout(latinIME)
+        fun edit(change: ((String) -> String)?) {
+            latinIME.inputLogic.editSelectedText(change)
+            latinIME.setNeutralSuggestionStrip()
+        }
+        list.addView(button(latinIME, "Aa") { edit(null) }
+            .apply { contentDescription = latinIME.getString(R.string.text_edit_case) })
+        list.addView(button(latinIME, latinIME.getString(R.string.text_edit_accents)) { edit(::withoutAccents) })
+        list.addView(button(latinIME, latinIME.getString(R.string.text_edit_spaces)) { edit(::withTidySpaces) })
+        for ((app, name) in listOf(SendTo.TASK to R.string.text_edit_task, SendTo.EVENT to R.string.text_edit_event)) {
+            if (!app.isInstalled(latinIME)) continue
+            list.addView(button(latinIME, latinIME.getString(name)) {
+                val text = TextEditing.selection(latinIME.inputLogic.mConnection) ?: return@button
+                app.intent(latinIME, text)?.let(latinIME::startActivity)
+            })
+        }
+        return HorizontalScrollView(latinIME).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(list, WRAP_CONTENT, MATCH_PARENT)
+            post { scrollTo(scrolledTo, 0) } // each edit draws the row anew
+            setOnScrollChangeListener { _, x, _, _, _ -> scrolledTo = x }
+        }
+    }
+
+    private fun label(latinIME: LatinIME, name: String) = TextView(latinIME).apply {
+        KeyboardTypeface.applyToTextView(this)
+        text = name
+        isSingleLine = true
+        setTextColor(Settings.getValues().mColors.get(ColorType.KEY_TEXT))
+        val padding = 14.dpToPx(resources)
+        setPadding(padding, 0, padding, 0)
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    private fun button(latinIME: LatinIME, name: String, action: () -> Unit) = label(latinIME, name).apply {
+        setBackgroundResource(R.drawable.clipboard_suggestion_background)
+        Settings.getValues().mColors.setBackground(this, ColorType.CLIPBOARD_SUGGESTION_BACKGROUND)
+        layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT)
+        onTap(this, action)
+    }
+
+    private fun onTap(view: View, action: () -> Unit) {
+        view.isHapticFeedbackEnabled = false
+        view.isSoundEffectsEnabled = false
+        view.setOnClickListener {
+            AudioAndHapticFeedbackManager.getInstance()
+                .performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, it, HapticEvent.KEY_PRESS)
+            action()
+        }
+    }
+}

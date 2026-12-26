@@ -83,12 +83,15 @@ import helium314.keyboard.latin.utils.StatsUtils;
 import helium314.keyboard.latin.utils.TextAtCursor;
 import helium314.keyboard.latin.utils.TextPlacement;
 import helium314.keyboard.latin.utils.TimestampKt;
+import helium314.keyboard.textedit.TextEditing;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
+
+import kotlin.jvm.functions.Function1;
 
 /**
  * This class manages the input logic.
@@ -264,6 +267,7 @@ public final class InputLogic {
         if (SnippetFormController.isOpen() && SnippetFormController.onText(rawText)) {
             return inputTransaction;
         }
+        TextEditing.onTyped(); // T8
         mConnection.beginBatchEdit();
         if (GestureDataGatheringKt.useBackgroundGathering && mConnection.hasSelection())
             BackgroundGatheringCache.INSTANCE.onEditSelection(mConnection.getSelectedText(0), mConnection.getTextBeforeCursor(40, 0), mConnection.getTextAfterCursor(40, 0));
@@ -542,6 +546,9 @@ public final class InputLogic {
             }
         }
 
+        // T8: what is typed closes the row of text edits, and Undo then means the typing.
+        if (TextEditing.onKey(event)) mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+
         if (GestureDataGatheringKt.useBackgroundGathering && mConnection.hasSelection())
             BackgroundGatheringCache.INSTANCE.onEditSelection(mConnection.getSelectedText(0), mConnection.getTextBeforeCursor(40, 0), mConnection.getTextAfterCursor(40, 0));
         if (GestureDataGatheringKt.useBackgroundGathering && mWordComposer.isComposingWord() && mWordComposer.isCursorFrontOrMiddleOfComposingWord())
@@ -595,6 +602,7 @@ public final class InputLogic {
         if (SnippetFormController.isOpen()) {
             return;
         }
+        TextEditing.onTyped(); // T8
         mInputLogicHandler.onStartBatchInput();
         handler.showGesturePreviewAndSetSuggestions(SuggestedWords.getEmptyBatchInstance(), false);
         handler.cancelUpdateSuggestionStrip();
@@ -901,6 +909,11 @@ public final class InputLogic {
                 }
                 break;
             case KeyCode.UNDO:
+                if (TextEditing.undo(mConnection)) { // T8
+                    mRecapitalizeStatus.stop();
+                    mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+                    break;
+                }
                 if (GestureDataGatheringKt.useBackgroundGathering)
                     BackgroundGatheringCache.INSTANCE.onUndo(mWordComposer.isComposingWord() ? mWordComposer.getTypedWord() : mLastComposedWord.mCommittedWord);
                 sendDownUpKeyEventWithMetaState(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON);
@@ -913,6 +926,11 @@ public final class InputLogic {
                 break;
             case KeyCode.TIMESTAMP:
                 mLatinIME.onTextInput(TimestampKt.getTimestamp(mLatinIME));
+                break;
+            case KeyCode.EDIT_TEXT:
+                commitTyped(sv, LastComposedWord.NOT_A_SEPARATOR);
+                TextEditing.open();
+                mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
                 break;
             case KeyCode.CLIPBOARD_SEARCH:
                 commitTyped(sv, LastComposedWord.NOT_A_SEPARATOR);
@@ -1922,12 +1940,25 @@ public final class InputLogic {
                     settingsValues.mSpacingAndPunctuations.mSortedWordSeparators);
         }
         mConnection.finishComposingText();
+        String before = mRecapitalizeStatus.textReplacement().text;
         mRecapitalizeStatus.rotate();
         mConnection.setSelection(selectionEnd, selectionEnd);
         mConnection.deleteTextBeforeCursor(numCharsSelected);
         TextPlacement replacement = mRecapitalizeStatus.textReplacement();
         mConnection.commitText(replacement.text, 0);
         mConnection.setSelection(replacement.startPosition, replacement.endPosition());
+        TextEditing.onEdited(selectionStart, before, replacement.text); // T8: so that Undo takes it back
+    }
+
+    /** T8: puts what {@code change} makes of the selection in its place; null is the next change of case. */
+    public void editSelectedText(@Nullable final Function1<String, String> change) {
+        if (change == null) {
+            mRecapitalizeStatus.enable();
+            performRecapitalization(Settings.getValues());
+        } else if (TextEditing.edit(mConnection, change)) {
+            // The next change of case has to start from this text, not from the one before it.
+            mRecapitalizeStatus.stop();
+        }
     }
 
     private void performAdditionToUserHistoryDictionary(final SettingsValues settingsValues,
