@@ -1,4 +1,6 @@
-# App profile (T6): design
+#. Added while building: its guard against opening a page twice now also works for routes with an argument (the language page had the same defect) |
+| `settings/preferences/ReorderSwitchPreference.kt` | an optional description, so the row can say *Own: 3* |
+App profile (T6): design
 
 **Status: approved on 2026-12-26**, with all three decisions below. That also answers R3 of
 the assignment (see *Decisions*).
@@ -63,6 +65,9 @@ search keep working.
   says so and leads to the switch in Languages.
 - *Remove from the list* asks first, names what will be lost, and clears everything on the page.
 - The dialog *Force suggestions in these apps* stays where it is. Both edit the same list.
+
+Built with one difference from the sketch: the height slider opens in a dialog, like every other slider
+in the settings.
 
 ## How each new thing behaves
 
