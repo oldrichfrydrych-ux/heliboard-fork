@@ -29,4 +29,7 @@ object RealIndexFixture {
     /** Ties `real-index.bin` to the cap it was built to. Not `recorded-batch-replay`, which is the
      *  fixture written from a batch's own vocabulary and is a different file and a different claim. */
     val FINGERPRINT = "on-device-measurement-cap-${CAPS.max()}"
+
+    /** The index with frequencies and languages, uncut, that `SourcedIndexOnDeviceTest` leaves. */
+    const val SOURCED_FINGERPRINT = "on-device-measurement-sourced-uncut"
 }

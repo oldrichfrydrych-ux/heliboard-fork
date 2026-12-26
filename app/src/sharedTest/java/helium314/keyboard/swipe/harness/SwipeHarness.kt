@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.swipe.harness
 
-import helium314.keyboard.swipe.IndexBuilder
 import helium314.keyboard.swipe.IndexedWord
 import helium314.keyboard.swipe.PruneStage
 import helium314.keyboard.swipe.PruneTuning
@@ -120,7 +119,7 @@ object SwipeHarness {
     /**
      * The vocabulary a batch carries with it, as an index.
      *
-     * A `.dict` cannot be opened on the JVM, so a replay cannot use [IndexBuilder.fromDictionaryFile]
+     * A `.dict` cannot be opened on the JVM, so a replay cannot use `IndexBuilder.fromDictionaryFile`
      * — the index has to come out of the recording. Target words go in because a target the index
      * does not hold is a guaranteed miss that measures nothing, and the recorded suggestions go in
      * as distractors.
@@ -205,7 +204,7 @@ object SwipeHarness {
             }
         }
         if (uniformPrior) return WordIndex(counts.keys.map { IndexedWord(it, 1f) })
-        return WordIndex(IndexBuilder.fromProbabilities(counts.toList(), counts.size))
+        return WordIndex(RankPrior.of(counts.toList()))
     }
 
     /**

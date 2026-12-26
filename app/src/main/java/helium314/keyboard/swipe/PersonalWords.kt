@@ -41,17 +41,17 @@ internal object PersonalWords {
      * is survivable precisely because this overlay is cheap to rebuild and is never cached -- unlike
      * the base, where a lost dictionary must never be written to disk.
      */
-    fun words(source: DictionarySource): List<IndexedWord> {
+    fun words(source: DictionarySource): List<String> {
         val files = try {
             source.files()
         } catch (t: Throwable) {
             SwipeLog.error(TAG, "could not list the personal dictionaries", t)
             return emptyList()
         }
-        val out = ArrayList<IndexedWord>()
+        val out = ArrayList<String>()
         for (file in files) {
             try {
-                out += source.wordsFrom(file)
+                source.wordsFrom(file).words.mapTo(out) { it.first }
             } catch (t: Throwable) {
                 SwipeLog.error(TAG, "could not read ${file.name}; skipping it", t)
             }
@@ -78,21 +78,16 @@ internal object PersonalWords {
     }
 
     /**
-     * The base index plus the personal words, deduplicated.
+     * The base index plus the personal words it does not already hold.
      *
-     * **The cap is the thing to get right here.** `IndexBuilder.merge` sorts by prior and then takes
-     * `cap`, so merging into a base that is already at `DEFAULT_CAP` would evict its lowest-prior
-     * words to make room -- and a learned word's prior can easily land low, which would drop exactly
-     * the word this feature exists for. Merging at `base + overlay` makes personal words
-     * **additive**: they evict no dictionary word and no dictionary word evicts them. The index
-     * grows by the size of the user's own vocabulary, which is the thing they asked to be able to
-     * swipe.
+     * **Additive, and past the cap on purpose**: they evict no dictionary word and none evicts them,
+     * so the index grows by the size of the user's own vocabulary.
      *
-     * A word in both is one entry at whichever prior is larger, which `merge` already does.
+     * **Their own frequencies are not used.** A learned dictionary holds a few hundred words, so on
+     * its own scale its top word would stand level with the most common word in Czech. A word the
+     * dictionary knows keeps the dictionary's prior; any other gets [WordIndex.learnedPrior].
      */
-    fun layered(base: WordIndex, overlay: List<IndexedWord>): WordIndex =
-        if (overlay.isEmpty()) base
-        else IndexBuilder.merge(listOf(base.words, overlay), cap = base.words.size + overlay.size)
+    fun layered(base: WordIndex, overlay: List<String>): WordIndex = base.withLearned(overlay)
 
     private const val TAG = "PersonalWords"
 }
@@ -131,7 +126,7 @@ internal class PersonalDictionaries(
             .orEmpty()
     }
 
-    override fun wordsFrom(file: File): List<IndexedWord> = IndexBuilder.fromDictionaryFile(file)
+    override fun wordsFrom(file: File): SourceWords = IndexBuilder.fromDictionaryFile(file)
 
     private companion object {
         /**

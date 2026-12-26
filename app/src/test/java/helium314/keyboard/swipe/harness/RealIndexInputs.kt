@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.swipe.harness
 
+import helium314.keyboard.swipe.SourcedIndex
 import helium314.keyboard.swipe.WordIndex
+import helium314.keyboard.swipe.WordPrior
 import java.io.File
 
 /**
@@ -24,7 +26,7 @@ internal fun realGesturesFile(): File? = namedFile("SWIPE_REAL_GESTURES")
 /**
  * The index in [file], or a thrown [IllegalStateException] naming it.
  *
- * [WordIndex.read] answers `null` for a file that does not exist, does not parse, was truncated, or
+ * [SourcedIndex.read] answers `null` for a file that does not exist, does not parse, was truncated, or
  * was written under another fingerprint — and an index built to a smaller cap carries another
  * fingerprint by construction, see [RealIndexFixture]. Every one of those is a fixture problem, and
  * a fixture problem that reads as "no data" becomes a sweep that reports nothing and passes. That
@@ -32,7 +34,7 @@ internal fun realGesturesFile(): File? = namedFile("SWIPE_REAL_GESTURES")
  * because its own guard was a bare `return`.
  */
 internal fun loadRealIndex(file: File): WordIndex =
-    WordIndex.read(file, RealIndexFixture.FINGERPRINT) ?: error(
+    SourcedIndex.read(file, RealIndexFixture.FINGERPRINT)?.index(WordPrior.SHIPPED) ?: error(
         "${file.name} is not an index this sweep can read: missing, truncated, or built under a " +
             "fingerprint other than ${RealIndexFixture.FINGERPRINT}"
     )

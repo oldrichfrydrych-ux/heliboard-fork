@@ -21,9 +21,9 @@ internal interface DictionarySource {
     /** The dictionary files to index, in whatever order the filesystem gives them. */
     fun files(): List<File>
 
-    /** The most probable indexable words in one dictionary. Slow: trie order, two JNI calls and a
+    /** The most probable indexable words in one dictionary, with their frequencies. Slow: trie order, two JNI calls and a
      *  full `WordProperty` per word. */
-    fun wordsFrom(file: File): List<IndexedWord>
+    fun wordsFrom(file: File): SourceWords
 }
 
 /** The dictionaries the user actually has, from the per-locale cache directories the rest of the
@@ -34,7 +34,7 @@ internal class InstalledDictionaries(private val context: Context) : DictionaryS
         DictionaryInfoUtils.getCacheDirectories(context)
             .flatMap { dir -> dir.listFiles()?.filter { it.isFile && it.name.endsWith(".dict") }.orEmpty() }
 
-    override fun wordsFrom(file: File): List<IndexedWord> = IndexBuilder.fromDictionaryFile(file)
+    override fun wordsFrom(file: File): SourceWords = IndexBuilder.fromDictionaryFile(file)
 }
 
 /**
@@ -199,8 +199,8 @@ class SwipeIndexService internal constructor(
                     return@execute
                 }
                 refreshOverlay()
-                WordIndex.read(cacheFile, wanted)?.let {
-                    publish(it, wanted)
+                SourcedIndex.read(cacheFile, wanted)?.let {
+                    publish(it.index(WordPrior.SHIPPED), wanted)
                     buildState = SwipeBuildState.READY
                 }
             } catch (t: Throwable) {
@@ -253,8 +253,8 @@ class SwipeIndexService internal constructor(
                 buildState = SwipeBuildState.NOTHING_TO_INDEX
                 return false
             }
-            WordIndex.read(cacheFile, wanted)?.let {
-                publish(it, wanted)
+            SourcedIndex.read(cacheFile, wanted)?.let {
+                publish(it.index(WordPrior.SHIPPED), wanted)
                 buildState = SwipeBuildState.READY
                 return true
             }
@@ -269,7 +269,7 @@ class SwipeIndexService internal constructor(
                     null
                 }
             }
-            val built = IndexBuilder.merge(sources, cap)
+            val built = SourcedIndex.of(sources, WordPrior.SHIPPED, cap)
             if (built.words.isEmpty()) {
                 // Dictionaries were installed and nothing came out of them. Either every walk
                 // failed or they hold nothing indexable, and both are faults rather than answers.
@@ -284,7 +284,7 @@ class SwipeIndexService internal constructor(
                 SwipeLog.error(TAG, "${files.size} dictionaries produced no words; not caching")
                 return true
             }
-            publish(built, wanted)
+            publish(built.index(WordPrior.SHIPPED), wanted)
             if (failed) {
                 // Never persist a build that lost a dictionary. An empty or short index written
                 // under the real fingerprint is read back and trusted on every later start, so a
@@ -316,7 +316,7 @@ class SwipeIndexService internal constructor(
      * reading the cache or walking anything.
      */
     @Volatile private var base: WordIndex? = null
-    @Volatile private var overlay: List<IndexedWord> = emptyList()
+    @Volatile private var overlay: List<String> = emptyList()
     @Volatile private var overlayFor: String? = null
 
     /**

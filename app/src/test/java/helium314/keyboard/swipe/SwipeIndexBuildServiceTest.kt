@@ -129,10 +129,10 @@ class SwipeIndexBuildServiceTest {
     ) : DictionarySource {
         val walks = AtomicInteger(0)
         override fun files(): List<File> = files
-        override fun wordsFrom(file: File): List<IndexedWord> {
+        override fun wordsFrom(file: File): SourceWords {
             beforeEachWalk()
             walks.incrementAndGet()
-            return listOf(IndexedWord(file.nameWithoutExtension, 1f))
+            return SourceWords("cs", listOf(file.nameWithoutExtension to 100))
         }
     }
 
