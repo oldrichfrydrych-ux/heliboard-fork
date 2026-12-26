@@ -166,14 +166,18 @@ fun <T: Any?> SearchScreen(
     itemContent: @Composable (T) -> Unit,
     icon: @Composable (() -> Unit)? = null,
     menu: List<Pair<String, () -> Unit>>? = null,
-    content: @Composable (ColumnScope.() -> Unit)? = null,
     /**
      * Tactus: fixed rows above a list-style screen's own list, shown only while the search box is
      * empty. It exists so a screen whose body is a `LazyColumn` of its own items -- the language
      * list -- can carry a couple of settings rows without its list becoming a plain Column of
      * several hundred rows, which is what passing [content] would cost.
+     *
+     * Before [content] on purpose: a trailing lambda binds to the last parameter, and upstream's
+     * callers mean [content] by theirs. With this one last, the language screen's whole body
+     * became an item of the list and crashed on being measured.
      */
     header: @Composable (() -> Unit)? = null,
+    content: @Composable (ColumnScope.() -> Unit)? = null,
 ) {
     // searchText and showSearch should have the same remember or rememberSaveable
     // saveable survives orientation changes and switching between screens, but shows the

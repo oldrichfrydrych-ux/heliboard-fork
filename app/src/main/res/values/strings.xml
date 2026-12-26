@@ -941,7 +941,7 @@ New dictionary:
     <!-- Label for the expansion text field in the snippet editor -->
     <string name="expander_expansion_hint">Expansion text</string>
     <!-- Short help text in the snippet editor listing the supported placeholders -->
-    <string name="expander_placeholder_help">Supports {date}, {date:pattern}, {date+7d} (also -, and w/m/y), {time}, {time:pattern}, {clipboard}, {cursor}, {selection} (from the snippets panel) and {snippet:abbreviation}</string>
+    <string name="expander_placeholder_help">Supports {date}, {date:pattern}, {date+7d} (also -, and w/m/y), {time}, {time:pattern}, {clipboard}, {cursor}, {selection} (from the snippets panel), {snippet:abbreviation}, and {input:label} and {choice:one|two}, which ask before the text is inserted</string>
     <string name="expander_mode">Expand</string>
     <string name="expander_mode_delimiter">After a space or punctuation</string>
     <string name="expander_mode_immediate">As soon as it is typed</string>
@@ -1528,6 +1528,8 @@ New dictionary:
     </plurals>
     <!-- Shown when the chosen file could not be written -->
     <string name="expander_export_failed">The file could not be written.</string>
+    <!-- Shown on the text expander screen while there are no snippets; ;br is an example trigger -->
+    <string name="expander_empty">A snippet turns a short trigger into longer text: type ;br and get “Best regards”.</string>
     <string name="prefs_suggestion_override_apps">Force suggestions in these apps</string>
     <string name="prefs_suggestion_override_apps_summary">Show suggestions in apps that ask for them to be hidden. Applies only to the apps you choose, unlike “Always show suggestions”.</string>
     <plurals name="prefs_suggestion_override_apps_count">

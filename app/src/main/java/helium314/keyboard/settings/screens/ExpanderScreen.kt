@@ -8,9 +8,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -180,6 +185,17 @@ fun ExpanderScreen(
         filteredItems = { term ->
             snippets.filter { it.trigger.contains(term, true) || it.expansion.contains(term, true) }
         },
+        // Not while the store is unreadable: the warning below says so, and "add one" would be wrong.
+        header = if (snippets.isNotEmpty() || unreadable) null else {
+            {
+                Text(
+                    stringResource(R.string.expander_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+        },
         itemContent = { snippet ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -320,6 +336,10 @@ private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismis
         neutralButtonText = if (isNew) null else stringResource(R.string.delete),
         onNeutral = { SnippetStore.delete(ctx, snippet); onDismiss() },
         title = { Text(stringResource(if (isNew) R.string.expander_add_snippet else R.string.expander_edit_snippet)) },
+        // A dialog window is not resized for the keyboard, so its space is taken off here; the fields then
+        // scroll in what is left and the buttons stay above the keyboard.
+        modifier = Modifier.windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.systemBars)),
+        scrollContent = true,
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextField(
