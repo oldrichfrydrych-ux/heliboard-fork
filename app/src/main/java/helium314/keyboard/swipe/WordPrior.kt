@@ -45,4 +45,10 @@ enum class WordPrior {
         }
         return priors
     }
+
+    companion object {
+        /** What the keyboard uses. The measurement that chose it is in
+         *  `docs/superpowers/notes/2026-12-26-swipe-word-frequency.md`. */
+        val SHIPPED = FREQUENCY
+    }
 }

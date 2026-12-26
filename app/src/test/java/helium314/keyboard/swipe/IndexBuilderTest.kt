@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
  * Turning a dictionary's words and probabilities into a bounded, comparable index.
  *
  * Two jobs, and both are about the vocabulary spanning two languages. The cap is what keeps a
- * million-word Czech dictionary inside the memory budget; the rank normalisation is what stops one
+ * million-word Czech dictionary inside the memory budget; the per-dictionary prior is what stops one
  * language swamping the other, because `WordProperty.probability` is only normalised *within* its
  * own dictionary.
  */
@@ -19,33 +19,10 @@ class IndexBuilderTest {
     /** Review Focus: the cap is what keeps a million-word dictionary inside the memory budget. */
     @Test fun theCapKeepsTheMostProbableWords() {
         val words = (1..100).map { "w$it" to it }
-        val kept = IndexBuilder.fromProbabilities(words, cap = 10)
+        val kept = IndexBuilder.BoundedTop(10).apply { words.forEach { add(it.first, it.second) } }.kept()
         assertEquals(10, kept.size)
-        assertEquals("w100", kept.first().word)
-        assertTrue(kept.none { it.word == "w1" })
-    }
-
-    /** Probabilities are normalised within a dictionary, so one language would swamp the other
-     *  unless each source is rank-normalised to the same 0..1 scale. */
-    @Test fun priorsAreRankNormalisedWithinASource() {
-        val kept = IndexBuilder.fromProbabilities(listOf("a" to 10, "b" to 200, "c" to 3), cap = 10)
-        assertEquals(1f, kept.first { it.word == "b" }.prior)
-        assertTrue(kept.first { it.word == "c" }.prior < kept.first { it.word == "a" }.prior)
-        assertTrue(kept.all { it.prior in 0f..1f })
-    }
-
-    @Test fun twoSourcesWithDifferentProbabilityScalesStayComparable() {
-        val cs = IndexBuilder.fromProbabilities(listOf("ano" to 255, "ne" to 250), cap = 10)
-        val en = IndexBuilder.fromProbabilities(listOf("yes" to 12, "no" to 11), cap = 10)
-        val merged = IndexBuilder.merge(listOf(cs, en))
-        assertEquals(1f, merged.words.first { it.word == "ano" }.prior)
-        assertEquals(1f, merged.words.first { it.word == "yes" }.prior)
-    }
-
-    @Test fun mergingKeepsTheHigherPriorForADuplicateWord() {
-        val a = listOf(IndexedWord("no", 0.2f))
-        val b = listOf(IndexedWord("no", 0.9f))
-        assertEquals(0.9f, IndexBuilder.merge(listOf(a, b)).words.single { it.word == "no" }.prior)
+        assertEquals("w100", kept.first().first)
+        assertTrue(kept.none { it.first == "w1" })
     }
 
     /**
@@ -95,21 +72,20 @@ class IndexBuilderTest {
     @Test fun theBoundedCollectorKeepsOnlyTheCapMostProbable() {
         val collector = IndexBuilder.BoundedTop(cap = 100)
         for (i in 1..10_000) collector.add("w$i", i)
-        val kept = collector.result()
+        val kept = collector.kept()
         assertEquals(100, kept.size)
-        assertEquals("w10000", kept.first().word)
-        assertEquals(1f, kept.first().prior)
-        assertTrue(kept.none { it.word == "w1" })
+        assertEquals("w10000", kept.first().first)
+        assertTrue(kept.none { it.first == "w1" })
     }
 
     @Test fun theBoundedCollectorHandlesFewerWordsThanTheCap() {
         val collector = IndexBuilder.BoundedTop(cap = 100)
         collector.add("one", 5)
-        assertEquals(listOf("one"), collector.result().map { it.word })
+        assertEquals(listOf("one"), collector.kept().map { it.first })
     }
 
     @Test fun anEmptySourceGivesNoWords() {
-        assertTrue(IndexBuilder.fromProbabilities(emptyList(), cap = 10).isEmpty())
+        assertTrue(IndexBuilder.BoundedTop(10).kept().isEmpty())
     }
 
     /**
@@ -121,7 +97,7 @@ class IndexBuilderTest {
     @Test fun aRealWordListBuildsAnIndex() {
         val dict = DictIO.readCombinedDictionary("src/test/resources/somelist.combined")
         val words = dict.map { it.mWord to it.probability }
-        val index = IndexBuilder.merge(listOf(IndexBuilder.fromProbabilities(words, cap = 20)))
+        val index = SourcedIndex.of(listOf(SourceWords("en", words)), WordPrior.SHIPPED, cap = 20).index(WordPrior.SHIPPED)
         assertEquals(20, index.words.size)
         assertTrue(index.words.all { it.prior in 0f..1f })
         // asserted against the data rather than against a remembered word
@@ -143,7 +119,7 @@ class IndexBuilderTest {
         val forward = IndexBuilder.BoundedTop(10).apply { words.forEach { add(it.first, it.second) } }
         val backward = IndexBuilder.BoundedTop(10)
             .apply { words.reversed().forEach { add(it.first, it.second) } }
-        assertEquals(forward.result().map { it.word }, backward.result().map { it.word })
+        assertEquals(forward.kept().map { it.first }, backward.kept().map { it.first })
     }
 
     /**
@@ -159,18 +135,9 @@ class IndexBuilderTest {
         val top = IndexBuilder.BoundedTop(50)
         (0..49).forEach { top.add("a%02d".format(it), 7) }
         (0..49).forEach { top.add("ž%02d".format(it), 7) }
-        val kept = top.result().map { it.word }
+        val kept = top.kept().map { it.first }
         assertTrue(kept.any { it.startsWith("a") }, "no plain word survived")
         assertTrue(kept.any { it.startsWith("ž") }, "every accented word was evicted")
-    }
-
-    /** `merge` is where the final cut happens, so its order must not depend on hash iteration. */
-    @Test fun mergingTheSameWordsInAnyOrderGivesTheSameCappedIndex() {
-        val words = (1..100).map { IndexedWord("w%03d".format(it), 0.5f) }
-        val forward = IndexBuilder.merge(listOf(words), cap = 10).words.map { it.word }
-        val backward = IndexBuilder.merge(listOf(words.reversed()), cap = 10).words.map { it.word }
-        assertEquals(forward, backward)
-        assertEquals(10, forward.size)
     }
 
     /** A higher probability still wins over any tie-break. */
@@ -179,32 +146,6 @@ class IndexBuilderTest {
         top.add("zulu", 200)
         top.add("alpha", 3)
         top.add("bravo", 100)
-        assertEquals(listOf("zulu", "bravo"), top.result().map { it.word })
-    }
-
-    /**
-     * The cap is a cap on the **index**, not on each dictionary.
-     *
-     * It used to be applied per dictionary with no re-cap in `merge`, so the spec's own
-     * designed-for case — Czech and English from one vocabulary — produced an index twice the size
-     * the 50 ms budget was measured against. The recall cost of lowering the cap to 100 000 was
-     * then being paid for a budget the shipped configuration would not have met.
-     */
-    @Test fun twoDictionariesDoNotProduceAnIndexTwiceTheCap() {
-        val merged = IndexBuilder.merge(
-            listOf(
-                (1..8).map { IndexedWord("cs$it", 1f / it) },
-                (1..8).map { IndexedWord("en$it", 1f / it) },
-            ),
-            cap = 10,
-        )
-        assertEquals(10, merged.words.size)
-        // And it keeps the most probable, not the first ones it happened to see.
-        assertTrue(merged.words.first().prior >= merged.words.last().prior)
-    }
-
-    @Test fun mergeKeepsEverythingWhenItFitsTheCap() {
-        val merged = IndexBuilder.merge(listOf(listOf(IndexedWord("a", 1f))), cap = 10)
-        assertEquals(1, merged.words.size)
+        assertEquals(listOf("zulu", "bravo"), top.kept().map { it.first })
     }
 }

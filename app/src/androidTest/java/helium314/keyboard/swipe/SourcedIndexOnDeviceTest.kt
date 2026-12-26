@@ -34,7 +34,7 @@ class SourcedIndexOnDeviceTest {
 
         val report = StringBuilder()
         val sources = dicts.map { dict ->
-            IndexBuilder.sourceFrom(dict).also {
+            IndexBuilder.fromDictionaryFile(dict).also {
                 report.appendLine("${dict.name}: ${it.words.size} words, language ${it.language}")
             }
         }
@@ -74,6 +74,6 @@ class SourcedIndexOnDeviceTest {
     }
 
     private companion object {
-        val FORMULA = WordPrior.LOG_RANK
+        val FORMULA = WordPrior.SHIPPED
     }
 }

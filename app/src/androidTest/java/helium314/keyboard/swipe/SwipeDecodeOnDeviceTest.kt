@@ -43,7 +43,7 @@ class SwipeDecodeOnDeviceTest {
         if (!indexFile.isFile || !gesturesFile.isFile) return
 
         val index = assertNotNull(
-            WordIndex.read(indexFile, FINGERPRINT),
+            SourcedIndex.read(indexFile, FINGERPRINT)?.index(WordPrior.SHIPPED),
             "index.bin was rejected: wrong fingerprint or truncated",
         )
         val records = gesturesFile.inputStream().buffered().use { SwipeHarness.parse(it) }

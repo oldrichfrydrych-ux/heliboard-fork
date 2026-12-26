@@ -2,7 +2,6 @@
 package helium314.keyboard.swipe.harness
 
 import helium314.keyboard.swipe.IndexBuilder
-import helium314.keyboard.swipe.IndexedWord
 import helium314.keyboard.swipe.PruneTuning
 import helium314.keyboard.swipe.ScoreWeights
 import helium314.keyboard.swipe.SourcedIndex
@@ -107,12 +106,40 @@ class WordPriorComparisonTest {
         File(indexFile.parentFile, "word-prior-comparison.txt").writeText(out.toString())
     }
 
+    /**
+     * What words only the user has cost everyone else's. The recordings hold none, so 500 rare
+     * dictionary words that nobody swiped stand in: taken out, and put back as learned ones.
+     */
+    @Test fun learnedWordsSpoilFewGestures() {
+        val indexFile = env("SWIPE_SOURCED_INDEX") ?: return
+        val gesturesFile = env("SWIPE_REAL_GESTURES") ?: return
+        val index = SourcedIndex.read(indexFile, RealIndexFixture.SOURCED_FINGERPRINT)!!
+            .index(WordPrior.SHIPPED, IndexBuilder.DEFAULT_CAP)
+        val records = gesturesFile.inputStream().buffered().use { SwipeHarness.parse(it) }
+            .let(::usableRecords).drop(RealIndexFixture.WARMUP)
+        val targets = records.mapTo(HashSet()) { it.targetWord!!.lowercase() }
+        val learned = index.words.takeLast(index.words.size / 3)
+            .filter { it.word.lowercase() !in targets }.shuffled(Random(ENGLISH_SEED)).take(500)
+            .mapTo(HashSet()) { it.word }
+        val rest = WordIndex(index.words.filter { it.word !in learned }, learnedPrior = index.learnedPrior)
+
+        val floors = listOf(PruneTuning().minimumScore)
+        val cases = mapOf("in the dictionary" to index, "learned" to rest.withLearned(learned.toList()))
+        val hits = inParallel(cases.keys.toList()) { hits(records, cases.getValue(it), ScoreWeights().prior, floors)[0] }
+        val before = hits.getValue("in the dictionary")
+        val after = hits.getValue("learned")
+        File(indexFile.parentFile, "learned-words.txt").writeText(
+            "learned prior %.4f, 500 words: top1 %.4f -> %.4f %s, top3 %.4f -> %.4f %s\n".format(
+                index.learnedPrior, rate(before.top1), rate(after.top1), PairedComparison.of(before.top1, after.top1),
+                rate(before.top3), rate(after.top3), PairedComparison.of(before.top3, after.top3)))
+    }
+
     /** What ships today: an even rank in which words of equal frequency are ordered by a hash. */
-    private fun todaysIndex(stored: SourcedIndex): WordIndex = IndexBuilder.merge(
+    private fun todaysIndex(stored: SourcedIndex): WordIndex = RankPrior.merge(
         (0 until stored.sourceCount).map { source ->
             val words = stored.words.indices.filter { stored.frequency(it, source) != 0 }
                 .map { stored.words[it] to stored.frequency(it, source) }
-            IndexBuilder.fromProbabilities(words, words.size)
+            RankPrior.of(words)
         },
         IndexBuilder.DEFAULT_CAP,
     )

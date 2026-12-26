@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.swipe.harness
 
+import helium314.keyboard.swipe.SourceWords
+import helium314.keyboard.swipe.SourcedIndex
 import helium314.keyboard.swipe.SwipeDecoder
-import helium314.keyboard.swipe.WordIndex
+import helium314.keyboard.swipe.WordPrior
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -28,7 +30,9 @@ class DeviceFixtureWriterTest {
         out.mkdirs()
 
         val records = batches.flatMap { parseZstBatch(it) }
-        val index = SwipeHarness.indexFrom(records, uniformPrior = true)
+        // Every word at one frequency, which is one prior for all of them.
+        val words = SwipeHarness.indexFrom(records, uniformPrior = true).words.map { it.word to 100 }
+        val index = SourcedIndex.of(listOf(SourceWords("recorded", words)), WordPrior.SHIPPED, words.size)
         index.write(File(out, "index.bin"), FINGERPRINT)
 
         // The slice the device replays. Suggestions are dropped: on the device the index comes from
@@ -55,7 +59,7 @@ class DeviceFixtureWriterTest {
         // The desktop half of the comparison, run here rather than read off an earlier report: the
         // phone factor only means anything if both sides replayed the same strokes against the same
         // index with the same warm-up. Same harness, same code, one machine apart.
-        val reread = WordIndex.read(File(out, "index.bin"), FINGERPRINT)
+        val reread = SourcedIndex.read(File(out, "index.bin"), FINGERPRINT)?.index(WordPrior.SHIPPED)
         assertTrue(reread != null, "the index we just wrote did not read back")
         val decoder = SwipeDecoder(reread!!)
         SwipeHarness.run(slice.take(WARMUP), decoder, reread)

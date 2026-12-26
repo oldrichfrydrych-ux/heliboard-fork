@@ -13,12 +13,13 @@ import java.util.PriorityQueue
 /**
  * Builds the decoder's vocabulary out of the dictionaries the user already has.
  *
- * Three jobs, each there for a reason the review made concrete. The **cap** keeps a million-word
+ * Two jobs, each there for a reason the review made concrete. The **cap** keeps a million-word
  * dictionary inside the engine's memory budget, and it is enforced *while walking* — an unbounded
- * list of every word, sorted afterwards, peaked at tens of megabytes. The **rank normalisation**
- * makes Czech and English comparable, because a `WordProperty`'s probability is normalised only
- * within its own dictionary. And the **filter** keeps out what upstream's own word-list walk keeps
- * out, including offensive words when the user has asked for those to be blocked.
+ * list of every word, sorted afterwards, peaked at tens of megabytes. And the **filter** keeps
+ * out what upstream's own word-list walk keeps out, including offensive words when the user has
+ * asked for those to be blocked.
+ *
+ * What a frequency is worth is not decided here: see [WordPrior] and [SourcedIndex].
  */
 object IndexBuilder {
     private const val TAG = "SwipeIndexBuilder"
@@ -176,58 +177,11 @@ object IndexBuilder {
 
         /** The kept words with their frequencies, most probable first. */
         fun kept(): List<Pair<String, Int>> = heap.sortedWith(BEST_FIRST)
-
-        /** The kept words, most probable first, with rank-normalised priors. */
-        fun result(): List<IndexedWord> = fromProbabilities(heap.toList(), cap)
     }
 
     /**
-     * The [cap] most probable of [words], each with a prior rank-normalised into `0f..1f` within
-     * this source alone. Highest probability gets `1f`.
-     */
-    fun fromProbabilities(words: List<Pair<String, Int>>, cap: Int): List<IndexedWord> {
-        if (words.isEmpty() || cap <= 0) return emptyList()
-        val kept = words.sortedWith(BEST_FIRST).take(cap)
-        val size = kept.size
-        return kept.mapIndexed { rank, (word, _) ->
-            IndexedWord(word, if (size == 1) 1f else 1f - rank.toFloat() / (size - 1))
-        }
-    }
-
-    /**
-     * One index from several sources, keeping the higher prior where a word appears twice, and
-     * **capped**.
-     *
-     * The cap has to be applied here and not only per dictionary. Each dictionary is walked with
-     * its own cap, so two of them — "Czech and English from one vocabulary", which is the spec's
-     * goal 2 and the designed-for case — produced an index of twice the size the 50 ms budget was
-     * measured against. The p95 is close to linear in index size, so a bilingual user got roughly
-     * 75 ms where 39.5 ms was measured, and the recall paid to lower the cap bought nothing.
-     *
-     * It also kept the merged index under `WordIndex.MAX_WORDS`; above that the persisted index is
-     * rejected on every read, and a 275-second dictionary walk repeats on every process start
-     * forever.
-     */
-    fun merge(sources: List<List<IndexedWord>>, cap: Int = DEFAULT_CAP): WordIndex {
-        val best = HashMap<String, Float>()
-        for (source in sources) {
-            for (word in source) {
-                val current = best[word.word]
-                if (current == null || word.prior > current) best[word.word] = word.prior
-            }
-        }
-        // Same tie-break as BEST_FIRST, for the same reasons: this is where the final cut happens,
-        // sorting by prior alone left ties to HashMap iteration order, and sorting by the word
-        // would evict every accented word at the boundary.
-        return WordIndex(
-            best.map { IndexedWord(it.key, it.value) }
-                .sortedWith(BEST_PRIOR_FIRST)
-                .take(cap)
-        )
-    }
-
-    /**
-     * Walks the `.dict` at [file] and returns its [cap] most probable indexable words.
+     * Walks the `.dict` at [file] and returns its [cap] most probable indexable words,
+     * with their frequencies.
      *
      * The walk is the one part of this file that cannot run in a unit test: `BinaryDictionary`
      * needs the native library, which the JVM does not have — this project's own `DictionaryTest`
@@ -243,13 +197,6 @@ object IndexBuilder {
      * only itself; what it can no longer do is mistake the failure for an answer.
      */
     fun fromDictionaryFile(
-        file: File,
-        cap: Int = DEFAULT_CAP,
-        blockOffensive: Boolean = true,
-    ): List<IndexedWord> = fromProbabilities(sourceFrom(file, cap, blockOffensive).words, cap)
-
-    /** The walk behind [fromDictionaryFile], with the frequencies and the language it found. */
-    fun sourceFrom(
         file: File,
         cap: Int = DEFAULT_CAP,
         blockOffensive: Boolean = true,

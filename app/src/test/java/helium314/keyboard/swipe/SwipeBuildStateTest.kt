@@ -25,8 +25,8 @@ class SwipeBuildStateTest {
 
     private class FakeDictionaries(private val files: List<File>) : DictionarySource {
         override fun files(): List<File> = files
-        override fun wordsFrom(file: File): List<IndexedWord> =
-            listOf(IndexedWord(file.nameWithoutExtension, 1f))
+        override fun wordsFrom(file: File): SourceWords =
+            SourceWords("cs", listOf(file.nameWithoutExtension to 100))
     }
 
     /** One dictionary the walk cannot read, among others it can. */
@@ -35,9 +35,9 @@ class SwipeBuildStateTest {
         private val files: List<File>,
     ) : DictionarySource {
         override fun files(): List<File> = files
-        override fun wordsFrom(file: File): List<IndexedWord> {
+        override fun wordsFrom(file: File): SourceWords {
             if (file.name.startsWith(unreadable)) throw IllegalStateException("cannot read it")
-            return listOf(IndexedWord(file.nameWithoutExtension, 1f))
+            return SourceWords("cs", listOf(file.nameWithoutExtension to 100))
         }
     }
 
@@ -100,7 +100,7 @@ class SwipeBuildStateTest {
         val cacheFile = cache()
         val source = object : DictionarySource {
             override fun files(): List<File> = listOf(dict("main_cs"))
-            override fun wordsFrom(file: File): List<IndexedWord> = emptyList()
+            override fun wordsFrom(file: File): SourceWords = SourceWords("cs", emptyList())
         }
         val service = SwipeIndexService(source, cacheFile, now)
         service.refresh()
@@ -129,9 +129,9 @@ class SwipeBuildStateTest {
         var broken = true
         val source = object : DictionarySource {
             override fun files(): List<File> = files
-            override fun wordsFrom(file: File): List<IndexedWord> {
+            override fun wordsFrom(file: File): SourceWords {
                 if (broken) throw IllegalStateException("transient")
-                return listOf(IndexedWord("ahoj", 1f))
+                return SourceWords("cs", listOf("ahoj" to 100))
             }
         }
         val service = SwipeIndexService(source, cache(), now)
@@ -183,14 +183,14 @@ class SwipeBuildStateTest {
     }
 
     /**
-     * A regression guard, not a new behaviour: `WordIndex.read` reads the words sequentially, so a
+     * A regression guard, not a new behaviour: `SourcedIndex.read` reads the words sequentially, so a
      * short file throws `EOFException` and is already rejected. Pinned because the states above are
      * only honest if a half-written cache cannot be read back as a finished index.
      */
     @Test fun aTruncatedCacheFileIsNotTrustedAsAnIndex() {
         val file = cache()
-        WordIndex(listOf(IndexedWord("ahoj", 1f))).write(file, "fp")
+        SourcedIndex.of(listOf(SourceWords("cs", listOf("ahoj" to 100))), WordPrior.SHIPPED, 10).write(file, "fp")
         file.writeBytes(file.readBytes().dropLast(4).toByteArray())
-        assertNull(WordIndex.read(file, "fp"))
+        assertNull(SourcedIndex.read(file, "fp"))
     }
 }

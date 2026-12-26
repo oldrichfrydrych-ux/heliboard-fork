@@ -113,4 +113,31 @@ class SourcedIndexTest {
         assertTrue(!IndexBuilder.shouldIndex("nevím", 1, isNotAWord = false, isOffensive = false,
             blockOffensive = true, scriptHasCases = true))
     }
+
+    /** What a word at rank 1 000 of the largest dictionary gets, for words only the user has. */
+    @Test fun theLearnedPriorIsRankOneThousandOfTheLargestDictionary() {
+        val large = SourceWords("cs", (1..3000).map { "w$it" to if (it < 1000) 200 else if (it == 1000) 150 else 50 })
+        val small = SourceWords("en", listOf("yes" to 10))
+        val index = SourcedIndex.of(listOf(small, large), WordPrior.FREQUENCY, 9999).index(WordPrior.FREQUENCY)
+        assertEquals(0.75f, index.learnedPrior)
+    }
+
+    @Test fun aDictionaryShorterThanThatGivesItsRarestWordsPrior() {
+        assertEquals(0.05f, SourcedIndex.of(listOf(cs), WordPrior.FREQUENCY, 9).index(WordPrior.FREQUENCY).learnedPrior)
+    }
+
+    /** Which words survive the cap must not depend on the order they were walked in. */
+    @Test fun theSameTiedWordsSurviveTheCapInAnyOrder() {
+        val words = (1..100).map { "w%03d".format(it) to 7 }
+        fun kept(of: List<Pair<String, Int>>) =
+            SourcedIndex.of(listOf(SourceWords("cs", of)), formula, cap = 10).words
+        assertEquals(kept(words), kept(words.reversed()))
+        assertEquals(10, kept(words).size)
+    }
+
+    /** The cap is on the index and not on each dictionary: two must not make one twice its size. */
+    @Test fun twoDictionariesShareOneCap() {
+        val two = listOf("cs", "en").map { l -> SourceWords(l, (1..8).map { "$l$it" to 100 - it }) }
+        assertEquals(10, SourcedIndex.of(two, formula, cap = 10).words.size)
+    }
 }

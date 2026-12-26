@@ -51,7 +51,7 @@ class SwipeIndexOnDeviceTest {
         // and a cap sweep must not pay that once per cap.
         val serialised = File(dir, "real-index.bin")
         val emptyHeap = settledHeapBytes()
-        val cached = WordIndex.read(serialised, FINGERPRINT)
+        val cached = SourcedIndex.read(serialised, FINGERPRINT)?.index(WordPrior.SHIPPED)
         if (cached != null) {
             report.appendLine("reusing the index built earlier: ${cached.words.size} words")
             report.appendLine("serialised: ${serialised.length() / 1024} KB")
@@ -65,7 +65,7 @@ class SwipeIndexOnDeviceTest {
             return
         }
 
-        val sources = ArrayList<List<IndexedWord>>(dicts.size)
+        val sources = ArrayList<SourceWords>(dicts.size)
         for (dict in dicts) {
             val before = settledHeapBytes()
             val started = System.nanoTime()
@@ -74,12 +74,12 @@ class SwipeIndexOnDeviceTest {
             val used = (settledHeapBytes() - before) / (1024 * 1024)
             sources.add(words)
             report.appendLine("${dict.name}: ${dict.length() / (1024 * 1024)} MB of dictionary")
-            report.appendLine("  words indexed: ${words.size}")
+            report.appendLine("  words indexed: ${words.words.size}")
             report.appendLine("  build time: ${millis} ms")
             report.appendLine("  heap grew by: ~$used MB, settled")
         }
 
-        val index = IndexBuilder.merge(sources, cap = CAPS.max())
+        val index = SourcedIndex.of(sources, WordPrior.SHIPPED, CAPS.max())
         index.write(serialised, FINGERPRINT)
         report.appendLine()
         report.appendLine("merged index: ${index.words.size} words")
@@ -87,7 +87,7 @@ class SwipeIndexOnDeviceTest {
 
         // Reading it back is what a warm start does, and it is the cost the cache buys.
         val readStarted = System.nanoTime()
-        val reread = WordIndex.read(serialised, FINGERPRINT)
+        val reread = SourcedIndex.read(serialised, FINGERPRINT)?.index(WordPrior.SHIPPED)
         report.appendLine("read back: ${(System.nanoTime() - readStarted) / 1_000_000} ms")
         assertNotNull(reread, "the index we just wrote did not read back")
 
@@ -99,7 +99,7 @@ class SwipeIndexOnDeviceTest {
     /**
      * The recorded gestures against a real index with a real prior, at several caps.
      *
-     * The cap is swept by **truncating** the index rather than rebuilding it: `IndexBuilder.merge`
+     * The cap is swept by **truncating** the index rather than rebuilding it: `SourcedIndex.of`
      * leaves it sorted by prior, so the first N words are exactly the N most probable — which is
      * what a smaller cap would have kept. Rebuilding per cap would cost minutes each.
      */
