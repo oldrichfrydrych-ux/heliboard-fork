@@ -134,6 +134,7 @@ class ShadowInputMethodService {
         var composingEnd = -1
         var currentInputType = InputType.TYPE_CLASS_TEXT
         var currentPackageName: String? = null
+        var currentImeOptions = 0
 
         // convenience for access
         val textBeforeCursor get() = text.substring(0, selectionStart)
@@ -154,6 +155,7 @@ class ShadowInputMethodService {
             composingEnd = -1
             currentInputType = InputType.TYPE_CLASS_TEXT
             currentPackageName = null
+            currentImeOptions = 0
         }
     }
 
@@ -161,6 +163,7 @@ class ShadowInputMethodService {
     fun getCurrentInputEditorInfo() = EditorInfo().apply {
         inputType = currentInputType
         packageName = currentPackageName
+        imeOptions = currentImeOptions
         // anything else?
     }
     @Implementation

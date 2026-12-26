@@ -58,8 +58,8 @@ mistake is visible. Nothing is declined automatically.
 
 - `+ - * /` and brackets, numbers written in the snippet (`{calc:Cena*1,21}`), and fields by label.
   No functions, conditions or variables.
-- A label used in a sum consists of letters, digits and spaces and starts with a letter. If two
-  fields share a label, the first one counts.
+- A label used in a sum consists of letters, digits and spaces and starts with a letter,
+  upper or lower case alike. If two fields share a label, the first one counts.
 - Numbers may use a decimal comma or point, and spaces between thousands.
 - The result has a **decimal comma**, at most two decimal places and no trailing zeros. A digit from
   0 to 6 before the colon fixes the number of places. Halves round away from zero. Calculated in decimal, so
@@ -86,8 +86,9 @@ part of this.
 
 ## Privacy
 
-- Values are remembered only where the snippet says `last`, one per field, at most 200 characters,
-  and only after Done has inserted the text.
+- Values are remembered only where the snippet says `last`, one per field, and only after Done
+  has inserted the text. An answer over 200 characters is not remembered, and an emptied field
+  forgets what it held.
 - Nothing is remembered in incognito mode or in a field that asks apps not to learn. On a locked
   screen nothing is remembered or filled in from memory.
 - They live in a file of their own, `snippet-last-values.json`. It is in neither Android's backup nor
@@ -109,7 +110,7 @@ already has.
   `expander/SnippetApps.kt` (the app limit)
 - `Snippet.kt` gets one field with an empty default, so stored snippets read as they are
 - the editor gets the app picker, help for the new notation and a warning, not a block, when a sum
-  names an unknown field or linked choices differ in length
+  names an unknown field, cannot be read, or when linked choices differ in length
 - upstream files: at most passing on which app is being typed in
 
 ## Two pull requests

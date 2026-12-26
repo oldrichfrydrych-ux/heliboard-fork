@@ -208,6 +208,12 @@
     <string name="expander_apps">Only in these apps</string>
     <string name="expander_apps_everywhere">Everywhere</string>
     <string name="snippets_panel_none_here">None of your snippets are for this app.</string>
+    <string name="expander_forget_last">Forget the last values</string>
+    <string name="expander_forget_last_done">The last values were forgotten.</string>
+    <string name="expander_problem_linked">The choices named “%s” need the same number of options.</string>
+    <string name="expander_problem_label">The sum uses “%s”, but no field has that label.</string>
+    <string name="expander_problem_sum">The sum “%s” cannot be worked out.</string>
+    <string name="snippet_form_number">%s: a number is needed</string>
     <!-- Text expander menu: writes every snippet to a JSON file the user chooses -->
     <string name="expander_export">Export snippets</string>
     <!-- Text expander menu: reads snippets back from a file written by Export snippets -->

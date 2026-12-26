@@ -9,6 +9,7 @@ import helium314.keyboard.expander.panel.SnippetPanel
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.expander.form.FormResult
 import helium314.keyboard.expander.form.FormTrigger
+import helium314.keyboard.expander.form.LastValues
 import helium314.keyboard.expander.form.SnippetFormController
 import helium314.keyboard.expander.form.SnippetFormParser
 import helium314.keyboard.latin.utils.Log
@@ -389,6 +390,7 @@ object TextExpanderController {
             expansion.text,
             expansion.cursorOffsetFromEnd,
         )
+        LastValues.remember(context, result.storedTrigger, result.lastValues)
         ImmediateExpansion(
             text = expansion.text,
             cursorOffsetFromEnd = expansion.cursorOffsetFromEnd,
@@ -422,7 +424,10 @@ object TextExpanderController {
         // least visible.
         if (context is LatinIME && !context.hasSuggestionStripView()) return false
         if (SnippetFormController.isOpen()) return false
-        return SnippetFormController.open(template, composingToReplace, committedToReplace, trigger)
+        return SnippetFormController.open(
+            template, composingToReplace, committedToReplace, trigger,
+            LastValues.offered(context, trigger.storedTrigger),
+        )
     }
 
     /**
@@ -463,7 +468,7 @@ object TextExpanderController {
             text, composingWord.length, usable, shiftWasPressed
         ) { template ->
             body = template
-            trigger = usable.firstOrNull { it.expansion == template }?.trigger ?: ""
+            trigger = storedTriggerOf(usable, template, text)
             // A field that answers itself is answered before anything else, so a single-option
             // {choice:} never reaches the text as written and never opens a form.
             resolvePlaceholders(SnippetFormParser.answerSelfEvident(template), context, snippets = snippets)
@@ -473,6 +478,16 @@ object TextExpanderController {
 
     /** A password box is not a place to paste a stored snippet. The spec only forbids *learning*
      *  in these fields, but this is the same class of mistake. */
+    /**
+     * The stored trigger of the snippet that has just matched at the end of [text].
+     *
+     * Two snippets can hold the same body, so the body alone does not say which one was typed, and
+     * what a form remembers would then be filed under the other.
+     */
+    private fun storedTriggerOf(snippets: List<Snippet>, body: String, text: CharSequence): String =
+        snippets.filter { it.expansion == body && text.endsWith(it.trigger, ignoreCase = true) }
+            .maxByOrNull { it.trigger.length }?.trigger ?: ""
+
     private fun isPasswordField(inputType: Int): Boolean =
         InputTypeUtils.isPasswordInputType(inputType) || InputTypeUtils.isVisiblePasswordInputType(inputType)
 
@@ -497,7 +512,7 @@ object TextExpanderController {
         var storedTrigger = ""
         val match = ExpanderEngine.match(textBeforeSeparator, usable, shiftWasPressed) { template ->
             body = template
-            storedTrigger = usable.firstOrNull { it.expansion == template }?.trigger ?: ""
+            storedTrigger = storedTriggerOf(usable, template, textBeforeSeparator)
             resolvePlaceholders(SnippetFormParser.answerSelfEvident(template), context, snippets = snippets)
         }
         if (match == null) {

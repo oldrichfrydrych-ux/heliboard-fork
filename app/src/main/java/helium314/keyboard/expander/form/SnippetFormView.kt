@@ -73,7 +73,7 @@ object SnippetFormView {
         row.addView(scroller, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         val form = SnippetFormController.current() ?: return null
-        if (form.fields.size > 1) {
+        if (form.questionCount > 1) {
             row.addView(button(latinIME, colors, R.string.snippet_form_next) {
                 SnippetFormController.next()
             })
@@ -86,6 +86,8 @@ object SnippetFormView {
         })
         row.addView(button(latinIME, colors, R.string.snippet_form_done) {
             val result = SnippetFormController.finish()
+            // Still open: a sum needs a number, and the strip already says in which field.
+            if (result == null && SnippetFormController.isOpen()) return@button
             if (result != null) latinIME.insertSnippetForm(result)
             latinIME.setNeutralSuggestionStrip()
         })
@@ -115,6 +117,7 @@ object SnippetFormView {
         val form = SnippetFormController.current() ?: return
         val field = form.fields.getOrNull(form.activeIndex) ?: return
         prompt.text = when {
+            form.needsNumber -> latinIME.getString(R.string.snippet_form_number, field.label)
             field.kind == FormField.Kind.INPUT && field.label.isEmpty() ->
                 // Review Focus 5: an `{input:}` with no label still has to say what it wants.
                 latinIME.getString(R.string.snippet_form_unlabelled)
@@ -128,10 +131,15 @@ object SnippetFormView {
                     KeyboardTypeface.applyToTextView(this)
                     setTextColor(colors.get(ColorType.KEY_TEXT))
                     text = form.answers.getOrNull(form.activeIndex).orEmpty()
+                    if (form.isPrefilled) {
+                        // Looks like a chip because it behaves like one: typing replaces it whole,
+                        // and a tap keeps it so that typing adds to it.
+                        asChip(this, colors) { SnippetFormController.keep() }
+                    }
                 }
                 answers.addView(typed)
             }
-            FormField.Kind.CHOICE -> field.choices.forEachIndexed { i, choice ->
+            FormField.Kind.CHOICE -> form.options.forEachIndexed { i, choice ->
                 answers.addView(chip(latinIME, colors, choice) { SnippetFormController.choose(i) })
             }
         }
@@ -161,6 +169,10 @@ object SnippetFormView {
         KeyboardTypeface.applyToTextView(this)
         this.text = text
         setTextColor(colors.get(ColorType.KEY_TEXT))
+        asChip(this, colors, onTap)
+    }
+
+    private fun asChip(view: TextView, colors: Colors, onTap: () -> Unit) = view.apply {
         val padX = (resources.displayMetrics.density * 10).toInt()
         val padY = (resources.displayMetrics.density * 4).toInt()
         setPadding(padX, padY, padX, padY)

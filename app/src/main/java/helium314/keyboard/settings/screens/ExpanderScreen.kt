@@ -49,6 +49,8 @@ import helium314.keyboard.expander.Snippet
 import helium314.keyboard.expander.TriggerMode
 import helium314.keyboard.expander.SnippetStore
 import helium314.keyboard.expander.settings.SnippetAppsField
+import helium314.keyboard.expander.settings.SnippetFormProblems
+import helium314.keyboard.expander.form.LastValues
 import helium314.keyboard.expander.io.EspansoImport
 import helium314.keyboard.expander.io.EspansoSkip
 import helium314.keyboard.expander.io.EspansoSkipReason
@@ -177,6 +179,15 @@ fun ExpanderScreen(
         menuItems += exportLabel to { exportPicker.launch(exportIntent(ctx)) }
         menuItems += importLabel to { importPicker.launch(layoutIntent) }
         menuItems += espansoLabel to { espansoPicker.launch(layoutIntent) }
+    }
+    // Offered only when there is something to forget, so the menu does not suggest that there is.
+    val forgetLabel = stringResource(R.string.expander_forget_last)
+    if (remember(refreshKey) { LastValues.hasAny(ctx) }) {
+        menuItems += forgetLabel to {
+            LastValues.forgetAll(ctx)
+            report = res.getString(R.string.expander_forget_last_done)
+            refresh()
+        }
     }
 
     SearchScreen(
@@ -380,6 +391,7 @@ private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismis
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                SnippetFormProblems(expansion)
 
                 Text(stringResource(R.string.expander_mode), style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
