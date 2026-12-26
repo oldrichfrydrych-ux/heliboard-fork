@@ -1,6 +1,6 @@
 # Smarter snippets (T7): design
 
-**Status: proposed, waiting for Olda's approval. No code yet.** The notation below is the part that is
+**Status: approved by Olda on 2026-12-26, all three proposals included.** The notation below is the part that is
 hard to change later.
 
 ## Intent

@@ -48,6 +48,7 @@ import helium314.keyboard.expander.ImmediateRefusal
 import helium314.keyboard.expander.Snippet
 import helium314.keyboard.expander.TriggerMode
 import helium314.keyboard.expander.SnippetStore
+import helium314.keyboard.expander.settings.SnippetAppsField
 import helium314.keyboard.expander.io.EspansoImport
 import helium314.keyboard.expander.io.EspansoSkip
 import helium314.keyboard.expander.io.EspansoSkipReason
@@ -279,6 +280,7 @@ private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismis
     var mode by rememberSaveable { mutableStateOf(snippet.mode) }
     var name by rememberSaveable { mutableStateOf(snippet.name) }
     var folder by rememberSaveable { mutableStateOf(snippet.folder) }
+    var apps by rememberSaveable { mutableStateOf(snippet.apps) }
 
     // the snippet being edited is not its own obstacle
     val others = remember { SnippetStore.getAll(ctx).filterNot { !isNew && it == snippet } }
@@ -317,7 +319,7 @@ private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismis
         SnippetStore.upsert(
             ctx,
             original = if (isNew) null else snippet,
-            Snippet(trimmed, expansion, mode, name = name.trim(), folder = folder.trim()),
+            Snippet(trimmed, expansion, mode, name = name.trim(), folder = folder.trim(), apps = apps),
         )
     }
 
@@ -372,6 +374,7 @@ private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismis
                     singleLine = true,
                     label = { Text(stringResource(R.string.expander_folder_hint)) },
                 )
+                SnippetAppsField(apps) { apps = it }
                 Text(
                     stringResource(R.string.expander_placeholder_help),
                     style = MaterialTheme.typography.bodySmall,

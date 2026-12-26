@@ -122,6 +122,9 @@
     <string name="expander_name_hint">Name (optional)</string>
     <!-- Optional group a snippet is filed under, used by the snippets panel filter -->
     <string name="expander_folder_hint">Folder (optional)</string>
+    <string name="expander_apps">Only in these apps</string>
+    <string name="expander_apps_everywhere">Everywhere</string>
+    <string name="snippets_panel_none_here">None of your snippets are for this app.</string>
     <!-- Text expander menu: writes every snippet to a JSON file the user chooses -->
     <string name="expander_export">Export snippets</string>
     <!-- Text expander menu: reads snippets back from a file written by Export snippets -->

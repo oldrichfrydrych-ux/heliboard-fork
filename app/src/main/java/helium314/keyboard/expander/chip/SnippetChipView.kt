@@ -6,6 +6,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import helium314.keyboard.event.HapticEvent
+import helium314.keyboard.expander.SnippetApps
 import helium314.keyboard.expander.SnippetStore
 import helium314.keyboard.expander.resolvePlaceholders
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
@@ -57,13 +58,15 @@ object SnippetChipView {
         // Nothing stored means nothing to offer, and asking before reading any text keeps this
         // off the keystroke path for everyone who does not use the feature.
         if (snippets.isEmpty()) return null
+        val usable = SnippetApps.here(latinIME, snippets)
+        if (usable.isEmpty()) return null
         val inputType = latinIME.currentInputEditorInfo?.inputType ?: InputType.TYPE_NULL
         if (InputTypeUtils.isAnyPasswordInputType(inputType)) return null
         // With a selection there is no query — see TextExpanderController.panelQuery — so a chip
         // cannot appear over one, and the strip stays free for the copy and cut keys.
         val query = latinIME.snippetQuery()
-        val snippet = (if (whileTyping) SnippetChip.matchWhileTyping(query, snippets)
-        else SnippetChip.match(query, snippets)) ?: return null
+        val snippet = (if (whileTyping) SnippetChip.matchWhileTyping(query, usable)
+        else SnippetChip.match(query, usable)) ?: return null
 
         val binding = SnippetSuggestionBinding.inflate(LayoutInflater.from(latinIME), parent, false)
         val textView = binding.snippetSuggestionText
@@ -91,7 +94,8 @@ object SnippetChipView {
         textView.setOnClickListener {
             // Ask again rather than trusting what was captured: in a field whose strip is not
             // updated, this chip can outlive the text it was built for.
-            if (!SnippetChip.stillOffers(snippet, latinIME.snippetQuery(), SnippetStore.getAll(latinIME))) {
+            val offered = SnippetApps.here(latinIME, SnippetStore.getAll(latinIME))
+            if (!SnippetChip.stillOffers(snippet, latinIME.snippetQuery(), offered)) {
                 return@setOnClickListener
             }
             AudioAndHapticFeedbackManager.getInstance()
