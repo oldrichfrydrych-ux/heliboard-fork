@@ -12,6 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -39,11 +40,12 @@ class ShippedThemesTest {
             KeyboardTheme.readUserColors(context.prefs(), name), context, colorName, false
         )
 
-    @Test fun thereAreTwelvePresetsInLightDarkPairs() {
+    @Test fun thereAreTwentyPresetsInLightDarkPairs() {
         assertEquals(
             listOf(
                 "Soft Lavender", "Soft Night", "Paper", "Graphite", "High Contrast Light", "AMOLED Black",
                 "Mint", "Mint Dark", "Caret", "Caret Dark", "Depth", "Depth Dark",
+                "Cobalt", "Cobalt Dark", "Rouge", "Rouge Dark", "Dot", "Dot Dark", "Sky", "Sky Dark",
             ),
             ShippedThemes.names
         )
@@ -59,7 +61,43 @@ class ShippedThemesTest {
         assertEquals(0xFF07322C.toInt(), colorOf("Depth Dark", KeyboardTheme.COLOR_SPACEBAR))
     }
 
-    @Test fun seedingCreatesBundlesAndColoursForAllSix() {
+    private val minimalPresets = listOf(
+        "Cobalt", "Cobalt Dark", "Rouge", "Rouge Dark", "Dot", "Dot Dark", "Sky", "Sky Dark",
+    )
+
+    /** What makes these four pairs minimal: no key tile is visible, so the letters sit on the
+     *  ground itself, and only the spacebar and Enter are drawn as shapes. */
+    @Test fun minimalPresetsHaveNoVisibleKeyTiles() {
+        ShippedThemes.seedIfNeeded(context)
+        minimalPresets.forEach { name ->
+            val background = colorOf(name, KeyboardTheme.COLOR_BACKGROUND)
+            assertEquals(background, colorOf(name, KeyboardTheme.COLOR_KEYS), "$name keys")
+            assertEquals(background, colorOf(name, KeyboardTheme.COLOR_FUNCTIONAL_KEYS), "$name functional keys")
+            assertNotEquals(background, colorOf(name, KeyboardTheme.COLOR_SPACEBAR), "$name spacebar")
+            assertNotEquals(background, colorOf(name, KeyboardTheme.COLOR_ACCENT), "$name accent")
+        }
+    }
+
+    /** Their spacebar is a tint of the ground, on which the hint colour does not reach 4.5:1 in
+     *  every pair, so its text takes the label colour instead. Enter is the one shape that has to
+     *  stand out; 3:1 is WCAG's bar for a graphic rather than for text. */
+    @Test fun minimalPresetsSpacebarTextAndEnterAreReadable() {
+        ShippedThemes.seedIfNeeded(context)
+        minimalPresets.forEach { name ->
+            val text = colorOf(name, KeyboardTheme.COLOR_SPACEBAR_TEXT)
+            val spacebar = colorOf(name, KeyboardTheme.COLOR_SPACEBAR)
+            assertTrue(
+                ThemeContrast.passes(text, spacebar),
+                "$name spacebar text is only ${"%.2f".format(ThemeContrast.ratio(text, spacebar))}:1"
+            )
+            val enter = ThemeContrast.ratio(
+                colorOf(name, KeyboardTheme.COLOR_ACCENT), colorOf(name, KeyboardTheme.COLOR_BACKGROUND)
+            )
+            assertTrue(enter >= 3.0, "$name Enter on background is only ${"%.2f".format(enter)}:1")
+        }
+    }
+
+    @Test fun seedingCreatesBundlesAndColoursForEveryPreset() {
         ShippedThemes.seedIfNeeded(context)
         ShippedThemes.names.forEach {
             assertNotNull(ThemeStore.get(context, it), "bundle missing for $it")
@@ -94,7 +132,7 @@ class ShippedThemesTest {
         assertEquals(0xFFECE9F5.toInt(), colorOf("Soft Lavender", KeyboardTheme.COLOR_BACKGROUND))
     }
 
-    /** The test that keeps the five hand-picked palettes honest. */
+    /** The test that keeps the hand-picked palettes honest. */
     @Test fun everyPresetsLabelPassesContrastOnItsKey() {
         ShippedThemes.seedIfNeeded(context)
         ShippedThemes.names.forEach { name ->
@@ -128,7 +166,7 @@ class ShippedThemesTest {
         assertEquals(1.7f, ThemeStore.get(context, "Mine")?.shape?.keyGapScale)
     }
 
-    /** Reset must not resurrect a preset the user deliberately deleted... it restores all six,
+    /** Reset must not resurrect a preset the user deliberately deleted... it restores them all,
      *  which is the documented behaviour, so this pins that it is deliberate. */
     @Test fun resetRecreatesADeletedPreset() {
         ShippedThemes.seedIfNeeded(context)
