@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.expander.Snippet
+import helium314.keyboard.expander.SnippetApps
 import helium314.keyboard.expander.SnippetStore
 import helium314.keyboard.expander.SnippetUsage
 import helium314.keyboard.expander.resolvePlaceholders
@@ -160,8 +161,10 @@ class SnippetsPanelView @JvmOverloads constructor(
         // Every snippet, for resolving a nested {snippet:...} reference: a snippet in another folder
         // still has to resolve, or filtering the list would quietly break the previews.
         val all = SnippetStore.getAll(context)
-        fillFolders(all)
-        val snippets = SnippetPanel.ordered(SnippetPanel.inFolder(all, folder), SnippetUsage.read(context))
+        // What this app gets to see. A folder holding nothing for it gets no chip either.
+        val usable = SnippetApps.here(latinIME, all)
+        fillFolders(usable)
+        val snippets = SnippetPanel.ordered(SnippetPanel.inFolder(usable, folder), SnippetUsage.read(context))
         // The snippet list so a nested `{snippet:…}` previews resolved rather than as itself. No
         // selection: a preview is drawn before the tap that would consume one.
         //
@@ -185,7 +188,8 @@ class SnippetsPanelView @JvmOverloads constructor(
         }
         placeholderView?.apply {
             // "nothing matches" and "nothing saved" are different problems with different answers
-            text = if (snippets.isEmpty()) context.getString(R.string.snippets_panel_empty)
+            text = if (all.isEmpty()) context.getString(R.string.snippets_panel_empty)
+            else if (usable.isEmpty()) context.getString(R.string.snippets_panel_none_here)
             else context.getString(R.string.snippets_panel_no_match, query)
             visibility = if (rows.isEmpty()) VISIBLE else INVISIBLE
         }

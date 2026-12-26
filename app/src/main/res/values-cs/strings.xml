@@ -591,6 +591,15 @@
     <string name="settings_preview_night">Noc</string>
     <string name="settings_screen_theming">Editor motivu</string>
     <string name="theming_per_app">Motiv podle aplikace</string>
+    <string name="expander_apps">Jen v těchto aplikacích</string>
+    <string name="expander_apps_everywhere">Všude</string>
+    <string name="snippets_panel_none_here">Pro tuhle aplikaci nemáš žádnou zkratku.</string>
+    <string name="expander_forget_last">Zapomenout poslední hodnoty</string>
+    <string name="expander_forget_last_done">Poslední hodnoty jsou zapomenuté.</string>
+    <string name="expander_problem_linked">Volby se jménem „%s“ musí mít stejný počet možností.</string>
+    <string name="expander_problem_label">Výpočet používá „%s“, ale žádné pole se tak nejmenuje.</string>
+    <string name="expander_problem_sum">Výpočet „%s“ nejde spočítat.</string>
+    <string name="snippet_form_number">Chybí číslo: %s</string>
     <!-- Search in the clipboard history. The first is also the name of its toolbar key. -->
     <string name="search_clipboard" tools:keep="@string/search_clipboard">Hledat ve schránce</string>
     <string name="clip_search_no_match">Nic nenalezeno</string>
