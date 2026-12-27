@@ -1618,4 +1618,13 @@ New dictionary:
     <string name="app_profile_summary_folder">folder %s</string>
     <string name="app_profile_summary_suggestions">suggestions forced</string>
     <string name="app_profile_summary_language">remembered language</string>
+    <!-- Voice input: which app the microphone key opens. "Turned on" is what the system settings do to a keyboard. -->
+    <!-- Found by the settings search under this text; the row itself shows one of the texts below. -->
+    <string name="voice_input_search">Microphone key and dictation</string>
+    <string name="voice_input_opens">The microphone key opens %s.</string>
+    <!-- %s is a list of apps -->
+    <string name="voice_input_others">Also turned on: %s</string>
+    <string name="voice_input_none">No voice keyboard is turned on, so the microphone key is hidden.</string>
+    <string name="voice_input_explanation">Another app turns speech into text. It has to be installed and turned on in the list of keyboards.\n\nIf more than one is turned on, the microphone key uses only the first. To use another, turn the first one off.\n\nThe key stays hidden in password and e-mail fields.</string>
+    <string name="voice_input_open_list">Open list of keyboards</string>
 </resources>

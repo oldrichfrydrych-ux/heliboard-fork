@@ -645,4 +645,10 @@
     <string name="app_profile_summary_folder">složka %s</string>
     <string name="app_profile_summary_suggestions">vynucené návrhy</string>
     <string name="app_profile_summary_language">zapamatovaný jazyk</string>
+    <string name="voice_input_search">Klávesa mikrofonu a diktování</string>
+    <string name="voice_input_opens">Klávesa mikrofonu otevře %s.</string>
+    <string name="voice_input_others">Zapnuté jsou také: %s</string>
+    <string name="voice_input_none">Není zapnutá žádná hlasová klávesnice, proto je klávesa mikrofonu skrytá.</string>
+    <string name="voice_input_explanation">Řeč na text převádí jiná aplikace. Musí být nainstalovaná a zapnutá v seznamu klávesnic.\n\nKdyž je zapnutých víc, klávesa mikrofonu použije jen první. Chceš-li jinou, první vypni.\n\nV polích pro heslo a e-mail zůstává klávesa skrytá.</string>
+    <string name="voice_input_open_list">Otevřít seznam klávesnic</string>
 </resources>
