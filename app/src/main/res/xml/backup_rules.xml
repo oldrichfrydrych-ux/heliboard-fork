@@ -2,8 +2,9 @@
 <!--
   SPDX-License-Identifier: GPL-3.0-only
 
-  What Android's auto-backup is allowed to take, on Android 11 and below.
-  Android 12 and above read data_extraction_rules.xml instead; keep the two in step.
+  What Android's auto-backup is allowed to take, on Android 11 and below. Android 9 to 11 read
+  xml-v28/backup_rules.xml, which takes the same but only encrypted, and Android 12 and above read
+  data_extraction_rules.xml; keep the three in step.
 
   This is an allow-list rather than a deny-list, and that is deliberate. The two things that must
   never leave the phone — the clipboard history database and the learned dictionaries — cannot
@@ -19,10 +20,11 @@
   unlocked. That one file holds the settings, the text-expander snippets and the themes, which is
   everything the user would miss and nothing they would mind leaving the device.
 
-  What this deliberately leaves out, besides the two above: the extracted dictionaries under
-  `files/dicts` (re-extracted from the APK on the next version change), the swipe index (rebuilt
-  from them), and the custom background image and font, which are files in device-protected
-  filesDir and would have to be re-chosen after a restore.
+  What this deliberately leaves out, besides the two above: the dictionaries under `files/dicts`, the
+  swipe index (rebuilt from them), and the custom background image and font, which are files in device-protected
+  filesDir and would have to be re-chosen after a restore. Of the dictionaries, only the ones in the
+  APK come back by themselves. **An imported one, which Czech is, does not**: it is in the app's own
+  automatic backup (BackupContents.kt), and otherwise has to be imported again.
 -->
 <full-backup-content>
     <include domain="device_sharedpref" path="." />

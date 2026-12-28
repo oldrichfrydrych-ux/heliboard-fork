@@ -111,6 +111,8 @@ class SwipeDecoder(
         points: List<SwipePoint>,
         keyMap: KeyMap,
         max: Int = 3,
+        /** Leaves out words marked offensive. Here and not after, so they take no candidate's place. */
+        blockOffensive: Boolean = true,
     ): List<SwipeCandidate> {
         if (index.words.isEmpty()) return emptyList()
         val sampled = SwipePath.resample(points, sampleCount)
@@ -121,7 +123,7 @@ class SwipeDecoder(
         // Three candidates kept by bounded insert rather than sorting every survivor.
         val best = ArrayList<SwipeCandidate>(max + 1)
         walk(sampled, keyMap, onGroup = { _, _ -> }, onKeyTest = {}) { word, stage ->
-            if (stage == PruneStage.SURVIVED) {
+            if (stage == PruneStage.SURVIVED && !(blockOffensive && word.offensive)) {
                 val score = SwipeScorer.scoreOrNaN(workspace, word, keyMap, weights)
                 if (!score.isNaN() && score >= tuning.minimumScore &&
                     (best.size < max || outranks(score, word.word, best.last()))

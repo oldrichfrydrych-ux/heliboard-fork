@@ -2,6 +2,8 @@
 package helium314.keyboard.swipe
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.NgramContext
@@ -37,7 +39,9 @@ object SwipeTyping {
     /** One engine for the process. It reads the index through a function, so replacing the index
      *  does not replace the engine — and the engine keeps the decoder, which keeps the letter
      *  buckets and the cached path lengths that a gesture depends on being warm. */
-    private val builtIn = BuiltInSwipeEngine { service?.index() }
+    private val builtIn = BuiltInSwipeEngine(
+        blockOffensive = { Settings.getValues()?.mBlockPotentiallyOffensive ?: true },
+    ) { service?.index() }
 
     /**
      * Loads the vocabulary, once per process. Returns immediately.
@@ -72,6 +76,22 @@ object SwipeTyping {
         buildRequested.run { askForABuild(context.applicationContext) }
     }
 
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+
+    private val refreshPersonalWords = Runnable { service?.refreshPersonalWords() }
+
+    /**
+     * The keyboard has gone away, which is when what was learned while it was up can join the swipe
+     * vocabulary without anyone waiting.
+     *
+     * After a delay: the dictionaries are written to disk in the background at this same moment,
+     * and looking at once would mostly find them as they were.
+     */
+    fun onKeyboardHidden() {
+        main.removeCallbacks(refreshPersonalWords)
+        main.postDelayed(refreshPersonalWords, PERSONAL_WORDS_DELAY_MILLIS)
+    }
+
     /** Called when the installed dictionaries may have changed. Does nothing unless they really
      *  have — the fingerprint decides, inside the build. Not latched: a dictionary that changes
      *  mid-process is new work, however many times the keyboard has been shown. */
@@ -89,10 +109,12 @@ object SwipeTyping {
     private fun askForABuild(application: Context) {
         // Asked here rather than inside the walk, because starting the service is not free: it
         // must go foreground within seconds of the start, so the notification is up before
-        // anything has looked at a fingerprint. Only skip on a positive yes -- with no index
-        // service yet there is nothing to ask, and the old path is the safe answer.
-        if (service?.isUpToDate() == true) return
-        if (!SwipeIndexBuildService.requestBuild(application)) service?.refresh()
+        // anything has looked at a fingerprint. The question is answered on the index thread and
+        // only a yes comes back to this one.
+        val service = service ?: return
+        service.whenStale {
+            main.post { if (!SwipeIndexBuildService.requestBuild(application)) service.refresh() }
+        }
     }
 
     /** Runs one build on the caller's thread, for the build service. True when there was work. */
@@ -217,4 +239,6 @@ object SwipeTyping {
     }
 
     private const val TAG = "SwipeTyping"
+
+    private const val PERSONAL_WORDS_DELAY_MILLIS = 2_000L
 }

@@ -15,8 +15,12 @@ import kotlinx.serialization.json.Json
  * same store [helium314.keyboard.latin.settings.Settings] uses), just under keys private to this
  * feature. That means: it stays available before the device is unlocked (important for an IME),
  * it rides along with whatever backup/restore HeliBoard already has, and nothing new had to be
- * wired into Settings.kt/Defaults.kt to get that. No data ever leaves the device (see CLAUDE.md:
- * no INTERNET permission, ever).
+ * wired into Settings.kt/Defaults.kt to get that.
+ *
+ * The app itself sends nothing anywhere (see CLAUDE.md: no INTERNET permission, ever). **Android's own
+ * backup does carry this store off the phone**, to the user's Google account and to a new phone; the
+ * rules in `res/xml/data_extraction_rules.xml` and `res/xml-v28/backup_rules.xml` allow the cloud one
+ * only when it is encrypted with the screen lock.
  */
 object SnippetStore {
     private const val KEY_SNIPPETS = "text_expander_snippets_json"

@@ -4,12 +4,15 @@ package helium314.keyboard.backup
 import android.app.job.JobScheduler
 import android.content.Context
 import android.net.Uri
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import helium314.keyboard.latin.App
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 import org.junit.Before
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -43,6 +46,25 @@ class AutoBackupTest {
         AutoBackup.onPreferenceChanged(context, "theme_colors")
 
         assertEquals(1, pendingBackups(), "a changed setting should have asked for a backup")
+    }
+
+    /**
+     * The same, through the listener rather than around it.
+     *
+     * `App.getApp()` used to hand the application out once and answer null ever after. Loading the
+     * keyboard makes `JniUtils` the one that takes it, so by the time a setting changed there was
+     * no context left and the feature did nothing at all -- which the tests here could not see,
+     * because they called `onPreferenceChanged` themselves.
+     */
+    @Test fun aSettingChangedAfterTheKeyboardLoadedAsksForABackup() {
+        AutoBackup.setFolder(context, Uri.parse("content://tree/test"))
+        AutoBackup.watch(context)
+        App.getApp() // what JniUtils does when the keyboard loads
+
+        context.prefs().edit().putString("theme_colors", "dark").commit()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(1, pendingBackups(), "a setting changed in the preferences did not ask for a backup")
     }
 
     @Test fun tappingAnEmojiDoesNot() {

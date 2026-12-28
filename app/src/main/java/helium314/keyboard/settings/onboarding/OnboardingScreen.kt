@@ -73,7 +73,7 @@ import kotlinx.coroutines.withContext
  * comment admitted was "cut off on real device", and an instant swap between steps. It lives in
  * its own package rather than as edits to that file so `git merge upstream/main` stays cheap.
  *
- * The state machine is upstream's, unchanged, because it is the part that works:
+ * The state machine is upstream's with one step added, because it is the part that works:
  *
  *  - [STEP_WELCOME] -- the IME is not enabled yet. "Get started" moves to [STEP_ENABLE].
  *  - [STEP_ENABLE] -- send the user to the system input-method settings. Coming back re-reads the
@@ -81,7 +81,9 @@ import kotlinx.coroutines.withContext
  *    pane again, exactly as before.
  *  - [STEP_SWITCH] -- enabled but not current. Offer the input-method picker and poll, because
  *    switching IMEs produces no result to listen for.
- *  - [STEP_DONE] -- current. Offer the settings, or just leave.
+ *  - [STEP_LANGUAGES] -- current. This fork's own: a dictionary for a language that has none, and
+ *    English beside it. Skipped when there is nothing to ask.
+ *  - [STEP_DONE] -- offer the settings, or just leave.
  *
  * @param close leave onboarding and show the settings.
  * @param finish leave the activity altogether.
@@ -94,6 +96,7 @@ fun OnboardingScreen(close: () -> Unit, finish: () -> Unit) {
     fun determineStep(): Int = when {
         !UncachedInputMethodManagerUtils.isThisImeEnabled(ctx, imm) -> STEP_WELCOME
         !UncachedInputMethodManagerUtils.isThisImeCurrent(ctx, imm) -> STEP_SWITCH
+        LanguageSetup.isNeeded(ctx) -> STEP_LANGUAGES
         else -> STEP_DONE
     }
     var step by rememberSaveable { mutableIntStateOf(determineStep()) }
@@ -112,7 +115,7 @@ fun OnboardingScreen(close: () -> Unit, finish: () -> Unit) {
             withContext(Dispatchers.IO) {
                 while (!UncachedInputMethodManagerUtils.isThisImeCurrent(ctx, imm)) delay(SWITCH_POLL_MS)
             }
-            step = STEP_DONE
+            step = determineStep()
         }
     }
     val systemImeSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -143,7 +146,7 @@ fun OnboardingScreen(close: () -> Unit, finish: () -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             // Two panes, not four: the welcome pane is a different shape of screen, while the
-            // three steps share a heading and a progress bar that has to stay put and animate
+            // steps share a heading and a progress bar that has to stay put and animate
             // across them instead of being rebuilt each time. So the outer transition is
             // welcome <-> steps, and only the step card moves inside it.
             AnimatedContent(
@@ -170,6 +173,7 @@ fun OnboardingScreen(close: () -> Unit, finish: () -> Unit) {
                             )
                         },
                         onSwitch = imm::showInputMethodPicker,
+                        onLanguagesDone = { step = STEP_DONE },
                         onConfigure = close,
                         onFinish = finish
                     )
@@ -254,6 +258,7 @@ private fun StepsPane(
     transitionSpec: AnimatedContentTransitionScope<Int>.() -> ContentTransform,
     onEnable: () -> Unit,
     onSwitch: () -> Unit,
+    onLanguagesDone: () -> Unit,
     onConfigure: () -> Unit,
     onFinish: () -> Unit
 ) {
@@ -299,6 +304,7 @@ private fun StepsPane(
                             onClick = onConfigure
                         )
                     }
+                    STEP_LANGUAGES -> LanguagesStep(onLanguagesDone)
                     else -> {
                         OnboardingStepCard(
                             title = stringResource(R.string.setup_step3_title),
@@ -339,7 +345,8 @@ private fun StepsPane(
 private const val STEP_WELCOME = 0
 private const val STEP_ENABLE = 1
 private const val STEP_SWITCH = 2
-private const val STEP_DONE = 3
+private const val STEP_LANGUAGES = 3
+private const val STEP_DONE = 4
 
 /**
  * How often to ask whether the keyboard has become the active one, in milliseconds.
@@ -352,7 +359,7 @@ private const val STEP_DONE = 3
 private const val SWITCH_POLL_MS = 500L
 
 /** Welcome is not one of them: it is the cover, not a step you have to do. */
-private const val TOTAL_STEPS = 3
+private const val TOTAL_STEPS = 4
 
 @Preview
 @Composable

@@ -443,4 +443,115 @@ class SwipeIndexServiceTest {
         assertTrue(words.any { it.startsWith("apps") }, "the overlay was skipped on the cached path: $words")
         assertTrue(words.any { it.startsWith("main_cs") })
     }
+
+    /** The overlay used to be read once per process, so a word learned today arrived tomorrow. */
+    @Test fun aWordLearnedSinceTheStartArrivesWhenThePersonalWordsAreRefreshed() {
+        val base = FakeDictionaries(listOf(dict("main_cs", "words")))
+        val personal = FakeDictionaries(emptyList())
+        val service = SwipeIndexService(base, cache(), now, {}, personal)
+        service.refresh()
+        val walks = base.walks
+
+        personal.files = listOf(dict("UserHistoryDictionary.cs", "one"))
+        service.refreshPersonalWords()
+
+        val words = assertNotNull(service.index()).words.map { it.word }
+        assertTrue(words.any { it.startsWith("UserHistoryDictionary") }, "got $words")
+        assertEquals(walks, base.walks, "a learned word cost a walk of the installed dictionaries")
+    }
+
+    /**
+     * The history file is rewritten after nearly every use of the keyboard, mostly to count words it
+     * already holds. Publishing again costs a sort of the whole vocabulary, so only a changed list
+     * of words may do it.
+     */
+    @Test fun aRewrittenHistoryWithTheSameWordsPublishesNothing() {
+        val history = dict("UserHistoryDictionary.cs", "one")
+        var published = 0
+        val service = SwipeIndexService(FakeDictionaries(listOf(dict("main_cs", "words"))), cache(), now,
+            { published++ }, FakeDictionaries(listOf(history)))
+        service.refresh()
+        val before = service.index()
+
+        history.writeText("the same words, counted again")
+        service.refreshPersonalWords()
+
+        assertTrue(before === service.index())
+        assertEquals(1, published)
+    }
+
+    @Test fun refreshingThePersonalWordsBeforeThereIsAnIndexDoesNothing() {
+        val personal = FakeDictionaries(listOf(dict("UserHistoryDictionary.cs", "one")))
+        val service = SwipeIndexService(FakeDictionaries(emptyList()), cache(), now, {}, personal)
+
+        service.refreshPersonalWords()
+
+        assertNull(service.index())
+        assertEquals(0, personal.listed)
+    }
+
+    // ------- deciding whether a build is needed -------
+
+    /** An executor that holds its tasks, as the index thread does while the main thread goes on. */
+    private class Held : Executor {
+        private val tasks = ArrayDeque<Runnable>()
+        override fun execute(task: Runnable) { tasks.add(task) }
+        fun runAll() { while (tasks.isNotEmpty()) tasks.removeFirst().run() }
+    }
+
+    /** The caller is `onWindowShown`, on the main thread, with the user waiting for the keyboard. */
+    @Test fun askingWhetherABuildIsNeededTouchesNoFilesOnTheCallersThread() {
+        val source = FakeDictionaries(listOf(dict("main_cs", "one")))
+        val thread = Held()
+        val service = SwipeIndexService(source, cache(), thread)
+        service.refresh()
+        thread.runAll()
+        val listed = source.listed
+
+        service.whenStale { }
+
+        assertEquals(listed, source.listed, "the dictionaries were listed on the calling thread")
+    }
+
+    /** Asked before the cache had loaded, the answer was "stale", and a notification flashed. */
+    @Test fun aCacheStillLoadingIsNotStale() {
+        val source = FakeDictionaries(listOf(dict("main_cs", "one")))
+        val file = cache()
+        SwipeIndexService(source, file, now).refresh()
+        val thread = Held()
+        val service = SwipeIndexService(source, file, thread)
+        var asked = false
+
+        service.loadCached()
+        service.whenStale { asked = true }
+        thread.runAll()
+
+        assertNotNull(service.index())
+        assertFalse(asked, "a build was asked for although the cache was good")
+    }
+
+    @Test fun aMissingOrOutdatedIndexIsStale() {
+        val source = FakeDictionaries(listOf(dict("main_cs", "one")))
+        val service = SwipeIndexService(source, cache(), now)
+        var asked = 0
+        service.whenStale { asked++ }
+        assertEquals(1, asked)
+
+        service.refresh()
+        service.whenStale { asked++ }
+        assertEquals(1, asked)
+
+        source.files = source.files + dict("main_en", "two")
+        service.whenStale { asked++ }
+        assertEquals(2, asked)
+    }
+
+    /** With nothing to index a build would show its notification and find nothing to do. */
+    @Test fun noDictionariesAskForNoBuild() {
+        var asked = false
+        val service = SwipeIndexService(FakeDictionaries(emptyList()), cache(), now)
+        service.whenStale { asked = true }
+        assertFalse(asked)
+        assertEquals(SwipeBuildState.NOTHING_TO_INDEX, service.state())
+    }
 }

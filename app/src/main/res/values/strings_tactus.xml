@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-License-Identifier: GPL-3.0-only
+
+    This fork's own texts, apart from upstream's strings.xml so that taking over its translations
+    stays free of conflicts. Czech is in values-cs; every other language shows these in English.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- The app's name where upstream spells its own. Upstream's three strings are left as they are
+         in every language and unused. -->
+    <string name="tactus_spell_checker_name">Tactus keyboard Spell Checker</string>
+    <string name="tactus_settings_title">Tactus keyboard Settings</string>
+    <string name="tactus_spell_checker_settings">Tactus keyboard Spell Checker Settings</string>
+
+    <!-- Above the list of snippets -->
+    <string name="expander_backup_note">Snippets stay on this phone, except for the encrypted Android backup and the backups you make yourself.</string>
+
+    <!-- The step of the first run about languages. %s is a language, such as Czech. -->
+    <string name="setup_languages_title">Your languages</string>
+    <string name="setup_languages_no_dictionary">%s has no dictionary yet, so only words you have typed before can be suggested. Download one in the browser and then add the file here.</string>
+    <string name="setup_languages_ready">%s has its dictionary. If you also write in English, turn it on here.</string>
+    <string name="setup_languages_download">Download the dictionary</string>
+    <string name="setup_languages_import">Add the downloaded file</string>
+    <string name="setup_languages_english">Type in English too</string>
+    <string name="setup_languages_english_summary">%s and English together, without switching the keyboard</string>
+    <string name="setup_languages_continue">Continue</string>
+</resources>

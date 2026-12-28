@@ -44,14 +44,16 @@ object TypingStats {
         gestureAwaitingVerdict = false
     }
 
-    /** Writes what has been counted. The only ordinary write, and off the typing path. */
+    /** Hands what has been counted to [TypingStatsStore.writer]. The keyboard is being hidden, on the
+     *  main thread, and does not wait for a file. */
     @Synchronized
     fun onInputFinished(context: Context) {
         gestureAwaitingVerdict = false
         if (pending.isEmpty()) return
         val toWrite = pending.values.toList()
         pending.clear()
-        toWrite.forEach { TypingStatsStore.record(context, it) }
+        val application = context.applicationContext
+        TypingStatsStore.writer.execute { toWrite.forEach { TypingStatsStore.record(application, it) } }
     }
 
     @Synchronized

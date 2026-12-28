@@ -3,8 +3,14 @@ package helium314.keyboard.swipe
 
 /** A word the decoder can offer, with how likely it is before any gesture is considered.
  *  [prior] is `0f..1f`, computed within its source dictionary. [languages] is a bit per language,
- *  read through [WordIndex.languagesOf]. */
-data class IndexedWord(val word: String, val prior: Float, val languages: Int = 0)
+ *  read through [WordIndex.languagesOf]. [offensive] words are in the index and left out of what is
+ *  offered while the user blocks them, so changing that setting needs no new walk. */
+data class IndexedWord(
+    val word: String,
+    val prior: Float,
+    val languages: Int = 0,
+    val offensive: Boolean = false,
+)
 
 /**
  * The decoder's vocabulary, in memory. [SourcedIndex] is what is stored and what this comes from.

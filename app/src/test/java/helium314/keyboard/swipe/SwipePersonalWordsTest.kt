@@ -113,13 +113,38 @@ class SwipePersonalWordsTest {
 
         assertTrue(before != PersonalWords.fingerprint(source), "the overlay would never refresh")
     }
+
+    /** What the keyboard really writes: a directory that keeps its name while its files change. */
+    @Test fun thePersonalFingerprintMovesWhenAFileInsideTheDictionaryIsWritten() {
+        val dir = filesDir("UserHistoryDictionary.cs.dict")
+        val dictionary = File(dir, "UserHistoryDictionary.cs.dict")
+        val source = source(dir)
+        val before = PersonalWords.fingerprint(source)
+
+        File(dictionary, "UserHistoryDictionary.cs.dict.body").writeText("one word more than before")
+        dictionary.setLastModified(1_000_000)
+        val after = PersonalWords.fingerprint(source)
+        dictionary.setLastModified(2_000_000)
+
+        assertTrue(before != after, "a learned word would never be noticed")
+        assertEquals(after, PersonalWords.fingerprint(source), "the directory's own time is not its content")
+    }
     // ------- which files are personal, and which the user said to leave alone -------
 
+    /**
+     * As `ExpandableBinaryDictionary` leaves them: each dictionary is a **directory** holding a
+     * header and a body, written by `ver4_dict_buffers.cpp`. These were plain files here once, and
+     * the tests passed over a filter that threw away every real one.
+     */
     private fun filesDir(vararg names: String): File {
         val dir = kotlin.io.path.createTempDirectory("filesDir").toFile()
         dir.deleteOnExit()
         File(dir, "dicts").mkdir()
-        for (n in names) File(dir, n).writeText("x")
+        for (n in names) {
+            val dictionary = File(dir, n).apply { mkdir() }
+            File(dictionary, "$n.header").writeText("header")
+            File(dictionary, "$n.body").writeText("body")
+        }
         return dir
     }
 
@@ -171,6 +196,7 @@ class SwipePersonalWordsTest {
      */
     @Test fun theBaseIndexDirectoryAndStrayFilesAreLeftAlone() {
         val dir = filesDir("UserHistoryDictionary.cs.dict", "something-else.dict", "contacts.cs.txt")
+        File(dir, "apps.cs.dict").writeText("a file, which the keyboard never writes here")
 
         val names = source(dir).files().map { it.name }
 

@@ -4,9 +4,15 @@ package helium314.keyboard.swipe
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.util.BitSet
 
-/** What one dictionary says: its language, and each indexable word with its frequency. */
-class SourceWords(val language: String, val words: List<Pair<String, Int>>)
+/** What one dictionary says: its language, each indexable word with its frequency, and which of those
+ *  it marks as possibly offensive. */
+class SourceWords(
+    val language: String,
+    val words: List<Pair<String, Int>>,
+    val offensive: Set<String> = emptySet(),
+)
 
 /**
  * The vocabulary as it is stored: which dictionaries hold a word, and how frequent each says it is.
@@ -23,6 +29,9 @@ class SourcedIndex private constructor(
     val words: List<String>,
     /** `words.size` rows of one byte per dictionary; 0 where that dictionary lacks the word. */
     private val frequencies: ByteArray,
+    /** Rows of [words] that every dictionary holding them marks as offensive. One that does not is
+     *  enough to offer the word, as it is when tapping. */
+    private val offensive: BitSet,
 ) {
     val sourceCount: Int get() = languages.size
 
@@ -48,7 +57,7 @@ class SourcedIndex private constructor(
                 best = maxOf(best, priors[source][frequency])
                 mask = mask or bits[source]
             }
-            out.add(IndexedWord(words[i], best, mask))
+            out.add(IndexedWord(words[i], best, mask, offensive[i]))
         }
         out.sortWith(IndexBuilder.BEST_PRIOR_FIRST)
         return WordIndex(
@@ -89,6 +98,7 @@ class SourcedIndex private constructor(
             out.writeInt(words.size)
             for (i in words.indices) {
                 out.writeUTF(words[i])
+                out.writeBoolean(offensive[i])
                 out.writeByte((0 until sourceCount).count { frequency(i, it) != 0 })
                 for (source in 0 until sourceCount) {
                     if (frequency(i, source) == 0) continue
@@ -106,8 +116,9 @@ class SourcedIndex private constructor(
     companion object {
         private const val MAGIC = 0x53574950 // "SWIP"
 
-        /** 1 stored a finished prior per word and nothing about where it came from. */
-        private const val VERSION = 2
+        /** 1 stored a finished prior per word and nothing about where it came from. 2 left offensive
+         *  words out, whatever the user's setting. */
+        private const val VERSION = 3
 
         private const val FREQUENCIES = 256
 
@@ -138,7 +149,13 @@ class SourcedIndex private constructor(
                     frequencies[row * sources.size + i] = clamp(frequency).toByte()
                 }
             }
-            return SourcedIndex(sources.map { it.language }, counts, words, frequencies)
+            val offensive = BitSet(words.size)
+            words.forEachIndexed { row, word ->
+                offensive[row] = sources.indices.all { i ->
+                    frequencies[row * sources.size + i].toInt() == 0 || word in sources[i].offensive
+                }
+            }
+            return SourcedIndex(sources.map { it.language }, counts, words, frequencies, offensive)
         }
 
         /** 0 means "not in this dictionary", so a held word is never below 1. */
@@ -167,15 +184,17 @@ class SourcedIndex private constructor(
                 if (size < 0 || size > WordIndex.MAX_WORDS) return null
                 val words = ArrayList<String>(size)
                 val frequencies = ByteArray(size * sources)
+                val offensive = BitSet(size)
                 for (row in 0 until size) {
                     words.add(input.readUTF())
+                    offensive[row] = input.readBoolean()
                     repeat(input.readUnsignedByte()) {
                         val source = input.readUnsignedByte()
                         if (source >= sources) return null
                         frequencies[row * sources + source] = input.readByte()
                     }
                 }
-                SourcedIndex(languages, counts, words, frequencies)
+                SourcedIndex(languages, counts, words, frequencies, offensive)
             }
         } catch (t: Throwable) {
             null

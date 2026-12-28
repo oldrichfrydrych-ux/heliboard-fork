@@ -28,39 +28,25 @@ class IndexBuilderTest {
     /**
      * Review: the walk indexed everything the dictionary held. Upstream's own word-list walk
      * (`GestureDataScreen`'s `addWords`) filters non-words, single letters, entries rarer than 2,
-     * all-uppercase forms where the script has cases, and offensive words when the user has asked
-     * for those to be blocked. Without that the index offers non-words and offers offensive words
-     * regardless of a setting the rest of the keyboard honours.
+     * and all-uppercase forms where the script has cases. Without that the index offers non-words.
+     * Offensive words are kept and marked instead: see [SourcedIndexTest] and [BuiltInSwipeEngineTest].
      */
     @Test fun aNonWordIsNotIndexed() {
-        assertFalse(IndexBuilder.shouldIndex("the", 100, isNotAWord = true, isOffensive = false,
-            blockOffensive = false, scriptHasCases = true))
+        assertFalse(IndexBuilder.shouldIndex("the", 100, isNotAWord = true, scriptHasCases = true))
     }
 
     @Test fun aSingleLetterIsNotIndexed() {
-        assertFalse(IndexBuilder.shouldIndex("a", 200, isNotAWord = false, isOffensive = false,
-            blockOffensive = false, scriptHasCases = true))
+        assertFalse(IndexBuilder.shouldIndex("a", 200, isNotAWord = false, scriptHasCases = true))
     }
 
     @Test fun aTooRareEntryIsNotIndexed() {
-        assertFalse(IndexBuilder.shouldIndex("zzzz", 2, isNotAWord = false, isOffensive = false,
-            blockOffensive = false, scriptHasCases = true))
-        assertTrue(IndexBuilder.shouldIndex("zzzz", 3, isNotAWord = false, isOffensive = false,
-            blockOffensive = false, scriptHasCases = true))
-    }
-
-    @Test fun anOffensiveEntryIsIndexedOnlyWhenNotBlocked() {
-        assertFalse(IndexBuilder.shouldIndex("word", 100, isNotAWord = false, isOffensive = true,
-            blockOffensive = true, scriptHasCases = true))
-        assertTrue(IndexBuilder.shouldIndex("word", 100, isNotAWord = false, isOffensive = true,
-            blockOffensive = false, scriptHasCases = true))
+        assertFalse(IndexBuilder.shouldIndex("zzzz", 2, isNotAWord = false, scriptHasCases = true))
+        assertTrue(IndexBuilder.shouldIndex("zzzz", 3, isNotAWord = false, scriptHasCases = true))
     }
 
     @Test fun anAllUppercaseEntryIsNotIndexedWhereTheScriptHasCases() {
-        assertFalse(IndexBuilder.shouldIndex("ČSN", 100, isNotAWord = false, isOffensive = false,
-            blockOffensive = false, scriptHasCases = true))
-        assertTrue(IndexBuilder.shouldIndex("ČSN", 100, isNotAWord = false, isOffensive = false,
-            blockOffensive = false, scriptHasCases = false))
+        assertFalse(IndexBuilder.shouldIndex("ČSN", 100, isNotAWord = false, scriptHasCases = true))
+        assertTrue(IndexBuilder.shouldIndex("ČSN", 100, isNotAWord = false, scriptHasCases = false))
     }
 
     /**

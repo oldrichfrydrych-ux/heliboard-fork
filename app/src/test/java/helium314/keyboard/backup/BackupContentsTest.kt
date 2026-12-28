@@ -18,7 +18,6 @@ class BackupContentsTest {
 
     @Test fun theConfigurationBackupLeavesOutWhatWasTypedAndPasted() {
         val left = listOf(
-            "dicts/en_US/main_user.dict",
             "UserHistoryDictionary.en/UserHistoryDictionary.en.body",
             "UserHistoryDictionary.en/UserHistoryDictionary.en.header",
             "clipboard/db",
@@ -36,6 +35,10 @@ class BackupContentsTest {
         val kept = listOf(
             "blacklists/en.txt",
             "layouts/custom.foo.json",
+            // An imported dictionary, not a personal one: "user" says who added the file. Czech is
+            // not in the APK, so a backup without it restores a keyboard that cannot suggest Czech.
+            "dicts/cs/main_user.dict",
+            "dicts/cs/ngram_user.dict",
             "custom_background_image",
             "custom_font",
             "custom_emoji_font",
@@ -46,16 +49,16 @@ class BackupContentsTest {
     }
 
     /**
-     * The narrow list is the wide one minus three, not a list of its own.
+     * The narrow list is the wide one minus two, not a list of its own.
      *
      * So a pattern added to the manual backup appears in the automatic one as well, where somebody
      * has to decide about it, rather than being quietly left out for ever.
      */
     @Test fun theNarrowListIsDerivedFromTheWideOne() {
         assertEquals(
-            BackupContents.everything.size - 3,
+            BackupContents.everything.size - 2,
             BackupContents.configurationOnly.size,
-            "the two lists have drifted apart; the narrow one is meant to be the wide one minus three",
+            "the two lists have drifted apart; the narrow one is meant to be the wide one minus two",
         )
         assertTrue(BackupContents.configurationOnly.all { narrow ->
             BackupContents.everything.any { it.pattern == narrow.pattern }

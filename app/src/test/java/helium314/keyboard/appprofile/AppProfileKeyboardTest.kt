@@ -117,7 +117,7 @@ class AppProfileKeyboardTest {
     private val chips get() = assertNotNull(switcher.wrapperView?.findPanel())
         .findViewById<LinearLayout>(R.id.snippets_folders).children.map { it as TextView }.toList()
 
-    private fun chosenFolder() = chips.single { it.alpha == 1f }.text.toString()
+    private fun chosenFolder() = chips.single { it.isSelected }.text.toString()
     private fun tapFolder(name: String) = assertTrue(chips.single { it.text.toString() == name }.performClick())
 
     private fun openPanelIn(app: String) {

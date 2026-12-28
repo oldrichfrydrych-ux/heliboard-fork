@@ -16,8 +16,8 @@ import java.util.PriorityQueue
  * Two jobs, each there for a reason the review made concrete. The **cap** keeps a million-word
  * dictionary inside the engine's memory budget, and it is enforced *while walking* — an unbounded
  * list of every word, sorted afterwards, peaked at tens of megabytes. And the **filter** keeps
- * out what upstream's own word-list walk keeps out, including offensive words when the user has
- * asked for those to be blocked.
+ * out what upstream's own word-list walk keeps out, except offensive words, which are marked
+ * instead: whether they are offered is a setting, and is asked when offering.
  *
  * What a frequency is worth is not decided here: see [WordPrior] and [SourcedIndex].
  */
@@ -131,22 +131,20 @@ object IndexBuilder {
      * Whether an entry belongs in the index.
      *
      * Mirrors the filter in upstream's `addWords`: no non-words, nothing shorter than two code
-     * points, nothing rarer than [MIN_PROBABILITY], no all-uppercase forms where the script has
-     * cases, and no offensive words when [blockOffensive] is set. That last one is a user setting
-     * the rest of the keyboard honours, so a swipe candidate must honour it too.
+     * points, nothing rarer than [MIN_PROBABILITY] and no all-uppercase forms where the script has
+     * cases. Upstream also drops offensive words when the user blocks them; here they are kept and
+     * marked, and [SwipeDecoder] leaves them out when offering. The setting can then change without
+     * walking the dictionaries again.
      */
     fun shouldIndex(
         word: String,
         probability: Int,
         isNotAWord: Boolean,
-        isOffensive: Boolean,
-        blockOffensive: Boolean,
         scriptHasCases: Boolean,
     ): Boolean {
         if (isNotAWord) return false
         if (word.codePointCount(0, word.length) < 2) return false
         if (probability <= MIN_PROBABILITY) return false
-        if (isOffensive && blockOffensive) return false
         if (scriptHasCases && word.uppercase() == word) return false
         return true
     }
@@ -196,11 +194,7 @@ object IndexBuilder {
      * the life of the install. The one caller catches per file, so one bad dictionary still costs
      * only itself; what it can no longer do is mistake the failure for an answer.
      */
-    fun fromDictionaryFile(
-        file: File,
-        cap: Int = DEFAULT_CAP,
-        blockOffensive: Boolean = true,
-    ): SourceWords {
+    fun fromDictionaryFile(file: File, cap: Int = DEFAULT_CAP): SourceWords {
         // Throwing, not returning empty. `getDictionaryFileHeaderOrNull` swallows the IOException
         // that a corrupt or truncated header raises and answers null, which is the likeliest shape
         // of an unreadable dictionary on a device -- and an empty answer gets cached.
@@ -216,20 +210,21 @@ object IndexBuilder {
             if (!dict.isValidDictionary) throw IOException("could not open ${file.name}")
             val scriptHasCases = ScriptUtils.scriptSupportsUppercase(locale)
             val collector = BoundedTop(cap)
+            val offensive = HashSet<String>()
             var token = 0
             do {
                 val next = dict.getNextWordProperty(token)
                 val property = next.mWordProperty
                 if (property != null) {
                     val probability = property.mProbabilityInfo.mProbability
-                    if (shouldIndex(property.mWord, probability, property.mIsNotAWord,
-                            property.mIsPossiblyOffensive, blockOffensive, scriptHasCases)) {
+                    if (shouldIndex(property.mWord, probability, property.mIsNotAWord, scriptHasCases)) {
                         collector.add(property.mWord, probability)
+                        if (property.mIsPossiblyOffensive) offensive.add(property.mWord)
                     }
                 }
                 token = next.mNextToken
             } while (token != 0)
-            SourceWords(header.mLocaleString, collector.kept())
+            SourceWords(header.mLocaleString, collector.kept(), offensive)
         } finally {
             // Closed on every path: a throw here used to leak the native handle and the mmap for
             // the life of the process, and the catch that used to be below swallowed the throw.

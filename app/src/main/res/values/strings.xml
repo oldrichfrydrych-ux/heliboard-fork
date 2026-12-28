@@ -9,11 +9,11 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2"
     tools:ignore="MissingTranslation">
     <!-- Name of Android spell checker service. The app name should not be translated. -->
-    <string name="spell_checker_service_name">Tactus keyboard Spell Checker</string>
+    <string name="spell_checker_service_name">HeliBoard Spell Checker</string>
     <!-- Title for IME settings screen. The app name should not be translated. -->
-    <string name="ime_settings">Tactus keyboard Settings</string>
+    <string name="ime_settings">HeliBoard Settings</string>
     <!-- Title for the spell checking service settings screen. The app name should not be translated. -->
-    <string name="android_spell_checker_settings">Tactus keyboard Spell Checker Settings</string>
+    <string name="android_spell_checker_settings">HeliBoard Spell Checker Settings</string>
     <!-- Option to provide vibrate/haptic feedback on keypress -->
     <string name="vibrate_on_keypress">Vibrate on keypress</string>
     <!-- Option to provide vibrate/haptic feedback on keypress even in do not disturb mode -->
@@ -1136,7 +1136,7 @@ New dictionary:
     <string name="auto_backup_waiting">Folder chosen; nothing written yet</string>
     <string name="auto_backup_last">Last backup %1$s</string>
     <string name="auto_backup_failed">Could not write a backup: %1$s</string>
-    <string name="auto_backup_contents">Settings, snippets, themes, layouts and fonts. Never learned words or clipboard history.</string>
+    <string name="auto_backup_contents">Settings, snippets, themes, layouts, fonts and the dictionaries you added. Never learned words or clipboard history.</string>
     <!-- Tactus: local typing statistics (F2). values/ only; none of these contains a word that
          differs between American and British spelling. -->
     <string name="typing_stats_title">Typing statistics</string>

@@ -21,7 +21,11 @@ import helium314.keyboard.keyboard.Keyboard
  * throw there costs: `Throwable`, because a class-init failure and `OutOfMemoryError` are not
  * `Exception`s.
  */
-class BuiltInSwipeEngine(private val indexSource: () -> WordIndex?) : SwipeEngine {
+class BuiltInSwipeEngine(
+    /** Whether the user blocks offensive words. Asked per gesture, so the setting holds at once. */
+    private val blockOffensive: () -> Boolean = { true },
+    private val indexSource: () -> WordIndex?,
+) : SwipeEngine {
 
     private class Cached(val index: WordIndex, val decoder: SwipeDecoder)
 
@@ -31,7 +35,7 @@ class BuiltInSwipeEngine(private val indexSource: () -> WordIndex?) : SwipeEngin
         try {
             val index = indexSource()
             if (index == null || index.words.isEmpty()) emptyList()
-            else decoderFor(index).decode(points, KeyboardKeyMap.of(keyboard), max)
+            else decoderFor(index).decode(points, KeyboardKeyMap.of(keyboard), max, blockOffensive())
         } catch (t: Throwable) {
             report(t)
             emptyList()
