@@ -81,12 +81,10 @@ class App : Application() {
     }
 
     companion object {
-        // used so JniUtils can access application once
         private var app: App? = null
-        fun getApp(): App? {
-            val application = app
-            app = null
-            return application
-        }
+        // Tactus: upstream clears this on the first read, because JniUtils was the only reader and
+        // needs it once. The automatic backup and the typing statistics ask every time, and got
+        // null. Holding the Application is not a leak: it lives exactly as long as the process.
+        fun getApp(): App? = app
     }
 }

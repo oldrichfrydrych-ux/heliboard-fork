@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.preferences
 
+import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Looper
@@ -25,6 +26,7 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.ExecutorUtils
 import helium314.keyboard.backup.BackupContents
+import helium314.keyboard.backup.RestoreFiles
 import helium314.keyboard.backup.asZipEntryName
 import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.Log
@@ -40,6 +42,7 @@ import helium314.keyboard.settings.filePicker
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileInputStream
+import java.io.InputStream
 import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -172,18 +175,48 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
     return filePicker { uri ->
         val wait = CountDownLatch(1)
         ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
+            try {
+                restoreBackup(ctx) { ctx.getActivity()?.contentResolver?.openInputStream(uri) }
+                if (Looper.myLooper() == null)
+                    Looper.prepare()
+                Toast.makeText(ctx, ctx.getString(R.string.backup_restored), Toast.LENGTH_LONG).show()
+            } catch (t: Throwable) {
+                onError("r" + t.message)
+                Log.w("AdvancedScreen", "error during restore", t)
+            } finally {
+                wait.countDown()
+            }
+        }
+        wait.await()
+        checkVersionUpgrade(ctx)
+        transferOldPinnedClips(ctx)
+        Settings.getInstance().startListener()
+        SubtypeSettings.reloadEnabledSubtypes(ctx)
+        val newDictBroadcast = Intent(DictionaryPackConstants.NEW_DICTIONARY_INTENT_ACTION)
+        ctx.getActivity()?.sendBroadcast(newDictBroadcast)
+        LayoutUtilsCustom.onLayoutFileChanged()
+        LayoutUtilsCustom.removeMissingLayouts(ctx)
+        (ctx.getActivity() as? SettingsActivity)?.prefChanged()
+        SupportedEmojis.load(ctx)
+        KeyboardSwitcher.getInstance().setThemeNeedsReload()
+    }
+}
+
+// Tactus: lifted out of the launcher above, with its indentation left alone to keep the diff
+// against upstream small, so that RestoreTest can run a restore. Throws when it could not, with
+// everything put back as it was.
+internal fun restoreBackup(ctx: Context, open: () -> InputStream?) {
             val restoredDb = ctx.getDatabasePath(Database.NAME + "_restored")
             val oldPrefs = ctx.prefs().all.toMap()
             val oldProtectedPrefs = ctx.protectedPrefs().all.toMap()
             val filesDir = ctx.filesDir!!
             val deviceProtectedFilesDir = DeviceProtectedUtils.getFilesDir(ctx)
-            val filesDir2 = File(filesDir.absolutePath + "2")
-            val deviceProtectedFilesDir2 = File(deviceProtectedFilesDir.absolutePath + "2")
-            filesDir.renameTo(filesDir2)
-            deviceProtectedFilesDir2.renameTo(deviceProtectedFilesDir2)
+            // Tactus: what the backup does not hold has to survive it, see RestoreFiles
+            val files = RestoreFiles(listOf(filesDir, deviceProtectedFilesDir))
+            files.setAside()
             try {
                 var anyMatch = false
-                ctx.getActivity()?.contentResolver?.openInputStream(uri)?.use { inputStream ->
+                open()?.use { inputStream ->
                     ZipInputStream(inputStream).use { zip ->
                         var entry: ZipEntry? = zip.nextEntry
                         LayoutUtilsCustom.onLayoutFileChanged()
@@ -227,16 +260,10 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
                     throw Exception("nothing to restore in the given file")
 
                 Database.copyFromDb(restoredDb, ctx)
-                filesDir2.deleteRecursively()
-                deviceProtectedFilesDir2.deleteRecursively()
-                if (Looper.myLooper() == null)
-                    Looper.prepare()
-                Toast.makeText(ctx, ctx.getString(R.string.backup_restored), Toast.LENGTH_LONG).show()
+                RestoreFiles.keepBackupSettings(oldPrefs, ctx.prefs())
+                files.keep()
             } catch (t: Throwable) {
-                filesDir.deleteRecursively()
-                filesDir2.renameTo(filesDir)
-                deviceProtectedFilesDir.deleteRecursively()
-                deviceProtectedFilesDir2.renameTo(deviceProtectedFilesDir)
+                files.undo()
                 ctx.prefs().edit {
                     clear()
                     oldPrefs.forEach { (key, value) ->
@@ -263,25 +290,8 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
                         }
                     }
                 }
-                onError("r" + t.message)
-                Log.w("AdvancedScreen", "error during restore", t)
-            } finally {
-                wait.countDown()
+                throw t
             }
-        }
-        wait.await()
-        checkVersionUpgrade(ctx)
-        transferOldPinnedClips(ctx)
-        Settings.getInstance().startListener()
-        SubtypeSettings.reloadEnabledSubtypes(ctx)
-        val newDictBroadcast = Intent(DictionaryPackConstants.NEW_DICTIONARY_INTENT_ACTION)
-        ctx.getActivity()?.sendBroadcast(newDictBroadcast)
-        LayoutUtilsCustom.onLayoutFileChanged()
-        LayoutUtilsCustom.removeMissingLayouts(ctx)
-        (ctx.getActivity() as? SettingsActivity)?.prefChanged()
-        SupportedEmojis.load(ctx)
-        KeyboardSwitcher.getInstance().setThemeNeedsReload()
-    }
 }
 
 @Suppress("UNCHECKED_CAST") // it is checked... but whatever (except string set, because can't check for that))

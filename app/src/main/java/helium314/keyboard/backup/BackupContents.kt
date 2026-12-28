@@ -47,17 +47,21 @@ object BackupContents {
      * What the automatic backup takes: configuration, and nothing that records what was typed or
      * pasted.
      *
-     * Olda's ruling of 2026-12-18, following #23 to the letter — so the personal dictionary, the
-     * learned words and the clipboard history are all absent. The clipboard database is not a
-     * pattern at all but a separate zip entry, and the writer leaves that out too.
+     * Olda's ruling of 2026-12-18, following #23 to the letter — so the learned words and the
+     * clipboard history are absent. The clipboard database is not a pattern at all but a separate
+     * zip entry, and the writer leaves that out too.
      *
-     * Derived from [everything] by removing three, rather than written out again, so a pattern added
+     * **The `user.dict` files are taken**, which that ruling left out by mistaking them for the
+     * personal dictionary. They are dictionaries the user *imported* (`main_user.dict`,
+     * `ngram_user.dict`, see `NewDictionaryDialog`): nothing in them was typed, and Czech is not in
+     * the APK, so without them a restore on a new phone gives a keyboard that knows no Czech.
+     *
+     * Derived from [everything] by removing two, rather than written out again, so a pattern added
      * upstream arrives here as well and has to be considered. An independent list would quietly keep
      * taking the old set while the manual backup grew.
      */
     val configurationOnly by lazy {
         val excluded = setOf(
-            "dicts/.*/.*user\\.dict",
             "UserHistoryDictionary.*/UserHistoryDictionary.*\\.(body|header)",
             "clipboard/.*",
         )

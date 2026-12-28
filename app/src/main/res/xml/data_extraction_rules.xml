@@ -9,9 +9,13 @@
   `device-transfer` would hand a new phone the clipboard history and the learned dictionaries
   during a direct transfer — the one case where there is no cloud and it is easy to assume the
   rules do not apply.
+
+  `disableIfNoEncryptionCapabilities` keeps the cloud backup from happening at all on a phone without
+  a screen lock, where Google would store it readable. The snippets are in there, and those are
+  addresses and account numbers. The transfer has no such condition: it never leaves the two phones.
 -->
 <data-extraction-rules>
-    <cloud-backup>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
         <include domain="device_sharedpref" path="." />
     </cloud-backup>
     <device-transfer>

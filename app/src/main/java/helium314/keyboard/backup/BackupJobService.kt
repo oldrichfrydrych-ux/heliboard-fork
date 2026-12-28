@@ -3,6 +3,7 @@ package helium314.keyboard.backup
 
 import android.app.job.JobParameters
 import android.app.job.JobService
+import android.provider.DocumentsContract
 import android.util.Log
 import helium314.keyboard.compat.isUserLocked
 import java.util.Date
@@ -40,7 +41,8 @@ class BackupJobService : JobService() {
         return true
     }
 
-    /** Nothing is resumable: a half-written zip is deleted by the next prune, so there is nothing to stop. */
+    /** Nothing is resumable, and the thread cleans up after itself if the write fails. Only a
+     *  process killed in the middle of it leaves an unfinished zip behind. */
     override fun onStopJob(params: JobParameters?) = false
 
     private fun writeOne() {
@@ -49,8 +51,10 @@ class BackupJobService : JobService() {
         val target = BackupFolder.createZip(resolver, tree, BackupFolder.nameFor(Date()))
             ?: throw IllegalStateException("the backup folder is not available")
 
-        resolver.openOutputStream(target)?.use { BackupWriter.writeConfiguration(this, it) }
-            ?: throw IllegalStateException("could not open the backup file for writing")
+        BackupFolder.fill(
+            open = { resolver.openOutputStream(target) },
+            discard = { DocumentsContract.deleteDocument(resolver, target) },
+        ) { BackupWriter.writeConfiguration(this, it) }
 
         AutoBackup.recordSuccess(this, System.currentTimeMillis())
         prune(tree)

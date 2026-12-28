@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+
+  xml/backup_rules.xml for Android 9 to 11, where an include can say what it requires of the backup.
+  The reasoning about *what* is taken is there; this file only adds *when*.
+
+  The same path twice, once per flag, because Android takes an include only when every flag on it is
+  met, and a backup is one or the other: a cloud backup has to be encrypted with the screen lock, or
+  the snippets stay on the phone, and a transfer to a new phone over a cable goes ahead.
+-->
+<full-backup-content>
+    <include domain="device_sharedpref" path="." requireFlags="clientSideEncryption" />
+    <include domain="device_sharedpref" path="." requireFlags="deviceToDeviceTransfer" />
+</full-backup-content>

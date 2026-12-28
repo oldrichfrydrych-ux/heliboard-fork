@@ -8,6 +8,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.Calendar
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
  * One day's counts: a date and seven numbers.
@@ -63,6 +65,11 @@ object TypingStatsStore {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** Where the counts are written. One thread, so that two writes cannot each read the file before
+     *  the other has written it and lose the other's counts. */
+    internal val writer: ExecutorService =
+        Executors.newSingleThreadExecutor { task -> Thread(task, "typing-stats").apply { isDaemon = true } }
+
     /**
      * Today as `yyyy-MM-dd`.
      *
@@ -105,15 +112,26 @@ object TypingStatsStore {
      * Pruning on every write rather than in a pass of its own: the ninety days are then a property
      * of the only code that can grow the file, and cannot silently stop applying because nobody ran
      * the pass.
+     *
+     * Through a temporary file and a rename, as the swipe index does: a process killed half-way
+     * through a direct write leaves JSON that reads as empty, and the next write makes that final.
      */
+    @Synchronized
     fun record(context: Context, delta: DayCounts) {
         if (delta.isEmpty) return
         runCatching {
             val updated = pruned(merged(read(context), delta), today())
-            file(context).writeText(encode(updated))
+            val file = file(context)
+            val temp = File(file.parentFile, file.name + ".tmp")
+            temp.writeText(encode(updated))
+            if (!temp.renameTo(file)) {
+                temp.copyTo(file, overwrite = true)
+                temp.delete()
+            }
         }.onFailure { Log.w(TAG, "could not write the typing statistics", it) }
     }
 
+    @Synchronized
     fun clear(context: Context) {
         runCatching { file(context).delete() }
             .onFailure { Log.w(TAG, "could not delete the typing statistics", it) }

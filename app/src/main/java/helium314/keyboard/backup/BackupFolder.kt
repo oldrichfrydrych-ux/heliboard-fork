@@ -4,6 +4,7 @@ package helium314.keyboard.backup
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
+import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -64,6 +65,23 @@ object BackupFolder {
             treeUri, DocumentsContract.getTreeDocumentId(treeUri)
         )
         return DocumentsContract.createDocument(resolver, parent, "application/zip", name)
+    }
+
+    /**
+     * Writes a file that was just created, and takes it away again if that fails.
+     *
+     * The provider creates the file before there is anything in it, so a failure leaves one that is
+     * named like a backup and counts as one of the five. Pruning goes by name and would keep it, and
+     * delete a good one to make room. A failing [discard] must not replace the reason: that is what
+     * the settings screen shows.
+     */
+    fun fill(open: () -> OutputStream?, discard: () -> Unit, write: (OutputStream) -> Unit) {
+        try {
+            open()?.use(write) ?: throw IllegalStateException("could not open the backup file for writing")
+        } catch (t: Throwable) {
+            runCatching(discard).onFailure(t::addSuppressed)
+            throw t
+        }
     }
 
     fun delete(resolver: ContentResolver, treeUri: Uri, documentId: String) {
