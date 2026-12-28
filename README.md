@@ -7,8 +7,9 @@ theming and a few smaller features, each in its own package under
 the next heading down — it is kept close to the original so `git merge upstream/main` stays
 workable. See [CLAUDE.md](CLAUDE.md) for how the fork is built and what must not be changed.
 
-Licensed GPL-3.0, like the project it derives from. It adds no permissions: still no internet
-access, still fully offline.
+Licensed GPL-3.0, like the project it derives from. Still no internet access, still fully offline. It
+adds two permissions, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE`, so that Android
+lets it finish preparing the vocabulary for swipe typing.
 
 ---
 

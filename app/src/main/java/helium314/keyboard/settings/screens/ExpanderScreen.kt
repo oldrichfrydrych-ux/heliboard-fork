@@ -197,14 +197,20 @@ fun ExpanderScreen(
         filteredItems = { term ->
             snippets.filter { it.trigger.contains(term, true) || it.expansion.contains(term, true) }
         },
-        // Not while the store is unreadable: the warning below says so, and "add one" would be wrong.
-        header = if (snippets.isNotEmpty() || unreadable) null else {
-            {
+        header = {
+            Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+                // Not while the store is unreadable: the warning below says so, and "add one" would
+                // be wrong.
+                if (snippets.isEmpty() && !unreadable)
+                    Text(
+                        stringResource(R.string.expander_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 Text(
-                    stringResource(R.string.expander_empty),
-                    style = MaterialTheme.typography.bodyMedium,
+                    stringResource(R.string.expander_backup_note),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp)
                 )
             }
         },

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-License-Identifier: GPL-3.0-only
+-->
+<resources>
+    <string name="tactus_spell_checker_name" translatable="false">Tactus keyboard debug Spell Checker</string>
+    <string name="tactus_settings_title" translatable="false">Tactus keyboard debug Settings</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-License-Identifier: GPL-3.0-only
+-->
+<resources>
+    <string name="tactus_spell_checker_name">Kontrola pravopisu Tactus keyboard</string>
+    <string name="tactus_settings_title">Nastavení Tactus keyboard</string>
+    <string name="tactus_spell_checker_settings">Nastavení kontroly pravopisu Tactus keyboard</string>
+
+    <string name="expander_backup_note">Zkratky zůstávají v tomto telefonu. Výjimkou je šifrovaná záloha Androidu a zálohy, které si uděláte sami.</string>
+
+    <string name="setup_languages_title">Vaše jazyky</string>
+    <string name="setup_languages_no_dictionary">Pro jazyk %s zatím chybí slovník, takže klávesnice navrhne jen slova, která jste už napsali. Stáhněte ho v prohlížeči a stažený soubor pak přidejte tady.</string>
+    <string name="setup_languages_ready">Jazyk %s má svůj slovník. Pokud píšete i anglicky, zapněte to tady.</string>
+    <string name="setup_languages_download">Stáhnout slovník</string>
+    <string name="setup_languages_import">Přidat stažený soubor</string>
+    <string name="setup_languages_english">Psát zároveň anglicky</string>
+    <string name="setup_languages_english_summary">Bez přepínání klávesnice: %s a angličtina dohromady</string>
+    <string name="setup_languages_continue">Pokračovat</string>
+</resources>

@@ -26,20 +26,23 @@ Ask Olda for the link if it's not already in context.
   more places than the one the first rename touched, which is why the debug build on the phone still
   said "HeliBoard debug" until then:
   - `res/values/donottranslate.xml` → `english_ime_name`
-  - `app/src/debug/res/values/strings.xml` **and** `app/src/debugNoMinify/res/values/strings.xml` —
-    both override all three names for the debug variants, and the debug build is the only one ever
-    installed here
-  - `res/values/strings.xml` and `res/values-cs/strings.xml` → `spell_checker_service_name`,
-    `ime_settings`, `android_spell_checker_settings`
+  - `app/src/debug/res/values/strings.xml` **and** `app/src/debugNoMinify/res/values/strings.xml` →
+    `english_ime_name` again, for the debug variants
+  - `strings_tactus.xml` in `res/values`, `res/values-cs` and both debug source sets →
+    `tactus_spell_checker_name`, `tactus_settings_title`, `tactus_spell_checker_settings`
+  - `res/values-it/strings.xml` → `show_setup_wizard_icon_summary`, which names the app only there
   - the APK filename prefix in `app/build.gradle.kts`
 
-  Those three names also exist in the **other 55 locale files**, and were renamed there too on
-  2026-12-07 (`fa800387`), along with the one Italian string that names the app in the
-  launcher-icon setting. **This will conflict on every upstream translation sync** — that is the
-  known cost, not a mistake to undo. **The phone reads more than the default and Czech files**: its
-  locale list is `[en_CZ, cs_CZ, de_CZ]`, and Android resolves `en_CZ` to `values-en-rGB`. A new
-  English string added only to `values/strings.xml` therefore renders in American spelling under
-  upstream's British `values-en-rGB` neighbours — add it to `-rGB`, `-rAU`, `-rCA` and `-rIN` too.
+  Upstream's own `spell_checker_service_name`, `ime_settings` and `android_spell_checker_settings`
+  stay exactly as upstream has them, in every language, and nothing uses them. They used to be renamed
+  in 55 locale files, which would have conflicted on every translation sync; the price of the change
+  is that those three names are English outside Czech. **After a merge, check that no new upstream
+  code uses them**: `git grep -nE "spell_checker_service_name|[./]ime_settings|android_spell_checker_settings" -- app/src ':!*/values*'`.
+
+- **New strings go to `strings_tactus.xml`** (`res/values` and `res/values-cs`), not into upstream's
+  `strings.xml`. The phone reads more than those two: its locale list is `[en_CZ, cs_CZ, de_CZ]`, and
+  Android resolves `en_CZ` to `values-en-rGB`. A string whose British spelling differs from the
+  American one needs a copy in `-rGB`, `-rAU`, `-rCA` and `-rIN` too.
 
   **Do not rename HeliBoard where it refers to the upstream project** rather than to this app — the
   gesture-data screens credit "The HeliBoard Gesture Data Project Contributors" and promote
@@ -69,31 +72,21 @@ New theming work should extend these (motion/animation tokens, background images
 
 ## What this fork changes in upstream's own files
 
-**129 upstream files, 3362 changed lines**, re-counted against `10638635` on 2026-12-20
-(`git diff --numstat 10638635`, added plus deleted, keeping only paths that exist at the fork
-point). A third of the added lines are comment. The 110 files / 2390 lines this section used to
-quote were measured on 2026-12-18, before F7 to F10; the dry-run note below still holds that
-snapshot and its reasoning, not today's figures. **Re-measure before quoting these.**
+No totals here, because every one written down was out of date within days. Ask git, with
+`10638635` as the fork point:
 
-The full ranked list, with hunk counts, is in
-`docs/superpowers/notes/2026-12-18-upstream-merge-dry-run.md` — as of its own date. A file loaded
-into every session should say where the list is, not be the list.
+```
+git diff --diff-filter=M --shortstat 10638635 HEAD                  # upstream files changed, and lines
+git diff -U0 10638635 HEAD -- <file> | grep -c '^@@'                # hunks in one file
+```
 
-**Ranked by merge risk** — hunks, not lines, because twenty scattered one-line changes conflict more
-readily than one block of two hundred:
+A full ranked list, as of its own date, is in
+`docs/superpowers/notes/2026-12-18-upstream-merge-dry-run.md`.
 
-| file | lines | hunks |
-|---|---|---|
-| `keyboard/KeyboardSwitcher.kt` | 125 | **26** |
-| `latin/inputlogic/InputLogic.java` | 256 | 19 |
-| `latin/LatinIME.java` | 83 | 15 |
-| `settings/dialogs/ColorThemePickerDialog.kt` | 54 | 14 |
-| `latin/settings/SettingsValues.java` | 41 | 14 |
-| `keyboard/KeyboardView.java` | 115 | 14 |
-| `latin/settings/Settings.java` | 36 | 13 |
-
-`settings/WelcomeWizard.kt` is larger still at 269 lines, but it is one hunk and all deletion —
-replaced by `settings/onboarding/`.
+**Merge risk goes by hunks, not lines**, because twenty scattered one-line changes conflict more
+readily than one block of two hundred. The files with the most are `keyboard/KeyboardSwitcher.kt`,
+`latin/inputlogic/InputLogic.java` and `latin/LatinIME.java`. `settings/WelcomeWizard.kt` is a large
+change but one hunk and all deletion, replaced by `settings/onboarding/`.
 
 Most of this is irreducible: the additions are imports, a field or two, and calls into `expander/`,
 `autocaps/` and `theming/motion/`, where the logic already lives. The count is high because there are
