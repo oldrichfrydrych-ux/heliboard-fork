@@ -146,14 +146,12 @@ class SwipeIndexService internal constructor(
     /**
      * True when the vocabulary already matches the dictionaries on disk.
      *
-     * Asked before the build service is started, because starting it is not free: the service has
-     * to enter the foreground within a few seconds of being started, so the notification is up
-     * before anything has looked at a fingerprint. A keyboard that shows with nothing to build
-     * flashed a notification to decide that.
+     * Asked, through [whenStale], before the build service is started, because starting it is not
+     * free: the service has to enter the foreground within a few seconds of being started, so the
+     * notification is up before anything has looked at a fingerprint. A keyboard that shows with
+     * nothing to build flashed a notification to decide that.
      *
-     * Only [fingerprint] and a field, no file contents, so it is safe on the thread that noticed
-     * the keyboard appearing -- the same cost [fingerprint] already documents as cheap enough to
-     * pay on every start.
+     * [fingerprint] reads the disk, so never on the main thread.
      *
      * Fails open. If asking throws, the answer is "not up to date" and the build goes ahead: a
      * wasted walk costs battery, a skipped one costs the user their swipe typing.
@@ -205,6 +203,42 @@ class SwipeIndexService internal constructor(
                 }
             } catch (t: Throwable) {
                 SwipeLog.error(TAG, "could not load the cached swipe index", t)
+            }
+        }
+    }
+
+    /**
+     * Puts words learned since the last look into the published vocabulary. Returns immediately.
+     *
+     * Reads only the user's own dictionaries and walks no installed one. Publishes nothing when the
+     * list of words is the same, and does nothing before there is an index to add them to: loading
+     * or building one reads them anyway.
+     */
+    fun refreshPersonalWords() {
+        executor.execute {
+            try {
+                if (base != null && refreshOverlay()) relayer()
+            } catch (t: Throwable) {
+                SwipeLog.error(TAG, "could not refresh the personal words", t)
+            }
+        }
+    }
+
+    /**
+     * Calls [ask] if the vocabulary has to be built, and never if there is nothing to build it from.
+     *
+     * The whole question goes to the index thread. The caller is the main thread showing the
+     * keyboard, where listing directories and hashing headers does not belong, and a cache still
+     * loading there would read as "stale": behind it in the queue, the answer is the real one.
+     * [ask] runs on the index thread too.
+     */
+    internal fun whenStale(ask: () -> Unit) {
+        executor.execute {
+            try {
+                if (source.files().isEmpty()) buildState = SwipeBuildState.NOTHING_TO_INDEX
+                else if (!isUpToDate()) ask()
+            } catch (t: Throwable) {
+                SwipeLog.error(TAG, "could not check the swipe index", t)
             }
         }
     }
@@ -320,27 +354,33 @@ class SwipeIndexService internal constructor(
     @Volatile private var overlayFor: String? = null
 
     /**
-     * Rebuilds the personal overlay if its own fingerprint has moved. **Index thread only.**
+     * Rereads the personal words if their own fingerprint has moved.
      *
-     * Returns whether it changed, so a caller holding a perfectly good base can re-layer instead of
-     * doing nothing. Cheap: these files are the user's own vocabulary, not a hundred thousand words.
+     * Returns whether the words themselves changed, so a caller holding a perfectly good base can
+     * re-layer. The history file moves after nearly every use of the keyboard, mostly to count words
+     * it already holds, and re-layering sorts the whole vocabulary.
+     *
+     * Synchronized, as are [relayer] and [publish]: the build service publishes from a thread of its
+     * own, and re-layering an old base over its new one would undo the build.
      */
-    private fun refreshOverlay(): Boolean {
+    @Synchronized private fun refreshOverlay(): Boolean {
         val source = personal ?: return false
         val wanted = PersonalWords.fingerprint(source)
         if (overlayFor == wanted) return false
-        overlay = PersonalWords.words(source)
+        val words = PersonalWords.words(source)
         overlayFor = wanted
+        if (words.toSet() == overlay.toSet()) return false
+        overlay = words
         return true
     }
 
-    /** Publishes the personal words onto an unchanged base. **Index thread only.** */
-    private fun relayer() {
+    /** Publishes the personal words onto an unchanged base. */
+    @Synchronized private fun relayer() {
         val current = base ?: return
         publishLayered(PersonalWords.layered(current, overlay))
     }
 
-    private fun publish(index: WordIndex, fingerprint: String) {
+    @Synchronized private fun publish(index: WordIndex, fingerprint: String) {
         base = index
         builtFor = fingerprint
         publishLayered(PersonalWords.layered(index, overlay))

@@ -55,6 +55,23 @@ class BuiltInSwipeEngineTest {
         assertEquals("hey", engine.decode(trace("hey", keyboard), keyboard, 3).first().word)
     }
 
+    /** Read per gesture, so the setting holds at once and without building the index again. */
+    @Test fun anOffensiveWordIsOfferedOnlyWhileTheUserDoesNotBlockThem() {
+        val keyboard = board()
+        var block = true
+        val rude = WordIndex(listOf(
+            IndexedWord("hey", 0.9f, offensive = true), IndexedWord("hoy", 0.5f), IndexedWord("he", 0.4f),
+        ))
+        val engine = BuiltInSwipeEngine({ block }) { rude }
+        fun words(max: Int) = engine.decode(trace("hey", keyboard), keyboard, max).map { it.word }
+
+        assertTrue("hey" !in words(3))
+        // It must not take a place either: the next best word still comes.
+        assertTrue(words(1).isNotEmpty(), "the blocked word used up the only place")
+        block = false
+        assertEquals("hey", words(3).first())
+    }
+
     @Test fun atMostTheRequestedNumberOfCandidatesComeBack() {
         val keyboard = board()
         val engine = BuiltInSwipeEngine { index }

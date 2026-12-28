@@ -5,6 +5,7 @@ import java.io.DataOutputStream
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -69,6 +70,30 @@ class SourcedIndexTest {
         assertEquals(listOf("cs", "en"), back.index(formula).let { it.languagesOf(it.of("no")) })
     }
 
+    /** Marked, not dropped, so that changing the setting needs no new walk. */
+    @Test fun anOffensiveWordKeepsItsMarkThroughAFile() {
+        val rude = SourceWords("cs", listOf("ano" to 200, "vole" to 100), offensive = setOf("vole"))
+        val file = temp()
+        SourcedIndex.of(listOf(rude), formula, cap = 100).write(file, fingerprint)
+        val index = assertNotNull(SourcedIndex.read(file, fingerprint)).index(formula)
+        assertTrue(index.of("vole").offensive)
+        assertFalse(index.of("ano").offensive)
+    }
+
+    /** As when tapping, where each dictionary answers for itself: one that does not mind is enough. */
+    @Test fun aWordOnlyOneOfTwoDictionariesMarksIsNotOffensive() {
+        val index = SourcedIndex.of(listOf(
+            SourceWords("cs", listOf("prd" to 50, "kop" to 60), offensive = setOf("prd")),
+            SourceWords("en", listOf("prd" to 20)),
+        ), formula, cap = 100).index(formula)
+        assertFalse(index.of("prd").offensive)
+    }
+
+    @Test fun aLearnedWordTheDictionaryMarksStaysMarked() {
+        val base = WordIndex(listOf(IndexedWord("vole", 0.5f, offensive = true)))
+        assertTrue(base.withLearned(listOf("vole", "mum")).of("vole").offensive)
+    }
+
     @Test fun aFrequencyPastWhatADictionaryCanHoldIsClampedRatherThanWrapped() {
         val file = temp()
         SourcedIndex.of(listOf(SourceWords("cs", listOf("a1" to 300, "b1" to 255, "c1" to 200))), formula, 9)
@@ -98,11 +123,23 @@ class SourcedIndexTest {
         assertNull(SourcedIndex.read(file, fingerprint))
     }
 
+    /** And from before offensive words were kept: it lacks them, so it has to be built again. */
+    @Test fun aVersionTwoFileReadsAsNoIndex() {
+        val file = temp()
+        DataOutputStream(file.outputStream()).use {
+            it.writeInt(0x53574950); it.writeInt(2); it.writeUTF(fingerprint)
+            it.writeByte(1); it.writeUTF("cs"); repeat(256) { _ -> it.writeInt(0) }
+            it.writeInt(1); it.writeUTF("hello"); it.writeByte(1); it.writeByte(0); it.writeByte(9)
+            it.writeByte(0)
+        }
+        assertNull(SourcedIndex.read(file, fingerprint))
+    }
+
     /** An oversized allocation is an `Error`, not an `Exception`, and once killed the keyboard. */
     @Test fun aCorruptSizeReadsAsNoIndex() {
         val file = temp()
         DataOutputStream(file.outputStream()).use {
-            it.writeInt(0x53574950); it.writeInt(2); it.writeUTF(fingerprint)
+            it.writeInt(0x53574950); it.writeInt(3); it.writeUTF(fingerprint)
             it.writeByte(0); it.writeInt(Int.MAX_VALUE)
         }
         assertNull(SourcedIndex.read(file, fingerprint))
@@ -110,8 +147,7 @@ class SourcedIndexTest {
 
     /** The next-word dictionary sits among the indexed ones with every word at frequency 1. */
     @Test fun theNextWordDictionaryAddsNoWords() {
-        assertTrue(!IndexBuilder.shouldIndex("nevím", 1, isNotAWord = false, isOffensive = false,
-            blockOffensive = true, scriptHasCases = true))
+        assertTrue(!IndexBuilder.shouldIndex("nevím", 1, isNotAWord = false, scriptHasCases = true))
     }
 
     /** What a word at rank 1 000 of the largest dictionary gets, for words only the user has. */

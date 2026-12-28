@@ -70,7 +70,12 @@ internal object PersonalWords {
             SwipeLog.error(TAG, "could not list the personal dictionaries", t)
             emptyList()
         }
-            .map { "${it.name}:${it.length()}:${it.lastModified()}" }
+            .flatMap { dictionary ->
+                // A directory's own time moves when a file is added, not when one is rewritten, so
+                // it is the files inside that are stamped.
+                val files = dictionary.listFiles()?.toList() ?: listOf(dictionary)
+                files.map { "${dictionary.name}/${it.name}:${it.length()}:${it.lastModified()}" }
+            }
             .sorted()
             .joinToString("|")
         return MessageDigest.getInstance("SHA-256").digest(listing.toByteArray())
@@ -94,6 +99,10 @@ internal object PersonalWords {
 
 /**
  * The four dictionaries the keyboard writes for itself, in the root of `filesDir`.
+ *
+ * Each is a **directory** named like a `.dict` file, holding a header and a body: that is how the
+ * native code writes a dictionary it can update (`ver4_dict_buffers.cpp`), and it opens one by the
+ * directory's path. An imported dictionary is a single file, which is what the base index looks for.
  *
  * Listed by name rather than by walking, so `dicts/` -- the directory the base index owns -- cannot
  * be swept in by accident, and so a file the user dropped into `filesDir` is never indexed either.
@@ -121,7 +130,7 @@ internal class PersonalDictionaries(
         if (wanted.isEmpty()) return emptyList()
         return filesDir.listFiles()
             ?.filter { file ->
-                file.isFile && file.name.endsWith(".dict") && wanted.any { file.name.startsWith(it) }
+                file.isDirectory && file.name.endsWith(".dict") && wanted.any { file.name.startsWith(it) }
             }
             .orEmpty()
     }

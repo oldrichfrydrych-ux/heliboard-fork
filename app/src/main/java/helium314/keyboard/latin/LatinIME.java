@@ -961,6 +961,7 @@ public class LatinIME extends InputMethodService implements
         Log.i(TAG, "onWindowHidden");
         closeMainKeyboard();
         clearNavigationBarColor();
+        SwipeTyping.INSTANCE.onKeyboardHidden();
     }
 
     void onFinishInputInternal() {
