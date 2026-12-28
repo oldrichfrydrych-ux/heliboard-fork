@@ -52,7 +52,7 @@ class KeyMotion(
             if (!value.enabled) clear()
         }
 
-    /** How many keys have something in flight. */
+    /** How many keys are moving or held down. */
     val runningCount: Int get() = entries.size
 
     /** The scale to draw [key] at: 1 when it has nothing in flight. */
@@ -76,7 +76,7 @@ class KeyMotion(
         entry.isPress = true
         start(
             key, entry, entry.scale, MotionSpec.KEY_PRESS_SCALE, SpringRole.PRESS_DOWN,
-            MotionSprings.SCALE_UNIT,
+            MotionSprings.SCALE_UNIT, held = true,
         ) { entry.scale = it }
     }
 
@@ -135,6 +135,10 @@ class KeyMotion(
         role: SpringRole,
         minVisibleChange: Float,
         delayMs: Long = 0L,
+        /** Whether the key stays where the spring left it. A press settles in about a tenth of a
+         *  second while the finger may rest there for much longer, and the release that ends it has
+         *  to find the key still down. */
+        held: Boolean = false,
         apply: (Float) -> Unit,
     ) {
         // a re-press mid-release continues from where the key actually is, which is the whole
@@ -151,7 +155,7 @@ class KeyMotion(
                 onFrame.invalidate(key)
             },
             onEnd = {
-                entries.remove(key)
+                if (held) apply(to) else entries.remove(key)
                 onFrame.invalidate(key)
             },
         )

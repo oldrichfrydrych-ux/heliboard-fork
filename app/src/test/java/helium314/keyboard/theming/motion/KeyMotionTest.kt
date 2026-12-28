@@ -86,6 +86,35 @@ class KeyMotionTest {
         assertEquals(1f, m.scaleOf(keyA))
     }
 
+    /** A held key stays down. The press spring settles in about a tenth of a second, and settling
+     *  used to drop the entry whatever the finger was doing: the key jumped back to full size under
+     *  it, and the release that followed found nothing to animate. */
+    @Test fun aHeldKeyStaysShrunkAfterItsSpringSettles() {
+        val driver = FakeSpringDriver()
+        val m = motion(driver)
+        m.press(keyA)
+        driver.started.last().onValue(0.89f)
+        driver.started.last().onEnd()
+        assertEquals(MotionSpec.KEY_PRESS_SCALE, m.scaleOf(keyA))
+
+        m.release(keyA)
+        assertEquals(2, driver.started.size, "the release did not animate")
+        assertEquals(MotionSpec.KEY_PRESS_SCALE, driver.started.last().from)
+        assertEquals(1f, driver.started.last().to)
+        driver.started.last().onEnd()
+        assertEquals(0, m.runningCount)
+        assertEquals(1f, m.scaleOf(keyA))
+    }
+
+    /** Only a press is held where its spring left it; a key that rose is finished. */
+    @Test fun aKeyThatHasRisenLeavesNoEntry() {
+        val driver = FakeSpringDriver()
+        val m = motion(driver)
+        m.rise(listOf(listOf(keyA)))
+        driver.started.last().onEnd()
+        assertEquals(0, m.runningCount)
+    }
+
     // Review Focus 4: the squish is skipped during gesture typing, so a release can arrive with
     // nothing to release
     @Test fun releasingAKeyThatWasNeverPressedDoesNothing() {

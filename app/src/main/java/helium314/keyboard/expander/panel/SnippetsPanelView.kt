@@ -3,6 +3,7 @@ package helium314.keyboard.expander.panel
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Typeface
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.View
@@ -71,6 +72,10 @@ class SnippetsPanelView @JvmOverloads constructor(
     private var appHasFolder = false
     private var foldersScroll: View? = null
     private var foldersRow: LinearLayout? = null
+    // What the keyboard's own labels look like, for the chips: set per open, like the rest.
+    private var chipTextColor = 0
+    private var chipTextSize = 0f
+    private var chipTypeface: Typeface? = null
     private var adapter: SnippetsAdapter? = null
     private var latinIME: LatinIME? = null
     private var actionListener: KeyboardActionListener? = null
@@ -125,6 +130,9 @@ class SnippetsPanelView @JvmOverloads constructor(
         params.updateParams(panelLayoutParams.bottomRowKeyboardHeight, keyVisualAttr)
         KeyboardTypeface.customTypeface()?.let { params.mTypeface = it }
 
+        chipTextColor = params.mTextColor
+        chipTextSize = params.mLabelSize.toFloat()
+        chipTypeface = params.mTypeface
         listOf(headerView, placeholderView).forEach {
             it ?: return@forEach
             KeyboardTypeface.applyToTextView(it)
@@ -251,15 +259,16 @@ class SnippetsPanelView @JvmOverloads constructor(
         if (!appHasFolder) keptFolder = name
     }
 
-    private fun folderChip(name: String): View = TextView(context).apply {
-        text = if (name.isEmpty()) context.getString(R.string.snippets_panel_folder_all) else name
-        setPadding(CHIP_PADDING, CHIP_PADDING / 2, CHIP_PADDING, CHIP_PADDING / 2)
-        maxLines = 1
-        alpha = if (name == folder) 1f else 0.6f
-        setOnClickListener {
-            choose(name)
-            fill()
-        }
+    private fun folderChip(name: String): View = FolderChip.create(
+        context,
+        label = if (name.isEmpty()) context.getString(R.string.snippets_panel_folder_all) else name,
+        selected = name == folder,
+        textColor = chipTextColor,
+        textSizePx = chipTextSize,
+        typeface = chipTypeface,
+    ) {
+        choose(name)
+        fill()
     }
 
     private fun findViews() {
@@ -288,8 +297,5 @@ class SnippetsPanelView @JvmOverloads constructor(
 
     private companion object {
         private const val TAG = "SnippetsPanelView"
-
-        /** Enough that a chip is a comfortable tap target without the row eating a list entry. */
-        private const val CHIP_PADDING = 24
     }
 }
