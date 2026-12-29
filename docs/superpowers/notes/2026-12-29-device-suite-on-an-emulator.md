@@ -64,6 +64,32 @@ the absence of a file on a device.
 /data/user/0/cz.olda.keyboard.debug/files/swipe` at `SwipeDecodeOnDeviceTest.kt:47`. In the run
 above, before the change, that same test on that same bare device reported a pass.
 
+## The script waits for that broadcast now
+
+`tools/run-device-tests.sh` clears logcat before the installs and, when a version was already
+installed, waits for `SystemBroadcastReceiver`'s "Package has been replaced" before starting the
+run, then gives the receiver three seconds to finish killing the process. A first-ever install sends
+no such broadcast at all, and `version_before` is empty in exactly that case, so the wait is skipped
+there instead of sitting out a 90 s timeout.
+
+Both halves were exercised on this emulator:
+
+- **First install** (`versionCode none -> 25680`, no broadcast): the wait was skipped and the whole
+  suite ran to a verdict -- 11 tests, 5 failures -- where the same script had died with "Process
+  crashed." before a single test reported.
+- **Reinstall of the same APK** (`version_before` set, broadcast sent): "Waiting for the
+  package-replaced broadcast..." printed, the wait matched rather than timing out, and
+  `NgramDictOnDeviceTest` came back `OK (4 tests)`. The run's own logcat holds **no** "Killing my
+  process" line, because the kill now happens before the capture starts.
+
+On the phone none of this fires: the receiver only kills when the IME is not the current one, and
+there Tactus is. The cost there is one `logcat -d` and a few seconds.
+
+That second run also failed `PersonalWordsOnDeviceTest` ("not what the keyboard writes: []"), which
+had passed earlier the same day. **Not a regression**: a changed versionCode makes the app delete
+every extracted dictionary but `*user.dict`, and this emulator's data directory was fresh, so there
+was no learned-word directory to find. The script's own note about that is printed right above it.
+
 ## The numbers, and why not to quote them
 
 `context-lookup-report.txt` came back real -- per gesture median 913 us, p95 28 203 us; per lookup
