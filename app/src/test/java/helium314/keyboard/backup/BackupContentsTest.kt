@@ -64,4 +64,34 @@ class BackupContentsTest {
             BackupContents.everything.any { it.pattern == narrow.pattern }
         })
     }
+
+    @Test fun theLearnedWordsBackupTakesOnlyWhatWasTyped() {
+        val taken = listOf(
+            "UserHistoryDictionary.en/UserHistoryDictionary.en.body",
+            "UserHistoryDictionary.en/UserHistoryDictionary.en.header",
+        )
+        for (name in taken) assertTrue(matches(BackupContents.learnedWords, name), "not taken: $name")
+
+        val left = listOf(
+            "clipboard/db",                 // what was pasted stays on the phone
+            "dicts/cs/main_user.dict",      // imported, not learned
+            "custom_font",
+            "blacklists/en.txt",
+        )
+        for (name in left) assertFalse(matches(BackupContents.learnedWords, name), "taken: $name")
+    }
+
+    @Test fun learnedWordsAndConfigurationTogetherAreEverythingButTheClipboard() {
+        val both = (BackupContents.learnedWords + BackupContents.configurationOnly).map { it.pattern }.toSet()
+        val everythingButTheClipboard =
+            BackupContents.everything.map { it.pattern }.toSet() - "clipboard/.*"
+        assertEquals(everythingButTheClipboard, both)
+    }
+
+    @Test fun theTwoListsDoNotOverlap() {
+        val configuration = BackupContents.configurationOnly.map { it.pattern }.toSet()
+        for (pattern in BackupContents.learnedWords.map { it.pattern }) {
+            assertFalse(pattern in configuration, "in both backups: $pattern")
+        }
+    }
 }

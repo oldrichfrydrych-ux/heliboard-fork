@@ -23,7 +23,11 @@ import kotlin.test.assertTrue
  * needs the whole batch parsed at once, which does not fit an app heap — see
  * `DeviceFixtureWriterTest`, which writes what this reads.
  *
- * Off unless the fixture has been pushed, so a run on a bare device passes without it.
+ * **Fails when the fixture has not been pushed, rather than passing quietly.** It used to return
+ * early, which is how two runs reported `OK (3 tests)` in 0.05 s while measuring nothing --
+ * `2026-12-20-on-device-suite-real-fixtures.md` was written about exactly that, and
+ * `SwipeIndexOnDeviceTest` beside it has asserted ever since. A bare device is meant to go red
+ * here: a measurement that cannot run has not passed.
  *
  * **Never run this with `./gradlew connectedDebugNoMinifyAndroidTest`.** That task uninstalls the
  * app under test when it finishes, which on this project is the keyboard someone is actually using:
@@ -40,7 +44,13 @@ class SwipeDecodeOnDeviceTest {
         )
         val indexFile = File(dir, "index.bin")
         val gesturesFile = File(dir, "gestures.json")
-        if (!indexFile.isFile || !gesturesFile.isFile) return
+        assertTrue(
+            indexFile.isFile && gesturesFile.isFile,
+            "no index.bin and gestures.json in ${dir.absolutePath}: this run would measure nothing " +
+                "and report OK. See " +
+                "docs/superpowers/notes/2026-12-20-on-device-suite-real-fixtures.md for how to " +
+                "put the fixtures back.",
+        )
 
         val index = assertNotNull(
             SourcedIndex.read(indexFile, FINGERPRINT)?.index(WordPrior.SHIPPED),

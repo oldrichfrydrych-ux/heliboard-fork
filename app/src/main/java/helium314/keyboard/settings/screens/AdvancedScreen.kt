@@ -43,6 +43,8 @@ import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.settings.dialogs.TextInputDialog
 import helium314.keyboard.backup.AutoBackup
 import helium314.keyboard.backup.AutoBackupPreference
+import helium314.keyboard.backup.EncryptedBackupPreference
+import helium314.keyboard.backup.EncryptedBackupSetting
 import helium314.keyboard.settings.preferences.BackupRestorePreference
 import helium314.keyboard.stats.TYPING_STATS_SETTING_KEY
 import helium314.keyboard.settings.preferences.LoadGestureLibPreference
@@ -242,6 +244,11 @@ fun createAdvancedSettings(context: Context) = listOf(
     // SettingsWithoutKey entry, so this screen needs one Setting and an import, nothing upstream.
     Setting(context, AutoBackup.KEY_FOLDER, R.string.auto_backup_title) {
         AutoBackupPreference(it)
+    },
+    // Tactus: the encrypted backup of learned words (T10). One Setting and an import again; the
+    // switch, both actions and every dialog live in the fork's own EncryptedBackupPreference.
+    Setting(context, EncryptedBackupSetting.KEY_ENABLED, R.string.tactus_encrypted_backup_title) {
+        EncryptedBackupPreference(it)
     },
     Setting(context, Settings.PREF_TIMESTAMP_FORMAT, R.string.timestamp_format_title) { setting ->
         TextInputPreference(setting, Defaults.PREF_TIMESTAMP_FORMAT, stringResource(R.string.timestamp_description)) { checkTimestampFormat(it) }
