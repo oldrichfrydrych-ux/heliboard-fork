@@ -42,4 +42,6 @@
     <string name="tactus_encrypted_backup_nothing">V tom souboru není nic k obnovení. Nic se nezměnilo.</string>
     <!-- %s je důvod ze systému. -->
     <string name="tactus_encrypted_backup_failed">Nepovedlo se to: %s. Nic se nezměnilo.</string>
+
+    <string name="send_text_too_long">Text je na odeslání moc dlouhý</string>
 </resources>

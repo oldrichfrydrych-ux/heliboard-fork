@@ -47,4 +47,7 @@
     <string name="tactus_encrypted_backup_nothing">There is nothing in that file to restore. Nothing was changed.</string>
     <!-- %s is the reason, from the system. -->
     <string name="tactus_encrypted_backup_failed">It did not work: %s. Nothing was changed.</string>
+
+    <!-- A long press of Enter sends the text of the field to another app -->
+    <string name="send_text_too_long">The text is too long to send</string>
 </resources>
