@@ -24,4 +24,24 @@
     <string name="setup_languages_english">Type in English too</string>
     <string name="setup_languages_english_summary">%s and English together, without switching the keyboard</string>
     <string name="setup_languages_continue">Continue</string>
+    <!-- The encrypted backup of learned words (T10). -->
+    <string name="tactus_encrypted_backup_title">Encrypted backup of learned words</string>
+    <string name="tactus_encrypted_backup_summary">A file you keep yourself, locked with a password. The automatic backup never holds these.</string>
+    <string name="tactus_encrypted_backup_warning">Without the password the backup cannot be restored. Not by you, and not by anyone else: there is no copy of it and no way around it.</string>
+    <string name="tactus_encrypted_backup_export">Write a backup</string>
+    <string name="tactus_encrypted_backup_export_summary">The words the keyboard has learned from you, and your personal dictionary. Not the clipboard history.</string>
+    <string name="tactus_encrypted_backup_restore">Restore from a backup</string>
+    <string name="tactus_encrypted_backup_restore_summary">A wrong password changes nothing.</string>
+    <string name="tactus_encrypted_backup_password">Password, at least 8 characters</string>
+    <string name="tactus_encrypted_backup_password_again">The same password again</string>
+    <string name="tactus_encrypted_backup_password_mismatch">The two passwords are not the same. Nothing was written.</string>
+    <string name="tactus_encrypted_backup_working">Working…</string>
+    <string name="tactus_encrypted_backup_written">The backup is written. Keep the password somewhere safe.</string>
+    <!-- %d is how many words were added to the personal dictionary. -->
+    <string name="tactus_encrypted_backup_restored">Restored. %d words added to the personal dictionary.</string>
+    <string name="tactus_encrypted_backup_wrong_password">Wrong password, or the file is damaged. Nothing was changed.</string>
+    <string name="tactus_encrypted_backup_not_a_backup">That is not an encrypted Tactus backup. Nothing was changed.</string>
+    <string name="tactus_encrypted_backup_nothing">There is nothing in that file to restore. Nothing was changed.</string>
+    <!-- %s is the reason, from the system. -->
+    <string name="tactus_encrypted_backup_failed">It did not work: %s</string>
 </resources>

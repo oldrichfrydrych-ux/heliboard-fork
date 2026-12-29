@@ -17,4 +17,24 @@
     <string name="setup_languages_english">Psát zároveň anglicky</string>
     <string name="setup_languages_english_summary">Bez přepínání klávesnice: %s a angličtina dohromady</string>
     <string name="setup_languages_continue">Pokračovat</string>
+    <!-- Šifrovaná záloha naučených slov (T10). -->
+    <string name="tactus_encrypted_backup_title">Šifrovaná záloha naučených slov</string>
+    <string name="tactus_encrypted_backup_summary">Soubor, který si uschováte sami, zamčený heslem. Automatická záloha naučená slova nikdy neobsahuje.</string>
+    <string name="tactus_encrypted_backup_warning">Bez hesla zálohu nelze obnovit. Ani vy, ani nikdo jiný: neexistuje její kopie ani žádná cesta okolo.</string>
+    <string name="tactus_encrypted_backup_export">Zapsat zálohu</string>
+    <string name="tactus_encrypted_backup_export_summary">Slova, která se klávesnice naučila od vás, a váš osobní slovník. Historie schránky ne.</string>
+    <string name="tactus_encrypted_backup_restore">Obnovit ze zálohy</string>
+    <string name="tactus_encrypted_backup_restore_summary">Špatné heslo nic nezmění.</string>
+    <string name="tactus_encrypted_backup_password">Heslo, nejméně 8 znaků</string>
+    <string name="tactus_encrypted_backup_password_again">Stejné heslo znovu</string>
+    <string name="tactus_encrypted_backup_password_mismatch">Hesla se neshodují. Nic se nezapsalo.</string>
+    <string name="tactus_encrypted_backup_working">Pracuji…</string>
+    <string name="tactus_encrypted_backup_written">Záloha je zapsaná. Heslo si dobře uschovejte.</string>
+    <!-- %d je počet slov přidaných do osobního slovníku. -->
+    <string name="tactus_encrypted_backup_restored">Obnoveno. Do osobního slovníku přibylo %d slov.</string>
+    <string name="tactus_encrypted_backup_wrong_password">Špatné heslo, nebo je soubor poškozený. Nic se nezměnilo.</string>
+    <string name="tactus_encrypted_backup_not_a_backup">Tohle není šifrovaná záloha Tactu. Nic se nezměnilo.</string>
+    <string name="tactus_encrypted_backup_nothing">V tom souboru není nic k obnovení. Nic se nezměnilo.</string>
+    <!-- %s je důvod ze systému. -->
+    <string name="tactus_encrypted_backup_failed">Nepovedlo se to: %s</string>
 </resources>
