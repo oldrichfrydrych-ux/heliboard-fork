@@ -67,4 +67,27 @@ object BackupContents {
         )
         everything.filterNot { it.pattern in excluded }
     }
+
+    /**
+     * What the encrypted backup takes: only what records what was typed.
+     *
+     * Olda reversed his 2026-12-18 no on 2026-12-29 -- learned words may leave the phone, in a file
+     * encrypted under a password he types. See
+     * `docs/superpowers/specs/2026-12-29-encrypted-learned-words-backup-design.md`.
+     *
+     * Derived as the remainder: whatever [everything] holds that [configurationOnly] does not, less
+     * the clipboard. So the two lists together are [everything] minus `clipboard/.*` by
+     * construction, not by a third list that could drift from both -- and a pattern added upstream
+     * lands in one of them and has to be considered here too.
+     *
+     * The clipboard history stays out of this backup as it stays out of the automatic one. It is
+     * the one place where a pasted password or code ends up, and it is not a learned word.
+     *
+     * This is only half of what the backup carries: the personal dictionary is not in the
+     * keyboard's files at all, and travels as its own entry -- see [PersonalDictionaryEntries].
+     */
+    val learnedWords by lazy {
+        val configuration = configurationOnly.mapTo(mutableSetOf()) { it.pattern }
+        everything.filterNot { it.pattern in configuration || it.pattern == "clipboard/.*" }
+    }
 }
