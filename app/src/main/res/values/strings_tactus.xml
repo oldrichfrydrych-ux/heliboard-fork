@@ -32,7 +32,8 @@
     <string name="tactus_encrypted_backup_export_summary">The words the keyboard has learned from you, and your personal dictionary. Not the clipboard history.</string>
     <string name="tactus_encrypted_backup_restore">Restore from a backup</string>
     <string name="tactus_encrypted_backup_restore_summary">A wrong password changes nothing.</string>
-    <string name="tactus_encrypted_backup_password">Password, at least 8 characters. A sentence you will remember is better than a short word.</string>
+    <string name="tactus_encrypted_backup_password">Password</string>
+    <string name="tactus_encrypted_backup_password_hint">At least 8 characters. A sentence you will remember is better than a short word.</string>
     <string name="tactus_encrypted_backup_password_again">The same password again</string>
     <string name="tactus_encrypted_backup_password_mismatch">The two passwords are not the same. Nothing was written.</string>
     <string name="tactus_encrypted_backup_working">Working…</string>

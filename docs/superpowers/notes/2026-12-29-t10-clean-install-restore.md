@@ -58,3 +58,20 @@ picker, the personal entry parsed before anything is replaced, `afterRestore` ca
 count clamped, the device-protected directory backed up): **`Tests run: 14, Failures: 4`**, the same
 four, all three of these passing, the only assumption violation still `InstallCzechDictTest`'s, and
 the emulator's personal dictionary empty afterwards.
+
+## The screen, walked afterwards
+
+Walking it on an API 37 emulator the same day showed that the section above was right to doubt it:
+**no backup could be written at all.** The dialog calls `onDismissRequest` after `onConfirmed`, which
+reset the step, so the second password was never asked for and an empty file was left behind. The row
+was also missing from the Advanced screen and could only be found by search, the password was
+readable while it was typed, and "Working…" stayed on the screen after a restore.
+
+All of that is fixed, and `EncryptedBackupScreenTest` now goes through the screen itself. On the
+emulator, with the `optimized` build: cancelling and two different passwords leave no file; a backup
+is written; on another, clean install a wrong password changes nothing, and the right one brings back
+the personal word and the history (a backup written after the restore is as long as the one restored).
+
+One of the eight attempts that should have written a backup did not. The emulator was starved by a
+test run beside it, the message was not recorded, and the six attempts after it all worked, so the
+cause is not known. Not walked on the phone.
