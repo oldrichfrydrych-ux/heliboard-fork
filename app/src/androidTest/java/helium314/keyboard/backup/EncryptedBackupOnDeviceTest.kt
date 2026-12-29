@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.backup
 
+import android.os.Build
 import android.provider.UserDictionary
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -24,9 +25,10 @@ import kotlin.test.assertTrue
  * ended. Nothing here touches a word that was already there.
  *
  * [aRestoreOntoACleanInstallPutsEverythingBack] is the phase's own fourth task -- restore on a clean
- * install, not only on the phone that wrote the backup. It **skips itself on a phone that has
- * learned anything**, because a restore moves `filesDir` aside, and a test is no reason to carry
- * that risk over somebody's real learned words. An emulator with a fresh install is where it runs.
+ * install, not only on the phone that wrote the backup. It **runs on an emulator and nowhere
+ * else**, because a restore moves the whole of `filesDir` aside and a test is no reason to carry
+ * that risk over a real phone's dictionaries, fonts and layouts. On Olda's phone it reports as
+ * skipped, which is correct rather than a gap.
  */
 @RunWith(JUnit4::class)
 class EncryptedBackupOnDeviceTest {
@@ -52,6 +54,13 @@ class EncryptedBackupOnDeviceTest {
         }
         File(context.cacheDir, "learned-restore.zip").delete()
     }
+
+    /** `ranchu` is the modern Android emulator, `goldfish` the older one. */
+    private fun onAnEmulator(): Boolean =
+        Build.HARDWARE in setOf("goldfish", "ranchu") ||
+            Build.FINGERPRINT.startsWith("generic") ||
+            Build.FINGERPRINT.contains("emulator") ||
+            Build.PRODUCT.contains("sdk")
 
     private fun ourWordsInTheProvider() =
         PersonalDictionaryEntries.read(context).filter { it.word.startsWith("zzztactus") }
@@ -85,6 +94,16 @@ class EncryptedBackupOnDeviceTest {
     }
 
     @Test fun aRestoreOntoACleanInstallPutsEverythingBack() {
+        // An emulator, and nothing else. An empty `filesDir` was the first guard here and it is not
+        // enough: a phone that has learned nothing yet still holds the hand-added Czech dictionary,
+        // custom fonts and layouts, and `restoreBackup` sets the whole of `filesDir` aside. This
+        // project has lost its app data to tooling twice; the daily driver is simply out of scope
+        // for a test that moves that directory.
+        assumeTrue(
+            "not an emulator (hardware=${Build.HARDWARE}, fingerprint=${Build.FINGERPRINT}), " +
+                "so this test will not move filesDir aside",
+            onAnEmulator(),
+        )
         val learned = context.filesDir.listFiles()?.filter { it.name.startsWith("UserHistoryDictionary") }.orEmpty()
         assumeTrue(
             "this install has learned words of its own, so this test will not restore over them",

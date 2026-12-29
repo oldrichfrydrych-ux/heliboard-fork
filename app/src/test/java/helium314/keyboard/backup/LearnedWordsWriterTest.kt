@@ -19,9 +19,11 @@ class LearnedWordsWriterTest {
 
     private val password = "heslíčko".toCharArray()
     private val filesDir: File = createTempDirectory("learned-words").toFile()
+    private val protectedFilesDir: File = createTempDirectory("learned-words-protected").toFile()
 
     @AfterTest fun tearDown() {
         filesDir.deleteRecursively()
+        protectedFilesDir.deleteRecursively()
     }
 
     private fun file(path: String, content: String = "x") {
@@ -33,9 +35,10 @@ class LearnedWordsWriterTest {
     /** The entry names in the file, after decrypting it. */
     private fun entriesOf(
         personal: List<PersonalWord> = emptyList(),
+        protected: File? = null,
     ): Map<String, String> {
         val sealed = ByteArrayOutputStream()
-        LearnedWordsWriter.write(filesDir, personal, password, sealed, iterations = 1_000)
+        LearnedWordsWriter.write(filesDir, personal, password, sealed, 1_000, protected)
 
         val zipped = ByteArrayOutputStream()
         EncryptedBackup.decrypt(password, ByteArrayInputStream(sealed.toByteArray()), zipped)
@@ -85,10 +88,33 @@ class LearnedWordsWriterTest {
         assertEquals(emptyList(), PersonalDictionaryEntries.fromJson(entries.getValue(PersonalDictionaryEntries.ENTRY_NAME)))
     }
 
+    @Test fun theDeviceProtectedDirectoryGoesInUnderItsOwnPrefix() {
+        // Android 16 does not honour defaultToDeviceProtectedStorage, so the two directories can
+        // differ, and a history under the other one would otherwise be left out without a word.
+        file("UserHistoryDictionary.cs/UserHistoryDictionary.cs.body", "unprotected storage")
+        File(protectedFilesDir, "UserHistoryDictionary.en/UserHistoryDictionary.en.body").apply {
+            parentFile?.mkdirs(); writeText("protected storage")
+        }
+
+        val entries = entriesOf(protected = protectedFilesDir)
+
+        assertEquals("unprotected storage", entries["UserHistoryDictionary.cs/UserHistoryDictionary.cs.body"])
+        assertEquals("protected storage", entries["unprotected/UserHistoryDictionary.en/UserHistoryDictionary.en.body"])
+    }
+
+    @Test fun theSameDirectoryTwiceIsNotWrittenTwice() {
+        file("UserHistoryDictionary.cs/UserHistoryDictionary.cs.body", "once")
+        val entries = entriesOf(protected = filesDir)
+        assertEquals(
+            setOf("UserHistoryDictionary.cs/UserHistoryDictionary.cs.body", PersonalDictionaryEntries.ENTRY_NAME),
+            entries.keys,
+        )
+    }
+
     @Test fun theFileIsNotReadableWithoutThePassword() {
         file("UserHistoryDictionary.cs/UserHistoryDictionary.cs.body", "tajné slovo")
         val sealed = ByteArrayOutputStream()
-        LearnedWordsWriter.write(filesDir, emptyList(), password, sealed, iterations = 1_000)
+        LearnedWordsWriter.write(filesDir, emptyList(), password, sealed, 1_000)
         assertTrue(
             !sealed.toByteArray().decodeToString().contains("tajné slovo"),
             "the words must not be legible in the file itself",

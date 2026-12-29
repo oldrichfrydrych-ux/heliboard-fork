@@ -40,8 +40,13 @@ val learnedWords by lazy {
 
 In today's lists that is the one `UserHistoryDictionary.*/UserHistoryDictionary.*\.(body|header)`
 pattern, and `learnedWords + configurationOnly` is then `everything` minus `clipboard/.*` by
-construction rather than by a list written out twice. Derived the way `configurationOnly` is, so a
-pattern that arrives from upstream has to be considered here too rather than silently staying out.
+construction rather than by a list written out twice.
+
+**Corrected after review, 2026-12-29:** this catches a pattern upstream *renames* -- loudly, at a
+`require` and in three tests -- but not one it *adds*. An added pattern is not subtracted from
+`configurationOnly`, so it lands there and is absent from here, silently. The direction is the safe
+one: a new kind of file goes to the backup that was always allowed to hold everything, never to this
+one. But a merge that adds a pattern has to be read, not trusted.
 
 **`dicts/*/*user.dict` is deliberately not in it.** Those are dictionaries the user *imported* --
 nothing in them was typed -- and the automatic backup already carries them, for the reason

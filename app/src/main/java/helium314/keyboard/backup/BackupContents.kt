@@ -31,6 +31,9 @@ fun String.asZipEntryName() = replace(File.separatorChar, '/')
  */
 object BackupContents {
 
+    /** Named because two lists subtract it and a typo in either would be invisible. */
+    private const val CLIPBOARD_PATTERN = "clipboard/.*"
+
     /** Everything the manual backup takes. Unchanged, and still what restore matches against. */
     val everything by lazy { listOf(
         "blacklists/.*\\.txt".toRegex(),
@@ -61,12 +64,19 @@ object BackupContents {
      * taking the old set while the manual backup grew.
      */
     val configurationOnly by lazy {
-        val excluded = setOf(
-            "UserHistoryDictionary.*/UserHistoryDictionary.*\\.(body|header)",
-            "clipboard/.*",
-        )
-        everything.filterNot { it.pattern in excluded }
+        // A pattern upstream renames is a pattern this no longer subtracts, and the backup would
+        // quietly start carrying what was typed. Checked here rather than left to a test, because
+        // this is the one place that knows both lists.
+        require(excludedFromConfiguration.all { pattern -> everything.any { it.pattern == pattern } }) {
+            "BackupContents.everything no longer holds $excludedFromConfiguration"
+        }
+        everything.filterNot { it.pattern in excludedFromConfiguration }
     }
+
+    private val excludedFromConfiguration = setOf(
+        "UserHistoryDictionary.*/UserHistoryDictionary.*\\.(body|header)",
+        CLIPBOARD_PATTERN,
+    )
 
     /**
      * What the encrypted backup takes: only what records what was typed.
@@ -77,8 +87,14 @@ object BackupContents {
      *
      * Derived as the remainder: whatever [everything] holds that [configurationOnly] does not, less
      * the clipboard. So the two lists together are [everything] minus `clipboard/.*` by
-     * construction, not by a third list that could drift from both -- and a pattern added upstream
-     * lands in one of them and has to be considered here too.
+     * construction, not by a third list that could drift from both.
+     *
+     * What that does **not** do is notice a pattern upstream adds. Such a pattern is not subtracted
+     * from [configurationOnly], so it lands there and is therefore absent from here, silently and
+     * with every test still green. The direction is the safe one -- a new kind of file goes to the
+     * backup that was always allowed to hold everything, never to this one -- but it does mean a
+     * merge that adds a pattern has to be read, not trusted. A *renamed* pattern is caught, by the
+     * `require` above and by three tests.
      *
      * The clipboard history stays out of this backup as it stays out of the automatic one. It is
      * the one place where a pasted password or code ends up, and it is not a learned word.
@@ -88,6 +104,6 @@ object BackupContents {
      */
     val learnedWords by lazy {
         val configuration = configurationOnly.mapTo(mutableSetOf()) { it.pattern }
-        everything.filterNot { it.pattern in configuration || it.pattern == "clipboard/.*" }
+        everything.filterNot { it.pattern in configuration || it.pattern == CLIPBOARD_PATTERN }
     }
 }

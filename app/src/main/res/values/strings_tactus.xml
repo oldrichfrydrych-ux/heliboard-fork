@@ -32,16 +32,19 @@
     <string name="tactus_encrypted_backup_export_summary">The words the keyboard has learned from you, and your personal dictionary. Not the clipboard history.</string>
     <string name="tactus_encrypted_backup_restore">Restore from a backup</string>
     <string name="tactus_encrypted_backup_restore_summary">A wrong password changes nothing.</string>
-    <string name="tactus_encrypted_backup_password">Password, at least 8 characters</string>
+    <string name="tactus_encrypted_backup_password">Password, at least 8 characters. A sentence you will remember is better than a short word.</string>
     <string name="tactus_encrypted_backup_password_again">The same password again</string>
     <string name="tactus_encrypted_backup_password_mismatch">The two passwords are not the same. Nothing was written.</string>
     <string name="tactus_encrypted_backup_working">Working…</string>
     <string name="tactus_encrypted_backup_written">The backup is written. Keep the password somewhere safe.</string>
     <!-- %d is how many words were added to the personal dictionary. -->
-    <string name="tactus_encrypted_backup_restored">Restored. %d words added to the personal dictionary.</string>
+    <plurals name="tactus_encrypted_backup_restored">
+        <item quantity="one">Restored. %d word added to the personal dictionary.</item>
+        <item quantity="other">Restored. %d words added to the personal dictionary.</item>
+    </plurals>
     <string name="tactus_encrypted_backup_wrong_password">Wrong password, or the file is damaged. Nothing was changed.</string>
     <string name="tactus_encrypted_backup_not_a_backup">That is not an encrypted Tactus backup. Nothing was changed.</string>
     <string name="tactus_encrypted_backup_nothing">There is nothing in that file to restore. Nothing was changed.</string>
     <!-- %s is the reason, from the system. -->
-    <string name="tactus_encrypted_backup_failed">It did not work: %s</string>
+    <string name="tactus_encrypted_backup_failed">It did not work: %s. Nothing was changed.</string>
 </resources>

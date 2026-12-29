@@ -188,18 +188,26 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
             }
         }
         wait.await()
-        checkVersionUpgrade(ctx)
-        transferOldPinnedClips(ctx)
-        Settings.getInstance().startListener()
-        SubtypeSettings.reloadEnabledSubtypes(ctx)
-        val newDictBroadcast = Intent(DictionaryPackConstants.NEW_DICTIONARY_INTENT_ACTION)
-        ctx.getActivity()?.sendBroadcast(newDictBroadcast)
-        LayoutUtilsCustom.onLayoutFileChanged()
-        LayoutUtilsCustom.removeMissingLayouts(ctx)
-        (ctx.getActivity() as? SettingsActivity)?.prefChanged()
-        SupportedEmojis.load(ctx)
-        KeyboardSwitcher.getInstance().setThemeNeedsReload()
+        afterRestore(ctx)
     }
+}
+
+// Tactus: lifted out of the launcher above so the encrypted backup's restore runs the same steps.
+// restoreBackup stops the settings listener and leaves the running keyboard holding dictionary
+// files that have just been swapped underneath it; this is what puts both right, and a second
+// caller must not keep its own copy of the list.
+internal fun afterRestore(ctx: Context) {
+            checkVersionUpgrade(ctx)
+            transferOldPinnedClips(ctx)
+            Settings.getInstance().startListener()
+            SubtypeSettings.reloadEnabledSubtypes(ctx)
+            val newDictBroadcast = Intent(DictionaryPackConstants.NEW_DICTIONARY_INTENT_ACTION)
+            ctx.getActivity()?.sendBroadcast(newDictBroadcast)
+            LayoutUtilsCustom.onLayoutFileChanged()
+            LayoutUtilsCustom.removeMissingLayouts(ctx)
+            (ctx.getActivity() as? SettingsActivity)?.prefChanged()
+            SupportedEmojis.load(ctx)
+            KeyboardSwitcher.getInstance().setThemeNeedsReload()
 }
 
 // Tactus: lifted out of the launcher above, with its indentation left alone to keep the diff

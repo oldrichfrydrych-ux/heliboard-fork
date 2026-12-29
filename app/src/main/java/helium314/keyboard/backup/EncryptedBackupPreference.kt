@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.backup
 
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,15 +14,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.dialogs.InfoDialog
 import helium314.keyboard.settings.dialogs.TextInputDialog
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.SwitchPreference
+import helium314.keyboard.settings.preferences.afterRestore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,6 +40,13 @@ import java.util.Locale
  * The switch holds no secret and guards nothing that happens by itself -- a backup is only ever
  * written when the user asks for one here. What it is for is the assignment's "off by default":
  * learned words leave the phone only after someone deliberately turned this on.
+ *
+ * **The file is chosen before the password is asked for, in both directions.** The other way round
+ * reads better and is wrong: `rememberLauncherForActivityResult` keys its registration with
+ * `rememberSaveable`, so a picker that survives the activity being recreated -- a rotation is
+ * enough -- delivers its result into a new composition, where a password held in a plain `remember`
+ * is gone. A backup would then have been written under the empty password, with the screen
+ * reporting success. Asking afterwards means an interrupted flow writes nothing at all.
  *
  * Hidden below API 26, which is where `PBKDF2WithHmacSHA256` arrives. The phone this runs on is on
  * Android 16; `minSdk` stays 24 for the rest of the app, and this is the same guard the fork already
@@ -65,8 +76,10 @@ fun EncryptedBackupPreference(setting: Setting) {
 
     var enabled by remember { mutableStateOf(ctx.prefs().getBoolean(EncryptedBackupSetting.KEY_ENABLED, false)) }
     var step by remember { mutableStateOf(Step.None) }
-    var password by remember { mutableStateOf("") }
+    var target by remember { mutableStateOf<Uri?>(null) }
+    var first by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
+    var restoredCount by remember { mutableStateOf<Int?>(null) }
 
     val mismatch = stringResource(R.string.tactus_encrypted_backup_password_mismatch)
     val written = stringResource(R.string.tactus_encrypted_backup_written)
@@ -74,7 +87,6 @@ fun EncryptedBackupPreference(setting: Setting) {
     val notABackup = stringResource(R.string.tactus_encrypted_backup_not_a_backup)
     val nothing = stringResource(R.string.tactus_encrypted_backup_nothing)
     val failed = stringResource(R.string.tactus_encrypted_backup_failed)
-    val restored = stringResource(R.string.tactus_encrypted_backup_restored)
     val working = stringResource(R.string.tactus_encrypted_backup_working)
 
     /** What to tell the user about a failure, in their words rather than the exception's. */
@@ -85,17 +97,41 @@ fun EncryptedBackupPreference(setting: Setting) {
         else -> failed.format(t.message ?: t.javaClass.simpleName)
     }
 
+    fun clear() {
+        step = Step.None
+        target = null
+        first = ""
+    }
+
     val writer = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(EncryptedBackupSetting.MIME)) { uri ->
-        val secret = password.toCharArray()
-        password = ""
+        clear()
         if (uri == null) return@rememberLauncherForActivityResult
+        target = uri
+        step = Step.ExportPassword
+    }
+
+    val reader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        clear()
+        if (uri == null) return@rememberLauncherForActivityResult
+        target = uri
+        step = Step.RestorePassword
+    }
+
+    fun export(uri: Uri, typed: String) {
         message = working
         scope.launch {
+            val secret = typed.toCharArray()
             message = withContext(Dispatchers.IO) {
                 runCatching {
                     val personal = PersonalDictionaryEntries.read(ctx)
                     ctx.contentResolver.openOutputStream(uri)?.use { out ->
-                        LearnedWordsWriter.write(ctx.filesDir, personal, secret, out)
+                        LearnedWordsWriter.write(
+                            filesDir = ctx.filesDir,
+                            personal = personal,
+                            password = secret,
+                            out = out,
+                            protectedFilesDir = DeviceProtectedUtils.getFilesDir(ctx),
+                        )
                     } ?: error("could not write to the chosen file")
                     written
                 }.getOrElse { explain(it) }
@@ -104,11 +140,22 @@ fun EncryptedBackupPreference(setting: Setting) {
         }
     }
 
-    var restoreFrom by remember { mutableStateOf<android.net.Uri?>(null) }
-    val reader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        restoreFrom = uri
-        step = Step.RestorePassword
+    fun restore(uri: Uri, typed: String) {
+        message = working
+        scope.launch {
+            val secret = typed.toCharArray()
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching { LearnedWordsRestore.restore(ctx, secret) { ctx.contentResolver.openInputStream(uri) } }
+            }
+            secret.fill('\u0000')
+            outcome.onSuccess { added ->
+                // Back on the main thread. restoreBackup stopped the settings listener and swapped
+                // files under a keyboard that may be running; without this the restored words can
+                // fail to appear and a later flush can write the old ones back over them.
+                runCatching { afterRestore(ctx) }
+                restoredCount = added
+            }.onFailure { message = explain(it) }
+        }
     }
 
     Column {
@@ -125,7 +172,7 @@ fun EncryptedBackupPreference(setting: Setting) {
             Preference(
                 name = stringResource(R.string.tactus_encrypted_backup_export),
                 description = stringResource(R.string.tactus_encrypted_backup_export_summary),
-                onClick = { step = Step.ExportPassword },
+                onClick = { writer.launch(suggestedName()) },
             )
             Preference(
                 name = stringResource(R.string.tactus_encrypted_backup_restore),
@@ -139,8 +186,8 @@ fun EncryptedBackupPreference(setting: Setting) {
         Step.None -> Unit
 
         Step.ExportPassword -> TextInputDialog(
-            onDismissRequest = { step = Step.None; password = "" },
-            onConfirmed = { password = it; step = Step.ExportAgain },
+            onDismissRequest = { clear() },
+            onConfirmed = { first = it; step = Step.ExportAgain },
             title = { Text(stringResource(R.string.tactus_encrypted_backup_title)) },
             description = { Text(stringResource(R.string.tactus_encrypted_backup_warning)) },
             textInputLabel = { Text(stringResource(R.string.tactus_encrypted_backup_password)) },
@@ -149,14 +196,15 @@ fun EncryptedBackupPreference(setting: Setting) {
         )
 
         Step.ExportAgain -> TextInputDialog(
-            onDismissRequest = { step = Step.None; password = "" },
+            onDismissRequest = { clear() },
             onConfirmed = { again ->
-                step = Step.None
-                if (again == password) {
-                    writer.launch(suggestedName())
-                } else {
-                    password = ""
-                    message = mismatch
+                val uri = target
+                val typed = first
+                clear()
+                when {
+                    uri == null -> Unit
+                    again != typed -> message = mismatch
+                    else -> export(uri, typed)
                 }
             },
             title = { Text(stringResource(R.string.tactus_encrypted_backup_title)) },
@@ -166,26 +214,11 @@ fun EncryptedBackupPreference(setting: Setting) {
         )
 
         Step.RestorePassword -> TextInputDialog(
-            onDismissRequest = { step = Step.None; restoreFrom = null },
+            onDismissRequest = { clear() },
             onConfirmed = { typed ->
-                step = Step.None
-                val uri = restoreFrom
-                restoreFrom = null
-                val secret = typed.toCharArray()
-                if (uri != null) {
-                    message = working
-                    scope.launch {
-                        message = withContext(Dispatchers.IO) {
-                            runCatching {
-                                val added = LearnedWordsRestore.restore(ctx, secret) {
-                                    ctx.contentResolver.openInputStream(uri)
-                                }
-                                restored.format(added)
-                            }.getOrElse { explain(it) }
-                        }
-                        secret.fill('\u0000')
-                    }
-                }
+                val uri = target
+                clear()
+                if (uri != null) restore(uri, typed)
             },
             title = { Text(stringResource(R.string.tactus_encrypted_backup_restore)) },
             textInputLabel = { Text(stringResource(R.string.tactus_encrypted_backup_password)) },
@@ -194,8 +227,12 @@ fun EncryptedBackupPreference(setting: Setting) {
         )
     }
 
-    message?.let { text ->
-        InfoDialog(text) { message = null }
+    message?.let { text -> InfoDialog(text) { message = null } }
+
+    restoredCount?.let { count ->
+        InfoDialog(pluralStringResource(R.plurals.tactus_encrypted_backup_restored, count, count)) {
+            restoredCount = null
+        }
     }
 }
 

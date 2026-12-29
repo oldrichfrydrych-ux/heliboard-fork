@@ -26,7 +26,13 @@ object LearnedWordsWriter {
      * Zips what was learned into [out], encrypted under [password]. The caller owns and closes
      * [out].
      *
-     * [personal] comes from [PersonalDictionaryEntries.read], which needs a `Context`; it is passed
+     * [protectedFilesDir] is `DeviceProtectedUtils.getFilesDir`, whose entries go in under `unprotected/`
+ * as the manual backup writes them. Android 16 does not honour `defaultToDeviceProtectedStorage`
+ * (see `RestoreFiles`), so the two directories can differ and a history under the other one would
+ * otherwise be left out of the backup without a word. It is nullable only so a test can leave it
+ * out.
+ *
+ * [personal] comes from [PersonalDictionaryEntries.read], which needs a `Context`; it is passed
      * in rather than read here so this stays testable and the caller decides when to touch the
      * provider.
      *
@@ -38,10 +44,14 @@ object LearnedWordsWriter {
         password: CharArray,
         out: OutputStream,
         iterations: Int = EncryptedBackup.DEFAULT_ITERATIONS,
+        protectedFilesDir: File? = null,
     ) {
         EncryptedBackup.encrypt(password, out, iterations) { plain ->
             ZipOutputStream(plain).use { zip ->
-                copyLearned(zip, filesDir)
+                copyLearned(zip, filesDir) { it }
+                if (protectedFilesDir != null && protectedFilesDir != filesDir) {
+                    copyLearned(zip, protectedFilesDir) { "unprotected/$it" }
+                }
 
                 zip.putNextEntry(ZipEntry(PersonalDictionaryEntries.ENTRY_NAME))
                 zip.write(PersonalDictionaryEntries.toJson(personal).toByteArray())
@@ -50,13 +60,13 @@ object LearnedWordsWriter {
         }
     }
 
-    private fun copyLearned(zip: ZipOutputStream, dir: File) {
+    private fun copyLearned(zip: ZipOutputStream, dir: File, name: (String) -> String) {
         val base = dir.path + File.separator
         dir.walk().forEach { file ->
             if (!file.isFile) return@forEach
             val relative = file.path.replace(base, "").asZipEntryName()
             if (BackupContents.learnedWords.none { relative.matches(it) }) return@forEach
-            zip.putNextEntry(ZipEntry(relative))
+            zip.putNextEntry(ZipEntry(name(relative)))
             FileInputStream(file).buffered().use { it.copyTo(zip, 1024) }
             zip.closeEntry()
         }

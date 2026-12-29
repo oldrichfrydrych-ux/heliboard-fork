@@ -45,6 +45,9 @@ object LearnedWordsRestore {
      */
     fun restore(context: Context, password: CharArray, open: () -> InputStream?): Int {
         val plain = File(context.cacheDir, CACHE_NAME)
+        // A copy left by a restore the system killed part-way: device-protected storage is readable
+        // before the phone is unlocked, so it does not wait for the next `finally`.
+        plain.delete()
         try {
             val source = open() ?: throw IOException("could not open the backup")
             source.use { input ->
@@ -55,9 +58,12 @@ object LearnedWordsRestore {
             val learned = names.any { name -> BackupContents.learnedWords.any { name.matches(it) } }
             if (personalJson == null && !learned) throw NothingToRestore()
 
+            // Parsed before anything is touched. It throws on a personal entry this version cannot
+            // read, and after `restoreBackup` that throw would land with the files already replaced.
+            val words = personalJson?.let { PersonalDictionaryEntries.fromJson(it) }.orEmpty()
+
             if (learned) restoreBackup(context) { FileInputStream(plain) }
 
-            val words = personalJson?.let { PersonalDictionaryEntries.fromJson(it) }.orEmpty()
             return PersonalDictionaryEntries.write(context, words)
         } finally {
             plain.delete()

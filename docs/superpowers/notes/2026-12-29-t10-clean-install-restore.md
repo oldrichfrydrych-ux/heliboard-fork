@@ -41,7 +41,20 @@ goes through the file picker. The test calls `LearnedWordsWriter.write` and
 
 ## The guard that keeps this off the phone's own data
 
-`aRestoreOntoACleanInstallPutsEverythingBack` **skips itself** when `filesDir` holds any
-`UserHistoryDictionary*`. A restore moves `filesDir` aside, and a test is no reason to carry that
-risk over somebody's real learned words -- so on Olda's phone it will report as skipped, and that is
-correct, not a gap. The emulator is where it runs, and it ran.
+`aRestoreOntoACleanInstallPutsEverythingBack` runs **on an emulator and nowhere else**
+(`Build.HARDWARE` of `ranchu` or `goldfish`, or an emulator fingerprint). It first skipped itself
+only when `filesDir` held no `UserHistoryDictionary*`, which a review on 2026-12-29 showed is not
+enough: a phone that has learned nothing yet still holds the hand-added Czech dictionary, custom
+fonts and layouts, and `restoreBackup` sets the whole of `filesDir` -- and the device-protected one
+beside it -- aside. `tools/run-device-tests.sh` with no filter runs every `androidTest` class on the
+phone, so any class here is by default a thing that executes against the daily driver's real data.
+This project has lost its app data to tooling twice; the phone is simply out of scope for a test
+that moves that directory. On it the test reports as skipped, which is correct rather than a gap.
+
+## Run again after the review fixes
+
+Re-run on the same emulator once the review findings were fixed (the password asked after the file
+picker, the personal entry parsed before anything is replaced, `afterRestore` called, the iteration
+count clamped, the device-protected directory backed up): **`Tests run: 14, Failures: 4`**, the same
+four, all three of these passing, the only assumption violation still `InstallCzechDictTest`'s, and
+the emulator's personal dictionary empty afterwards.

@@ -10,8 +10,11 @@ import org.robolectric.RobolectricTestRunner
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
@@ -113,6 +116,40 @@ class LearnedWordsRestoreTest {
         restore(file)
 
         assertEquals("learned since", text(history))
+    }
+
+    @Test fun aPersonalEntryThisVersionCannotReadLeavesTheHistoryAsItWas() {
+        // The entry is parsed before restoreBackup is reached. Parsed after it, this throw would
+        // land with the files already replaced -- which is the one thing the phase forbids.
+        val sealed = ByteArrayOutputStream()
+        EncryptedBackup.encrypt(password, sealed, 1_000) { plain ->
+            ZipOutputStream(plain).use { zip ->
+                zip.putNextEntry(ZipEntry(history))
+                zip.write("from the backup".toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry(PersonalDictionaryEntries.ENTRY_NAME))
+                zip.write("{\"not\": \"a word list\"}".toByteArray())
+                zip.closeEntry()
+            }
+        }
+        put(history, "learned since")
+
+        assertFails { restore(sealed.toByteArray()) }
+
+        assertEquals("learned since", text(history))
+    }
+
+    @Test fun aCacheCopyLeftByAKilledRestoreIsNotLeftLying() {
+        // cacheDir is device-protected storage here, which is readable before the phone is
+        // unlocked, so a copy the system killed a restore in the middle of does not wait for the
+        // next `finally`.
+        val stale = File(context.cacheDir, "learned-restore.zip")
+        stale.parentFile?.mkdirs()
+        stale.writeText("plaintext from a restore that was killed")
+
+        runCatching { restore(ByteArray(0)) }
+
+        assertTrue(!stale.exists(), "the stale copy must be gone even though this restore failed")
     }
 
     @Test fun aFileWithNothingOfOursInItIsRefused() {

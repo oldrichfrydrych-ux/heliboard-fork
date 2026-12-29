@@ -25,16 +25,21 @@
     <string name="tactus_encrypted_backup_export_summary">Slova, která se klávesnice naučila od vás, a váš osobní slovník. Historie schránky ne.</string>
     <string name="tactus_encrypted_backup_restore">Obnovit ze zálohy</string>
     <string name="tactus_encrypted_backup_restore_summary">Špatné heslo nic nezmění.</string>
-    <string name="tactus_encrypted_backup_password">Heslo, nejméně 8 znaků</string>
+    <string name="tactus_encrypted_backup_password">Heslo, nejméně 8 znaků. Věta, kterou si zapamatujete, je lepší než krátké slovo.</string>
     <string name="tactus_encrypted_backup_password_again">Stejné heslo znovu</string>
     <string name="tactus_encrypted_backup_password_mismatch">Hesla se neshodují. Nic se nezapsalo.</string>
     <string name="tactus_encrypted_backup_working">Pracuji…</string>
     <string name="tactus_encrypted_backup_written">Záloha je zapsaná. Heslo si dobře uschovejte.</string>
     <!-- %d je počet slov přidaných do osobního slovníku. -->
-    <string name="tactus_encrypted_backup_restored">Obnoveno. Do osobního slovníku přibylo %d slov.</string>
+    <plurals name="tactus_encrypted_backup_restored">
+        <item quantity="one">Obnoveno. Do osobního slovníku přibylo %d slovo.</item>
+        <item quantity="few">Obnoveno. Do osobního slovníku přibyla %d slova.</item>
+        <item quantity="many">Obnoveno. Do osobního slovníku přibylo %d slova.</item>
+        <item quantity="other">Obnoveno. Do osobního slovníku přibylo %d slov.</item>
+    </plurals>
     <string name="tactus_encrypted_backup_wrong_password">Špatné heslo, nebo je soubor poškozený. Nic se nezměnilo.</string>
     <string name="tactus_encrypted_backup_not_a_backup">Tohle není šifrovaná záloha Tactu. Nic se nezměnilo.</string>
     <string name="tactus_encrypted_backup_nothing">V tom souboru není nic k obnovení. Nic se nezměnilo.</string>
     <!-- %s je důvod ze systému. -->
-    <string name="tactus_encrypted_backup_failed">Nepovedlo se to: %s</string>
+    <string name="tactus_encrypted_backup_failed">Nepovedlo se to: %s. Nic se nezměnilo.</string>
 </resources>

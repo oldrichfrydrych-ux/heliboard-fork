@@ -54,6 +54,24 @@ object EncryptedBackup {
     /** OWASP's floor for PBKDF2-HMAC-SHA256 at the time of writing. */
     const val DEFAULT_ITERATIONS = 210_000
 
+    /**
+     * The most iterations a file may ask for.
+     *
+     * The count comes out of the file, so without a ceiling a file claiming two billion rounds would
+     * hold the restore for hours behind a dialog that cannot cancel it. Twenty-five times the
+     * default leaves room to raise [DEFAULT_ITERATIONS] for years.
+     */
+    const val MAX_ITERATIONS = 5_000_000
+
+    /**
+     * The most ciphertext a file may hold, 64 MiB.
+     *
+     * The body is decrypted whole, so the ceiling is what keeps a crafted file that begins
+     * [MAGIC] from taking the settings process down with it. A real backup of a word history and a
+     * personal dictionary is hundreds of kilobytes.
+     */
+    const val MAX_BODY_BYTES = 64 * 1024 * 1024
+
     private const val SALT_BYTES = 16
     private const val IV_BYTES = 12
     private const val TAG_BITS = 128
@@ -124,9 +142,9 @@ object EncryptedBackup {
         } catch (_: EOFException) {
             throw NotABackup()
         }
-        if (iterations <= 0) throw NotABackup()
+        if (iterations <= 0 || iterations > MAX_ITERATIONS) throw NotABackup()
 
-        val sealed = input.readBytes()
+        val sealed = readBounded(input)
         val plain = try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key(password, salt, iterations), GCMParameterSpec(TAG_BITS, iv))
@@ -140,6 +158,18 @@ object EncryptedBackup {
 
         out.write(plain)
         out.flush()
+    }
+
+    /** The rest of [input], or [NotABackup] if it is longer than [MAX_BODY_BYTES]. */
+    private fun readBounded(input: InputStream): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) return out.toByteArray()
+            if (out.size() + read > MAX_BODY_BYTES) throw NotABackup()
+            out.write(buffer, 0, read)
+        }
     }
 
     private fun key(password: CharArray, salt: ByteArray, iterations: Int): SecretKeySpec {

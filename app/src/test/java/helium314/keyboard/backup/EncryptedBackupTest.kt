@@ -100,6 +100,15 @@ class EncryptedBackupTest {
         assertContentEquals(body, opened(sealed(iterations = 4_096)))
     }
 
+    @Test fun aFileDemandingAbsurdWorkIsRefused() {
+        // The count comes out of the file. Without a ceiling, a file claiming two billion rounds
+        // would hold the restore for hours behind a dialog that cannot cancel it.
+        val file = sealed()
+        val absurd = EncryptedBackup.MAX_ITERATIONS + 1
+        for (i in 0..3) file[EncryptedBackup.MAGIC.length + i] = (absurd ushr (24 - 8 * i)).toByte()
+        assertFailsWith<EncryptedBackup.NotABackup> { opened(file) }
+    }
+
     @Test fun theDefaultIterationCountIsNotFeeble() {
         assertTrue(EncryptedBackup.DEFAULT_ITERATIONS >= 200_000)
     }
