@@ -144,6 +144,10 @@ installed_version() {
 }
 version_before="$(installed_version || true)"
 
+# Cleared BEFORE the installs, so the package-replaced wait below cannot match a line left in the
+# buffer by an earlier run. The capture further down clears it again and starts from empty.
+"${dev[@]}" logcat -c >/dev/null 2>&1 || true
+
 # -r, never a plain install and never an uninstall first: that is the whole point of this script.
 echo "Installing (keeping app data)..."
 "${dev[@]}" install -r "$(cygpath -w "$app_apk" 2>/dev/null || echo "$app_apk")" >/dev/null
@@ -157,6 +161,49 @@ case $'\n'"$installed_packages"$'\n' in
     *$'\n'"package:$test_pkg"$'\n'*) : ;;
     *) echo "The test package $test_pkg is not installed after install -r." >&2; exit 1 ;;
 esac
+
+# ACTION_MY_PACKAGE_REPLACED kills the app's own process, and it can kill the test run with it.
+# SystemBroadcastReceiver.java logs "Package has been replaced" and then, when this IME is NOT the
+# current one, calls Process.killProcess on itself so it reloads. The system delivers that broadcast
+# after `install -r`, starting the app process to do it -- and if the process it starts is the one
+# `am instrument` is running in, the whole run dies with
+# "INSTRUMENTATION_RESULT: shortMsg=Process crashed." before a single test reports.
+#
+# On the phone this never happens: Tactus IS the current IME there, so the receiver logs and returns
+# without killing anything, which is why install-then-instrument has always worked and why the race
+# stayed invisible. On a bare device or an emulator, where the keyboard is not selected, it is the
+# default outcome -- measured on 2026-12-29, where the first run died exactly this way.
+#
+# So wait for the broadcast to be consumed before starting. A first-ever install sends none at all
+# (see the class javadoc), and version_before is empty in exactly that case, so skip the wait there
+# rather than sitting out the timeout for nothing.
+package_replaced_seen() {
+    # Never `| grep -q` here: grep exits at its first match, adb dies of SIGPIPE behind it, and
+    # pipefail turns a SUCCESSFUL match into status 141. Same trap as the pm list check above.
+    local dump
+    dump="$("${dev[@]}" logcat -d -s SystemBroadcastReceiver:I 2>/dev/null | tr -d '\r')"
+    case "$dump" in
+        *"Package has been replaced"*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+if [ -n "$version_before" ]; then
+    echo "Waiting for the package-replaced broadcast..."
+    waited=0
+    while [ "$waited" -lt 90 ] && ! package_replaced_seen; do
+        sleep 3
+        waited=$((waited + 3))
+    done
+    if [ "$waited" -ge 90 ]; then
+        echo "  ...not seen in ${waited}s. Starting anyway; if the run dies with"
+        echo "  \"Process crashed\" before any test reports, this is why."
+    else
+        # The receiver kills the process on the line after the one just matched. Let that land here
+        # rather than inside the run.
+        sleep 3
+    fi
+fi
 
 version_after="$(installed_version || true)"
 dicts_wiped=0
