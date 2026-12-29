@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard
 
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodSubtype
 import com.android.inputmethod.keyboard.ProximityInfo
@@ -21,12 +24,14 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.LocaleKeyboardInfos
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.RichInputMethodSubtype
+import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.POPUP_KEYS_LAYOUT
 import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
@@ -451,6 +456,22 @@ f""", // no newline at the end
         val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
         val (kb, keys) = buildKeyboard(editorInfo, subtype, KeyboardElement.ALPHABET)
         assertEquals(kb.sortedKeys.size, keys.sumOf { it.size })
+    }
+
+    @Test fun `a long press of Enter offers to send the text on`() {
+        for (name in listOf("cz.olda.tasks", "cz.olda.doday")) shadowOf(latinIME.packageManager).run {
+            val activity = ComponentName(name, "$name.Main")
+            addActivityIfNotPresent(activity)
+            addIntentFilterForActivity(activity, IntentFilter(Intent.ACTION_SEND).apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+                addDataType("text/plain")
+            })
+        }
+        val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
+        val (kb, _) = buildKeyboard(EditorInfo(), subtype, KeyboardElement.ALPHABET)
+        val enter = kb.sortedKeys.single { it.code == Constants.CODE_ENTER }
+        assertEquals(listOf("Task" to KeyCode.SEND_TASK, "Event" to KeyCode.SEND_EVENT),
+            enter.popupKeys!!.map { it.mLabel to it.mCode })
     }
 
     @Test fun `dvorak has 4 rows`() {

@@ -97,7 +97,7 @@ object TextEditing {
     }
 
     private val LEAVES_TEXT_ALONE = setOf(
-        KeyCode.EDIT_TEXT, KeyCode.UNDO, KeyCode.SHIFT, KeyCode.CAPS_LOCK,
+        KeyCode.EDIT_TEXT, KeyCode.SEND_TASK, KeyCode.SEND_EVENT, KeyCode.UNDO, KeyCode.SHIFT, KeyCode.CAPS_LOCK,
         KeyCode.ALPHA, KeyCode.SYMBOL, KeyCode.SYMBOL_ALPHA, KeyCode.NUMPAD, KeyCode.DPAD,
         KeyCode.CLIPBOARD_COPY, KeyCode.CLIPBOARD_COPY_ALL, KeyCode.CLIPBOARD_SELECT_ALL, KeyCode.CLIPBOARD_SELECT_WORD,
         KeyCode.ARROW_LEFT, KeyCode.ARROW_RIGHT, KeyCode.ARROW_UP, KeyCode.ARROW_DOWN, KeyCode.WORD_LEFT, KeyCode.WORD_RIGHT,

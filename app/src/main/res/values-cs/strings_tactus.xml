@@ -17,4 +17,6 @@
     <string name="setup_languages_english">Psát zároveň anglicky</string>
     <string name="setup_languages_english_summary">Bez přepínání klávesnice: %s a angličtina dohromady</string>
     <string name="setup_languages_continue">Pokračovat</string>
+
+    <string name="send_text_too_long">Text je na odeslání moc dlouhý</string>
 </resources>

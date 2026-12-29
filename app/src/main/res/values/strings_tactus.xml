@@ -24,4 +24,7 @@
     <string name="setup_languages_english">Type in English too</string>
     <string name="setup_languages_english_summary">%s and English together, without switching the keyboard</string>
     <string name="setup_languages_continue">Continue</string>
+
+    <!-- A long press of Enter sends the text of the field to another app -->
+    <string name="send_text_too_long">The text is too long to send</string>
 </resources>

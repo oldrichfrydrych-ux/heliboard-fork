@@ -83,6 +83,8 @@ import helium314.keyboard.latin.utils.StatsUtils;
 import helium314.keyboard.latin.utils.TextAtCursor;
 import helium314.keyboard.latin.utils.TextPlacement;
 import helium314.keyboard.latin.utils.TimestampKt;
+import helium314.keyboard.textedit.EnterSendKeys;
+import helium314.keyboard.textedit.SendTo;
 import helium314.keyboard.textedit.TextEditing;
 
 import java.util.ArrayList;
@@ -931,6 +933,10 @@ public final class InputLogic {
                 commitTyped(sv, LastComposedWord.NOT_A_SEPARATOR);
                 TextEditing.open();
                 mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+                break;
+            case KeyCode.SEND_TASK, KeyCode.SEND_EVENT:
+                commitTyped(sv, LastComposedWord.NOT_A_SEPARATOR);
+                EnterSendKeys.send(mLatinIME, event.getKeyCode() == KeyCode.SEND_TASK ? SendTo.TASK : SendTo.EVENT);
                 break;
             case KeyCode.CLIPBOARD_SEARCH:
                 commitTyped(sv, LastComposedWord.NOT_A_SEPARATOR);

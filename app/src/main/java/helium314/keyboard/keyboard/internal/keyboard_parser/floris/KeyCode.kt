@@ -79,6 +79,8 @@ object KeyCode {
     const val SNIPPETS =                    -214 // text expander, see expander/panel
     const val CLIPBOARD_SEARCH =            -215 // see clipboard/ClipSearchActivity
     const val EDIT_TEXT =                   -216 // see textedit/TextEditing
+    const val SEND_TASK =                   -217 // see textedit/EnterSendKeys
+    const val SEND_EVENT =                  -218
 
     const val SYSTEM_INPUT_METHOD_PICKER =  -221
     //const val SYSTEM_PREV_INPUT_METHOD =    -222
@@ -200,7 +202,7 @@ object KeyCode {
     fun Int.checkAndConvertCode(longPress: Boolean = false): Int = if (this > 0) this else when (this) {
         // working
         CURRENCY_SLOT_1, CURRENCY_SLOT_2, CURRENCY_SLOT_3, CURRENCY_SLOT_4, CURRENCY_SLOT_5, CURRENCY_SLOT_6,
-        VOICE_INPUT, LANGUAGE_SWITCH, SETTINGS, DELETE, DELETE_WORD, ALPHA, SYMBOL, EMOJI, CLIPBOARD, SNIPPETS, CLIPBOARD_SEARCH, EDIT_TEXT, CLIPBOARD_CUT, UNDO,
+        VOICE_INPUT, LANGUAGE_SWITCH, SETTINGS, DELETE, DELETE_WORD, ALPHA, SYMBOL, EMOJI, CLIPBOARD, SNIPPETS, CLIPBOARD_SEARCH, EDIT_TEXT, SEND_TASK, SEND_EVENT, CLIPBOARD_CUT, UNDO,
         REDO, ARROW_DOWN, ARROW_UP, ARROW_RIGHT, ARROW_LEFT, CLIPBOARD_COPY, CLIPBOARD_PASTE, CLIPBOARD_SELECT_ALL,
         CLIPBOARD_SELECT_WORD, TOGGLE_INCOGNITO_MODE, TOGGLE_AUTOCORRECT, MOVE_START_OF_LINE, MOVE_END_OF_LINE,
         MOVE_START_OF_PAGE, MOVE_END_OF_PAGE, SHIFT, CAPS_LOCK, MULTIPLE_CODE_POINTS, UNSPECIFIED, CTRL, ALT,
@@ -345,7 +347,7 @@ object KeyCode {
 
     @JvmStatic fun isIsBlockedWhenLocked(keyCode: Int) = when (keyCode) {
         // SNIPPETS for the same reason as CLIPBOARD: both panels show the user's own stored text.
-        SETTINGS, TOGGLE_FLOATING_WINDOW, CLIPBOARD, SNIPPETS, CLIPBOARD_SEARCH, CLIPBOARD_PASTE, EDIT_TEXT -> true
+        SETTINGS, TOGGLE_FLOATING_WINDOW, CLIPBOARD, SNIPPETS, CLIPBOARD_SEARCH, CLIPBOARD_PASTE, EDIT_TEXT, SEND_TASK, SEND_EVENT -> true
         else -> false
     }
 }

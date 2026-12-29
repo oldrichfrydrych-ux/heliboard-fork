@@ -10,15 +10,27 @@ enum class SendTo(private vararg val packages: String) {
     TASK("cz.olda.tasks", "cz.olda.tasks.debug"),
     EVENT("cz.olda.doday", "cz.olda.doday.debug");
 
-    /** What hands [text] to the app, and to no other, or null if the app is not installed. */
+    /**
+     * What hands [text] to the app, and to no other, or null if the app is not installed.
+     *
+     * An empty [text] opens an empty form.
+     */
     fun intent(context: Context, text: String): Intent? = packages.firstNotNullOfOrNull { name ->
-        Intent(Intent.ACTION_SEND)
-            .setType("text/plain")
-            .setPackage(name)
-            .putExtra(Intent.EXTRA_TEXT, text)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .takeIf { it.resolveActivity(context.packageManager) != null }
-    }
+        if (this == EVENT && text.isEmpty()) emptyEvent(context, name) else share(context, name, text)
+    }?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    fun isInstalled(context: Context) = intent(context, "") != null
+    fun isInstalled(context: Context) = intent(context, "a") != null
+
+    private fun share(context: Context, name: String, text: String) = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .setPackage(name)
+        .putExtra(Intent.EXTRA_TEXT, text)
+        .takeIf { it.resolveActivity(context.packageManager) != null }
+
+    /**
+     * Lente opens nothing on an empty share, so this is what its own widget asks for. It goes on the
+     * launch intent, because Android 13 drops one that matches no filter of the activity.
+     */
+    private fun emptyEvent(context: Context, name: String) = context.packageManager.getLaunchIntentForPackage(name)
+        ?.putExtra("cz.olda.doday.extra.OPEN_EDITOR", true)
 }

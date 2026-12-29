@@ -30,6 +30,7 @@ import helium314.keyboard.latin.utils.LayoutType
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.toolbarKeyStrings
+import helium314.keyboard.textedit.EnterSendKeys
 
 // taken from FlorisBoard, modified (see also KeyData)
 
@@ -152,7 +153,10 @@ sealed interface KeyData : AbstractKeyData {
         }
 
         private fun getActionKeyPopupKeys(params: KeyboardParams): SimplePopups? =
-            getActionKeyPopupKeyString(params.mId)?.let { createActionPopupKeys(it, params) }
+            getActionKeyPopupKeyString(params.mId)?.let { popupKeys ->
+                val withSendKeys = EnterSendKeys.offer(popupKeys, params.mId.isPasswordInput, Settings.getCurrentContext()) { getStringInLocale(it, params) }
+                createActionPopupKeys(withSendKeys, params)
+            }
 
         private fun getActionKeyPopupKeyString(keyboardId: KeyboardId): String? {
             val action = keyboardId.imeAction
