@@ -74,7 +74,7 @@ owns the code:
   Layout: `MAGIC` ‖ 4-byte big-endian iteration count ‖ 16-byte salt ‖ 12-byte IV ‖ GCM ciphertext
   with its 128-bit tag. Salt and IV from `SecureRandom`. Key: PBKDF2WithHmacSHA256, 256 bits.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```kotlin
 @Test fun aBackupOpensWithItsOwnPassword()            // bytes in == bytes out
@@ -87,21 +87,21 @@ owns the code:
 @Test fun anEmptyBodyRoundTrips()
 ```
 
-- [ ] **Step 2: Run them and watch them fail**
+- [x] **Step 2: Run them and watch them fail**
 
 `./gradlew testRunTestsUnitTest -PtestBuildType=runTests -PskipNetworkTests --tests '*EncryptedBackupTest*'`
 Expected: unresolved reference `EncryptedBackup`.
 
-- [ ] **Step 3: Implement it**
+- [x] **Step 3: Implement it**
 
 Encrypt: buffer the body into a `ByteArrayOutputStream`, then one `Cipher.doFinal`. Decrypt: read
 the rest of the source into a byte array, `doFinal`, and only then write to `out` — so a failure
 writes nothing at all. **Do not use `CipherInputStream` or `CipherOutputStream`:** with GCM they
 hide `AEADBadTagException`. A wrong magic throws `NotABackup` before any key derivation.
 
-- [ ] **Step 4: Run them and watch them pass**
+- [x] **Step 4: Run them and watch them pass**
 
-- [ ] **Step 5: Commit** — `feat(backup): a password-encrypted envelope for a backup`
+- [x] **Step 5: Commit** — `feat(backup): a password-encrypted envelope for a backup`
 
 ---
 
@@ -135,7 +135,7 @@ hide `AEADBadTagException`. A wrong magic throws `NotABackup` before any key der
   calls mirror `settings/screens/PersonalDictionaryScreen.kt`, which already queries and adds there;
   this is a copy in the fork's own file, not an export of that screen's private functions.
 
-- [ ] **Step 1: Write the failing tests** — the pure half only; `read`/`write` need a device.
+- [x] **Step 1: Write the failing tests** — the pure half only; `read`/`write` need a device.
 
 ```kotlin
 @Test fun wordsRoundTripThroughJson()              // shortcut, frequency and locale all survive
@@ -146,13 +146,13 @@ hide `AEADBadTagException`. A wrong magic throws `NotABackup` before any key der
 @Test fun anEmptyListRoundTrips()
 ```
 
-- [ ] **Step 2: Run them and watch them fail**
+- [x] **Step 2: Run them and watch them fail**
 
-- [ ] **Step 3: Implement it** — `Json { ignoreUnknownKeys = true }` for `fromJson`.
+- [x] **Step 3: Implement it** — `Json { ignoreUnknownKeys = true }` for `fromJson`.
 
-- [ ] **Step 4: Run them and watch them pass**
+- [x] **Step 4: Run them and watch them pass**
 
-- [ ] **Step 5: Commit** — `feat(backup): read and write the personal dictionary as one entry`
+- [x] **Step 5: Commit** — `feat(backup): read and write the personal dictionary as one entry`
 
 ---
 
@@ -179,7 +179,7 @@ hide `AEADBadTagException`. A wrong magic throws `NotABackup` before any key der
   names come from `asZipEntryName()`, exactly as `BackupWriter` makes them, since that is what the
   existing restore matches.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```kotlin
 // BackupContentsTest
@@ -193,14 +193,14 @@ hide `AEADBadTagException`. A wrong magic throws `NotABackup` before any key der
 @Test fun aPhoneThatLearnedNothingStillWritesAReadableFile()
 ```
 
-- [ ] **Step 2: Run them and watch them fail**
+- [x] **Step 2: Run them and watch them fail**
 
-- [ ] **Step 3: Implement it** — `learnedWords` derived by pattern, never written out again; the
+- [x] **Step 3: Implement it** — `learnedWords` derived by pattern, never written out again; the
   writer zips into the stream `EncryptedBackup.encrypt` hands it.
 
-- [ ] **Step 4: Run them and watch them pass**
+- [x] **Step 4: Run them and watch them pass**
 
-- [ ] **Step 5: Commit** — `feat(backup): write the learned words to an encrypted file`
+- [x] **Step 5: Commit** — `feat(backup): write the learned words to an encrypted file`
 
 ---
 
@@ -224,7 +224,7 @@ hide `AEADBadTagException`. A wrong magic throws `NotABackup` before any key der
   a wrong password or a damaged file **before** `restoreBackup` is reached; then `restoreBackup`;
   then the personal words; and `delete()` in a `finally` whichever way it ended.
 
-- [ ] **Step 1: Write the failing tests** (Robolectric, like `RestoreTest` beside it)
+- [x] **Step 1: Write the failing tests** (Robolectric, like `RestoreTest` beside it)
 
 If Robolectric has no `UserDictionary` provider to write into, assert the file half here -- which is
 the half that must not be overwritten -- and leave the personal words to Task 6 on a device. Do not
@@ -239,13 +239,13 @@ happens to files on failure.
 @Test fun anEmptyBackupRestoresWithoutFailing()
 ```
 
-- [ ] **Step 2: Run them and watch them fail**
+- [x] **Step 2: Run them and watch them fail**
 
-- [ ] **Step 3: Implement it**
+- [x] **Step 3: Implement it**
 
-- [ ] **Step 4: Run them and watch them pass**
+- [x] **Step 4: Run them and watch them pass**
 
-- [ ] **Step 5: Commit** — `feat(backup): restore an encrypted backup without overwriting on failure`
+- [x] **Step 5: Commit** — `feat(backup): restore an encrypted backup without overwriting on failure`
 
 ---
 
@@ -264,25 +264,25 @@ happens to files on failure.
   `AutoBackupPreference` — `rememberLauncherForActivityResult` with `CreateDocument` for the export
   and `OpenDocument` for the restore, and a password dialog before either.
 
-- [ ] **Step 1: Add the strings**
+- [x] **Step 1: Add the strings**
 
 `tactus_encrypted_backup_title`, `_summary`, `_password`, `_password_again`,
 `_password_mismatch`, `_warning` (*without this password the backup cannot be restored — by anyone*),
 `_wrong_password`, `_not_a_backup`, `_done` (with the count of restored words). Czech beside each.
 
-- [ ] **Step 2: Write the preference**
+- [x] **Step 2: Write the preference**
 
 Off by default: the switch holds no secret, only whether the rows are shown — the file is written
 only when the user asks. Hidden entirely below API 26. The warning is a line on the screen, not in a
 dialog that can be dismissed unread.
 
-- [ ] **Step 3: Register it** in `AdvancedScreen.kt`, after `AutoBackupPreference(it)`.
+- [x] **Step 3: Register it** in `AdvancedScreen.kt`, after `AutoBackupPreference(it)`.
 
-- [ ] **Step 4: Build and lint**
+- [x] **Step 4: Build and lint**
 
 `./gradlew assembleOptimized lintOptimized` — expected: both succeed, no new lint error.
 
-- [ ] **Step 5: Commit** — `feat(backup): the encrypted backup setting`
+- [x] **Step 5: Commit** — `feat(backup): the encrypted backup setting`
 
 ---
 
@@ -294,20 +294,20 @@ The phase's own task 4 asks for this and no unit test stands in for it: write a 
 install, restore it on an **empty** one, which is what an emulator is. The suite cannot do it —
 the data it would restore is the phone's own.
 
-- [ ] **Step 1: Run the whole unit suite**
+- [x] **Step 1: Run the whole unit suite**
 
 `./gradlew testRunTestsUnitTest -PtestBuildType=runTests -PskipNetworkTests` — zero failures.
 
-- [ ] **Step 2: Write a backup on an emulator** with a few learned words and personal words, by hand
+- [x] **Step 2: Write a backup on an emulator** with a few learned words and personal words, by hand
   through the new setting.
 
-- [ ] **Step 3: Wipe the data and restore it**, and check the words are back and the count the
+- [x] **Step 3: Wipe the data and restore it**, and check the words are back and the count the
   screen reports matches.
 
-- [ ] **Step 4: Try the wrong password on the same file**, and check the keyboard still has what it
+- [x] **Step 4: Try the wrong password on the same file**, and check the keyboard still has what it
   had.
 
-- [ ] **Step 5: Check the automatic backup still restores** — the phase requires it unchanged.
+- [x] **Step 5: Check the automatic backup still restores** — the phase requires it unchanged.
 
-- [ ] **Step 6: Write the note and commit**, then hand Olda the short list of what to try on the
+- [x] **Step 6: Write the note and commit**, then hand Olda the short list of what to try on the
   phone: export, carry the file off, restore, wrong password.
