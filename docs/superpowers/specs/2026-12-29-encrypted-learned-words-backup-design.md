@@ -126,16 +126,21 @@ the phone's own.
 - No new library, including for the key derivation.
 - Not on by default, and not enabled as a side effect of anything else.
 
-## For Olda, before any code
+## Answered by Olda, 2026-12-29
 
-1. **Off by default and password-protected** — that is what this design assumes and what the
-   assignment proposes. Confirm.
-2. **Clipboard history stays out**, even of this one. It is the one place where passwords and codes
-   you pasted end up, and it is not "learned words". The design leaves it out; say if you disagree.
-3. **The personal dictionary too?** The words you added by hand in Settings live in Android's own
-   store, not in the keyboard's files, so they need their own entry in the file -- see above. This
-   design includes them, because without them half of what you just approved would not actually be
-   backed up. Say if you would rather keep this to the typed-word history alone.
-4. **A file you export by hand** is the only destination, for the `INTERNET` reason above. If you
-   expected it to land in the automatic backup folder next to the others, say so — it is possible,
-   it just means an encrypted file sitting in a folder some other app may also be able to read.
+All three as the design proposed, so nothing above is open any more:
+
+1. **Off by default, password-protected.** Confirmed.
+2. **The clipboard history stays out**, of this backup as of the automatic one.
+3. **The personal dictionary is in scope**, so the encrypted file carries its own
+   `personal_dictionary.json` read from Android's `UserDictionary.Words`, beside the typed-word
+   history.
+
+**No `minSdk` change.** `minSdk` only decides which devices can install the APK, and the one device
+this fork runs on is on Android 16; raising it would buy nothing here and would edit
+`app/build.gradle.kts`, an upstream file and a merge-conflict point. The API 26 floor on
+`PBKDF2WithHmacSHA256` is handled where every other version difference in this fork is handled -- a
+`Build.VERSION.SDK_INT >= Build.VERSION_CODES.O` guard, as in `ClipboardManagerCompat`,
+`SwipeIndexBuildService`, `InputAttributes` and `Log`. On Android 7.0 and 7.1 the option would not
+appear; no such device exists here. If the guard ever has to go, the fallback is
+`PBKDF2WithHmacSHA1` with a far higher iteration count, not a weaker cipher.
