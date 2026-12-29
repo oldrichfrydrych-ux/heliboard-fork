@@ -89,6 +89,7 @@ fun AdvancedSettingsScreen(
         Settings.PREF_TIMESTAMP_FORMAT,
         SettingsWithoutKey.BACKUP_RESTORE,
         AutoBackup.KEY_FOLDER,
+        if (EncryptedBackupSetting.available) EncryptedBackupSetting.KEY_ENABLED else null,
         TYPING_STATS_SETTING_KEY,
         if (BuildConfig.DEBUG || prefs.getBoolean(DebugSettings.PREF_SHOW_DEBUG_SETTINGS, Defaults.PREF_SHOW_DEBUG_SETTINGS))
             SettingsWithoutKey.DEBUG_SETTINGS else null,

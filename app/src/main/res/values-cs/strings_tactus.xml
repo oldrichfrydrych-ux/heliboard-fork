@@ -25,7 +25,8 @@
     <string name="tactus_encrypted_backup_export_summary">Slova, která se klávesnice naučila od vás, a váš osobní slovník. Historie schránky ne.</string>
     <string name="tactus_encrypted_backup_restore">Obnovit ze zálohy</string>
     <string name="tactus_encrypted_backup_restore_summary">Špatné heslo nic nezmění.</string>
-    <string name="tactus_encrypted_backup_password">Heslo, nejméně 8 znaků. Věta, kterou si zapamatujete, je lepší než krátké slovo.</string>
+    <string name="tactus_encrypted_backup_password">Heslo</string>
+    <string name="tactus_encrypted_backup_password_hint">Nejméně 8 znaků. Věta, kterou si zapamatujete, je lepší než krátké slovo.</string>
     <string name="tactus_encrypted_backup_password_again">Stejné heslo znovu</string>
     <string name="tactus_encrypted_backup_password_mismatch">Hesla se neshodují. Nic se nezapsalo.</string>
     <string name="tactus_encrypted_backup_working">Pracuji…</string>

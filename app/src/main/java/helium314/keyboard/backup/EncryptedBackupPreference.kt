@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.backup
 
+import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,13 +17,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.dialogs.InfoDialog
-import helium314.keyboard.settings.dialogs.TextInputDialog
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.SwitchPreference
 import helium314.keyboard.settings.preferences.afterRestore
@@ -103,6 +102,17 @@ fun EncryptedBackupPreference(setting: Setting) {
         first = ""
     }
 
+    /** For an export that ends without a backup. The picker has already made the file. */
+    fun discard(uri: Uri) {
+        scope.launch(Dispatchers.IO) { deleteIfEmpty(ctx, uri) }
+    }
+
+    fun cancelExport() {
+        val uri = target
+        clear()
+        uri?.let { discard(it) }
+    }
+
     val writer = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(EncryptedBackupSetting.MIME)) { uri ->
         clear()
         if (uri == null) return@rememberLauncherForActivityResult
@@ -124,7 +134,9 @@ fun EncryptedBackupPreference(setting: Setting) {
             message = withContext(Dispatchers.IO) {
                 runCatching {
                     val personal = PersonalDictionaryEntries.read(ctx)
-                    ctx.contentResolver.openOutputStream(uri)?.use { out ->
+                    // "wt" truncates. Written over a longer file, "w" can leave the tail of that one, and
+                    // then the backup does not open.
+                    ctx.contentResolver.openOutputStream(uri, "wt")?.use { out ->
                         LearnedWordsWriter.write(
                             filesDir = ctx.filesDir,
                             personal = personal,
@@ -134,7 +146,10 @@ fun EncryptedBackupPreference(setting: Setting) {
                         )
                     } ?: error("could not write to the chosen file")
                     written
-                }.getOrElse { explain(it) }
+                }.getOrElse {
+                    deleteIfEmpty(ctx, uri)
+                    explain(it)
+                }
             }
             secret.fill('\u0000')
         }
@@ -153,6 +168,7 @@ fun EncryptedBackupPreference(setting: Setting) {
                 // files under a keyboard that may be running; without this the restored words can
                 // fail to appear and a later flush can write the old ones back over them.
                 runCatching { afterRestore(ctx) }
+                message = null
                 restoredCount = added
             }.onFailure { message = explain(it) }
         }
@@ -185,45 +201,42 @@ fun EncryptedBackupPreference(setting: Setting) {
     when (step) {
         Step.None -> Unit
 
-        Step.ExportPassword -> TextInputDialog(
-            onDismissRequest = { clear() },
+        // The dialog asks to be dismissed after OK as well, when the step has already moved on.
+        Step.ExportPassword -> PasswordDialog(
+            title = stringResource(R.string.tactus_encrypted_backup_title),
+            label = stringResource(R.string.tactus_encrypted_backup_password),
+            onDismissRequest = { if (step == Step.ExportPassword) cancelExport() },
             onConfirmed = { first = it; step = Step.ExportAgain },
-            title = { Text(stringResource(R.string.tactus_encrypted_backup_title)) },
-            description = { Text(stringResource(R.string.tactus_encrypted_backup_warning)) },
-            textInputLabel = { Text(stringResource(R.string.tactus_encrypted_backup_password)) },
-            keyboardType = KeyboardType.Password,
-            checkTextValid = { it.length >= EncryptedBackupSetting.MIN_PASSWORD },
+            description = stringResource(R.string.tactus_encrypted_backup_warning),
+            hint = stringResource(R.string.tactus_encrypted_backup_password_hint),
+            minLength = EncryptedBackupSetting.MIN_PASSWORD,
         )
 
-        Step.ExportAgain -> TextInputDialog(
-            onDismissRequest = { clear() },
+        Step.ExportAgain -> PasswordDialog(
+            title = stringResource(R.string.tactus_encrypted_backup_title),
+            label = stringResource(R.string.tactus_encrypted_backup_password_again),
+            onDismissRequest = { if (step == Step.ExportAgain) cancelExport() },
             onConfirmed = { again ->
                 val uri = target
                 val typed = first
                 clear()
                 when {
                     uri == null -> Unit
-                    again != typed -> message = mismatch
+                    again != typed -> { message = mismatch; discard(uri) }
                     else -> export(uri, typed)
                 }
             },
-            title = { Text(stringResource(R.string.tactus_encrypted_backup_title)) },
-            textInputLabel = { Text(stringResource(R.string.tactus_encrypted_backup_password_again)) },
-            keyboardType = KeyboardType.Password,
-            checkTextValid = { it.length >= EncryptedBackupSetting.MIN_PASSWORD },
         )
 
-        Step.RestorePassword -> TextInputDialog(
+        Step.RestorePassword -> PasswordDialog(
+            title = stringResource(R.string.tactus_encrypted_backup_restore),
+            label = stringResource(R.string.tactus_encrypted_backup_password),
             onDismissRequest = { clear() },
             onConfirmed = { typed ->
                 val uri = target
                 clear()
                 if (uri != null) restore(uri, typed)
             },
-            title = { Text(stringResource(R.string.tactus_encrypted_backup_restore)) },
-            textInputLabel = { Text(stringResource(R.string.tactus_encrypted_backup_password)) },
-            keyboardType = KeyboardType.Password,
-            checkTextValid = { it.isNotEmpty() },
         )
     }
 
@@ -240,4 +253,15 @@ fun EncryptedBackupPreference(setting: Setting) {
 private fun suggestedName(): String {
     val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     return "tactus-learned-$day${EncryptedBackupSetting.EXTENSION}"
+}
+
+/**
+ * Deletes the file at [uri] if there is nothing in it, so that no empty file is left looking like a
+ * backup. One with something in it may be an older backup, picked to be written over, and stays.
+ */
+private fun deleteIfEmpty(ctx: Context, uri: Uri) {
+    runCatching {
+        val size = ctx.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }
+        if (size == 0L) DocumentsContract.deleteDocument(ctx.contentResolver, uri)
+    }
 }
