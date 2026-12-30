@@ -470,8 +470,8 @@ f""", // no newline at the end
         val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
         val (kb, _) = buildKeyboard(EditorInfo(), subtype, KeyboardElement.ALPHABET)
         val enter = kb.sortedKeys.single { it.code == Constants.CODE_ENTER }
-        assertEquals(listOf("Task" to KeyCode.SEND_TASK, "Event" to KeyCode.SEND_EVENT),
-            enter.popupKeys!!.map { it.mLabel to it.mCode })
+        assertEquals(listOf("send_task" to KeyCode.SEND_TASK, "send_event" to KeyCode.SEND_EVENT),
+            enter.popupKeys!!.map { it.mIconName to it.mCode })
     }
 
     @Test fun `dvorak has 4 rows`() {

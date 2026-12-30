@@ -154,7 +154,7 @@ sealed interface KeyData : AbstractKeyData {
 
         private fun getActionKeyPopupKeys(params: KeyboardParams): SimplePopups? =
             getActionKeyPopupKeyString(params.mId)?.let { popupKeys ->
-                val withSendKeys = EnterSendKeys.offer(popupKeys, params.mId.isPasswordInput, Settings.getCurrentContext()) { getStringInLocale(it, params) }
+                val withSendKeys = EnterSendKeys.offer(popupKeys, params.mId.isPasswordInput, Settings.getCurrentContext())
                 createActionPopupKeys(withSendKeys, params)
             }
 
