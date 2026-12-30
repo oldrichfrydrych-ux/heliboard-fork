@@ -42,9 +42,9 @@ class EnterSendKeysTest {
     private val emoji = "!icon/emoji_action_key|!code/key_emoji"
     private val previous = "!icon/previous_key|!code/key_action_previous"
     private val next = "!icon/next_key|!code/key_action_next"
-    private val labels = "!hasLabels!"
-    private val task = "Task|!code/${KeyCode.SEND_TASK}"
-    private val event = "Event|!code/${KeyCode.SEND_EVENT}"
+    private val dividers = "!needsDividers!"
+    private val task = "!icon/send_task|!code/${KeyCode.SEND_TASK}"
+    private val event = "!icon/send_event|!code/${KeyCode.SEND_EVENT}"
 
     @BeforeTest fun setUp() {
         ShadowInputMethodService.reset()
@@ -87,26 +87,26 @@ class EnterSendKeysTest {
     // what is offered
 
     @Test fun `the two take the place of the clipboard and the emoji`() {
-        assertEquals("$labels,$task,$event", withSendKeys("$clipboard,$emoji", false, "Task", "Event"))
+        assertEquals("$task,$event", withSendKeys("$clipboard,$emoji", false, task = true, event = true))
     }
 
     @Test fun `the keys to other fields stay, with Task above the finger`() {
         // the last key where the order is fixed
-        assertEquals("!fixedColumnOrder!4,$labels,$previous,$next,$event,$task",
-            withSendKeys("!fixedColumnOrder!4,!needsDividers!,$previous,$clipboard,$emoji,$next", false, "Task", "Event"))
-        assertEquals("!fixedColumnOrder!3,$labels,$previous,$next,$event",
-            withSendKeys("!fixedColumnOrder!4,!needsDividers!,$previous,$clipboard,$emoji,$next", false, null, "Event"))
+        assertEquals("!fixedColumnOrder!4,$dividers,$previous,$next,$event,$task",
+            withSendKeys("!fixedColumnOrder!4,!needsDividers!,$previous,$clipboard,$emoji,$next", false, task = true, event = true))
+        assertEquals("!fixedColumnOrder!3,$dividers,$previous,$next,$event",
+            withSendKeys("!fixedColumnOrder!4,!needsDividers!,$previous,$clipboard,$emoji,$next", false, task = false, event = true))
         // the first one where it is not
-        assertEquals("$labels,$task,$event,$previous", withSendKeys("$previous,$clipboard", false, "Task", "Event"))
+        assertEquals("$task,$event,$previous", withSendKeys("$previous,$clipboard", false, task = true, event = true))
     }
 
     @Test fun `with neither app Enter stays as it was`() {
-        assertEquals("$clipboard,$emoji", withSendKeys("$clipboard,$emoji", false, null, null))
+        assertEquals("$clipboard,$emoji", withSendKeys("$clipboard,$emoji", false, task = false, event = false))
     }
 
     @Test fun `a password field offers no sending and no clipboard`() {
-        assertEquals("!fixedColumnOrder!2,$previous,$next",
-            withSendKeys("!fixedColumnOrder!3,!needsDividers!,$previous,$clipboard,$next", true, "Task", "Event"))
+        assertEquals("!fixedColumnOrder!2,$dividers,$previous,$next",
+            withSendKeys("!fixedColumnOrder!3,!needsDividers!,$previous,$clipboard,$next", true, task = true, event = true))
     }
 
     // what is sent

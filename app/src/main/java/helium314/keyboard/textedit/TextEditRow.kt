@@ -115,10 +115,10 @@ object TextEditRow {
             .apply { contentDescription = latinIME.getString(R.string.text_edit_case) })
         list.addView(button(latinIME, latinIME.getString(R.string.text_edit_accents)) { edit(::withoutAccents) })
         list.addView(button(latinIME, latinIME.getString(R.string.text_edit_spaces)) { edit(::withTidySpaces) })
-        for ((app, name) in listOf(SendTo.TASK to R.string.text_edit_task, SendTo.EVENT to R.string.text_edit_event)) {
+        for (app in SendTo.entries) {
             if (!app.isInstalled(latinIME)) continue
-            list.addView(button(latinIME, latinIME.getString(name)) {
-                val text = TextEditing.selection(latinIME.inputLogic.mConnection) ?: return@button
+            list.addView(iconButton(latinIME, app.icon, latinIME.getString(app.label)) {
+                val text = TextEditing.selection(latinIME.inputLogic.mConnection) ?: return@iconButton
                 app.intent(latinIME, text)?.let(latinIME::startActivity)
             })
         }
@@ -140,11 +140,24 @@ object TextEditRow {
         gravity = Gravity.CENTER_VERTICAL
     }
 
-    private fun button(latinIME: LatinIME, name: String, action: () -> Unit) = label(latinIME, name).apply {
-        setBackgroundResource(R.drawable.clipboard_suggestion_background)
-        Settings.getValues().mColors.setBackground(this, ColorType.CLIPBOARD_SUGGESTION_BACKGROUND)
-        layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT)
-        onTap(this, action)
+    private fun button(latinIME: LatinIME, name: String, action: () -> Unit) =
+        label(latinIME, name).also { makeButton(it, action) }
+
+    private fun iconButton(latinIME: LatinIME, icon: Int, name: String, action: () -> Unit) = ImageView(latinIME).apply {
+        setImageResource(icon)
+        Settings.getValues().mColors.setColor(this, ColorType.KEY_TEXT)
+        scaleType = ImageView.ScaleType.CENTER
+        contentDescription = name
+        val padding = 14.dpToPx(resources)
+        setPadding(padding, 0, padding, 0)
+        makeButton(this, action)
+    }
+
+    private fun makeButton(view: View, action: () -> Unit) {
+        view.setBackgroundResource(R.drawable.clipboard_suggestion_background)
+        Settings.getValues().mColors.setBackground(view, ColorType.CLIPBOARD_SUGGESTION_BACKGROUND)
+        view.layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT)
+        onTap(view, action)
     }
 
     private fun onTap(view: View, action: () -> Unit) {
