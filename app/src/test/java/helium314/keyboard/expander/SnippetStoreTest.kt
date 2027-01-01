@@ -168,6 +168,27 @@ class SnippetStoreTest {
         SnippetStore.upsert(context, null, Snippet(";adr", "my address"))
         assertEquals(2, SnippetStore.getAll(context).size)
     }
+
+    /** The way out of an unreadable store that does not go through a backup. */
+    @Test fun startingAgainMakesTheStoreWritableAndKeepsTheOldText() {
+        writeRaw(truncated)
+        assertEquals(truncated, SnippetStore.unreadableText(context))
+
+        SnippetStore.startAgain(context)
+
+        assertFalse(SnippetStore.isUnreadable(context))
+        SnippetStore.upsert(context, null, Snippet(";new", "whatever"))
+        assertEquals(listOf(Snippet(";new", "whatever")), SnippetStore.getAll(context))
+        assertEquals(truncated, context.prefs().getString("text_expander_snippets_json_unreadable", null))
+    }
+
+    @Test fun startingAgainDoesNothingToAStoreThatReads() {
+        writeRaw("""[{"trigger":";dk","expansion":"Děkuji"}]""")
+        SnippetStore.startAgain(context)
+        assertEquals(1, SnippetStore.getAll(context).size)
+        assertEquals(null, SnippetStore.unreadableText(context))
+    }
+
     /**
      * The constraint the whole of F6 is shaped around.
      *

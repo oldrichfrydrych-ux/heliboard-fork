@@ -27,6 +27,7 @@ import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.ExecutorUtils
 import helium314.keyboard.backup.BackupContents
 import helium314.keyboard.backup.RestoreFiles
+import helium314.keyboard.expander.SnippetStore
 import helium314.keyboard.backup.asZipEntryName
 import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.Log
@@ -251,12 +252,14 @@ internal fun restoreBackup(ctx: Context, open: () -> InputStream?) {
                                 val prefs = ctx.prefs()
                                 prefs.edit { clear() }
                                 anyMatch = true
-                                readJsonLinesToSettings(prefLines, prefs)
+                                if (!readJsonLinesToSettings(prefLines, prefs))
+                                    throw Exception(ctx.getString(R.string.tactus_restore_settings_unreadable))
                             } else if (entry.name == PROTECTED_PREFS_FILE_NAME) {
                                 val prefLines = String(zip.readBytes()).split("\n")
                                 val protectedPrefs = ctx.protectedPrefs()
                                 protectedPrefs.edit { clear() }
-                                readJsonLinesToSettings(prefLines, protectedPrefs)
+                                if (!readJsonLinesToSettings(prefLines, protectedPrefs))
+                                    throw Exception(ctx.getString(R.string.tactus_restore_settings_unreadable))
                                 anyMatch = true
                             }
                             zip.closeEntry()
@@ -266,6 +269,8 @@ internal fun restoreBackup(ctx: Context, open: () -> InputStream?) {
                 }
                 if (!anyMatch)
                     throw Exception("nothing to restore in the given file")
+                if (!SnippetStore.canBeRead(ctx.prefs()))
+                    throw Exception(ctx.getString(R.string.tactus_restore_snippets_unreadable))
 
                 Database.copyFromDb(restoredDb, ctx)
                 RestoreFiles.keepBackupSettings(oldPrefs, ctx.prefs())

@@ -74,11 +74,7 @@ object SnippetPanel {
     /** The snippets to list for [query], in the order given, each with its preview resolved. */
     fun rows(snippets: List<Snippet>, query: String, resolve: (String) -> String): List<PanelRow> =
         snippets
-            .filter {
-                query.isEmpty() ||
-                    it.trigger.contains(query, ignoreCase = true) ||
-                    it.expansion.contains(query, ignoreCase = true)
-            }
+            .filter { it.matches(query) }
             .map { PanelRow(it, previewOf(resolve(it.expansion))) }
 
     /** One line of what a snippet inserts. Shared with the suggestion chip, which shows the same

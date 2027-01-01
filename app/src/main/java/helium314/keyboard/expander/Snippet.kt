@@ -43,4 +43,8 @@ data class Snippet(
      * The packages this snippet keeps to, or empty for every app. See [SnippetApps].
      */
     val apps: Set<String> = emptySet(),
-)
+) {
+    /** Whether [query] finds this snippet: by anything the user wrote into it and sees in a list. */
+    fun matches(query: String): Boolean =
+        listOf(trigger, expansion, name, folder).any { it.contains(query, ignoreCase = true) }
+}

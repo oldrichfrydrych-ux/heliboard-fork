@@ -61,6 +61,7 @@ import java.util.concurrent.TimeUnit;
  * for example.
  */
 public final class RichInputConnection implements PrivateCommandPerformer {
+    private final TextAfterCursor mTextAfterCursor = new TextAfterCursor(); // Tactus
     private static final String TAG = "RichInputConnection";
     private static final boolean DBG = false;
     private static final boolean DEBUG_PREVIOUS_TEXT = false;
@@ -155,6 +156,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
     }
 
     public void onStartInput() {
+        mTextAfterCursor.forget();
         mLastSlowInputConnectionTime = -SLOW_INPUTCONNECTION_PERSIST_MS;
     }
 
@@ -259,6 +261,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
      * @return true if successful
      */
     private boolean reloadTextCache() {
+        mTextAfterCursor.forget();
         mCommittedTextBeforeComposingText.setLength(0);
         // Clearing composing text was not in original AOSP and OpenBoard, but why? should actually
         // be necessary when reloading text. Only when called by setSelection, mComposingText isn't
@@ -695,6 +698,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
                 break;
             }
         }
+        mTextAfterCursor.forget(); // it may have been the key that deletes forward
         if (isConnected()) {
             mIC.sendKeyEvent(keyEvent);
         }
@@ -914,6 +918,14 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         return new TextAtCursor(before, after);
     }
 
+    /** Tactus: {@link #getTextAtCursor} without the styles, and without asking the app if possible. */
+    @Nullable public TextAtCursor getTextAtCursorForSuggestions() {
+        final CharSequence after = mTextAfterCursor.ifItEndsTheWord();
+        if (after == null) return getTextAtCursor();
+        final CharSequence before = getTextBeforeCursor(NUM_CHARS_TO_GET_BEFORE_CURSOR, 0);
+        return before == null ? null : new TextAtCursor(before, after);
+    }
+
     public boolean isCursorTouchingWord(final SpacingAndPunctuations spacingAndPunctuations,
             boolean checkTextAfter) {
         if (checkTextAfter && isCursorFollowedByWordCharacter(spacingAndPunctuations)) {
@@ -930,6 +942,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
     public boolean isCursorFollowedByWordCharacter(
             final SpacingAndPunctuations spacingAndPunctuations) {
         final CharSequence after = getTextAfterCursor(1, 0);
+        mTextAfterCursor.note(after);
         if (TextUtils.isEmpty(after)) {
             return false;
         }

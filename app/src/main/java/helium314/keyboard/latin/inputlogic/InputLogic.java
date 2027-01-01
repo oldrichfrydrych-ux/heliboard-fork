@@ -2016,7 +2016,13 @@ public final class InputLogic {
         );
     }
 
+    /** Returns once the suggestions are set, for a commit that depends on them. */
     public void performUpdateSuggestionStripSync(SettingsValues settingsValues, InputStyle inputStyle) {
+        performUpdateSuggestionStrip(settingsValues, inputStyle, null);
+    }
+
+    /** Tactus: with {@code late} the suggestions are set when they are ready, without waiting for them. */
+    public void performUpdateSuggestionStrip(SettingsValues settingsValues, InputStyle inputStyle, @Nullable LateSuggestions late) {
         long startTimeMillis = 0;
         if (DebugFlags.DEBUG_ENABLED) {
             startTimeMillis = SystemClock.elapsedRealtime();
@@ -2038,42 +2044,55 @@ public final class InputLogic {
             return;
         }
 
-        AsyncResultHolder<SuggestedWords> holder = new AsyncResultHolder<>("Suggest");
-        TextAtCursor textAtCursor = mConnection.getTextAtCursor(); // get it now, because in callback we time out (thread issue with InputConnection?)
         String typedWordString = mWordComposer.getTypedWord(); // get it now, because in edge cases it might have changed by the time we execute the callback
-        mInputLogicHandler.getSuggestedWords(() -> getSuggestedWords(
-            inputStyle, textAtCursor, SuggestedWords.NOT_A_SEQUENCE_NUMBER,
-            suggestedWords -> {
-                SuggestedWordInfo typedWordInfo = new SuggestedWordInfo(
-                    typedWordString, "", SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_TYPED,
-                    Dictionary.DICTIONARY_USER_TYPED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE, null
-                );
-                // Show new suggestions if we have at least one. Otherwise keep the old
-                // suggestions with the new typed word. Exception: if the length of the
-                // typed word is <= 1 (after a deletion typically) we clear old suggestions.
-                if (suggestedWords.size() > 1 || typedWordString.length() <= 1) {
-                    holder.set(suggestedWords);
-                } else {
-                    holder.set(retrieveOlderSuggestions(typedWordInfo, mSuggestedWords));
-                }
-            }
-        ));
-        // This line may cause the current thread to wait.
-        final SuggestedWords suggestedWords = holder.get(null,
-                Constants.GET_SUGGESTED_WORDS_TIMEOUT);
-        if (suggestedWords != null) {
-            // Prefer clipboard suggestions (if available and setting is enabled) over beginning of sentence predictions.
-            if (!(suggestedWords.getInputStyle() == InputStyle.BEGINNING_OF_SENTENCE_PREDICTION
-                    && mLatinIME.tryShowClipboardSuggestion())) {
-                mSuggestionStripViewAccessor.setSuggestions(suggestedWords);
-            }
-            if (!suggestedWords.isEmpty() && settingsValues.mSuggestionsEnabled && isInlineEmojiSearchAction()) {
-                mSuggestionStripViewAccessor.showSuggestionStrip();
+        // get it now, because in callback we time out (thread issue with InputConnection?)
+        // and only for a word being typed, nothing else makes use of it
+        TextAtCursor textAtCursor = typedWordString.isEmpty() ? null : mConnection.getTextAtCursorForSuggestions();
+        if (late != null) {
+            int cursor = mConnection.getExpectedSelectionStart();
+            LateSuggestions.Answer answer = late.await(
+                () -> !mInputLogicHandler.isInBatchInput()
+                        && typedWordString.equals(mWordComposer.getTypedWord())
+                        && cursor == mConnection.getExpectedSelectionStart(),
+                suggestedWords -> showUpdatedSuggestions(settingsValues, typedWordString, suggestedWords));
+            // everything about the text is read here, because it goes on changing meanwhile
+            Runnable work = prepareSuggestedWords(
+                inputStyle, textAtCursor, SuggestedWords.NOT_A_SEQUENCE_NUMBER, answer::onReady);
+            mInputLogicHandler.getSuggestedWords(() -> answer.work(work));
+        } else {
+            AsyncResultHolder<SuggestedWords> holder = new AsyncResultHolder<>("Suggest");
+            mInputLogicHandler.getSuggestedWords(() -> getSuggestedWords(
+                inputStyle, textAtCursor, SuggestedWords.NOT_A_SEQUENCE_NUMBER, holder::set));
+            // This line may cause the current thread to wait.
+            final SuggestedWords suggestedWords = holder.get(null,
+                    Constants.GET_SUGGESTED_WORDS_TIMEOUT);
+            if (suggestedWords != null) {
+                showUpdatedSuggestions(settingsValues, typedWordString, suggestedWords);
             }
         }
         if (DebugFlags.DEBUG_ENABLED) {
             long runTimeMillis = SystemClock.elapsedRealtime() - startTimeMillis;
             Log.d(TAG, "performUpdateSuggestionStripSync() : " + runTimeMillis + " ms to finish");
+        }
+    }
+
+    private void showUpdatedSuggestions(SettingsValues settingsValues, String typedWordString, SuggestedWords newSuggestions) {
+        SuggestedWordInfo typedWordInfo = new SuggestedWordInfo(
+            typedWordString, "", SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_TYPED,
+            Dictionary.DICTIONARY_USER_TYPED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE, null
+        );
+        // Show new suggestions if we have at least one. Otherwise keep the old
+        // suggestions with the new typed word. Exception: if the length of the
+        // typed word is <= 1 (after a deletion typically) we clear old suggestions.
+        SuggestedWords suggestedWords = newSuggestions.size() > 1 || typedWordString.length() <= 1
+            ? newSuggestions : retrieveOlderSuggestions(typedWordInfo, mSuggestedWords);
+        // Prefer clipboard suggestions (if available and setting is enabled) over beginning of sentence predictions.
+        if (!(suggestedWords.getInputStyle() == InputStyle.BEGINNING_OF_SENTENCE_PREDICTION
+                && mLatinIME.tryShowClipboardSuggestion())) {
+            mSuggestionStripViewAccessor.setSuggestions(suggestedWords);
+        }
+        if (!suggestedWords.isEmpty() && settingsValues.mSuggestionsEnabled && isInlineEmojiSearchAction()) {
+            mSuggestionStripViewAccessor.showSuggestionStrip();
         }
     }
 
@@ -2598,7 +2617,7 @@ public final class InputLogic {
         keyboardSwitcher.updateShiftState(getCurrentAutoCapsState(settingsValues), getCurrentRecapitalizeState());
 
         if (isInlineEmojiSearchAction()) {
-            searchForEmojiInline(SuggestedWords.NOT_A_SEQUENCE_NUMBER, mLatinIME::setSuggestions);
+            searchForEmojiInline(getInlineEmojiSearchString(), SuggestedWords.NOT_A_SEQUENCE_NUMBER, mLatinIME::setSuggestions);
         }
     }
 
@@ -2645,8 +2664,7 @@ public final class InputLogic {
      */
     private void commitCurrentAutoCorrection(SettingsValues settingsValues, String separator, LatinIME.UIHandler handler) {
         // Complete any pending suggestions query first
-        if (handler.hasPendingUpdateSuggestions()) {
-            handler.cancelUpdateSuggestionStrip();
+        if (handler.hasPendingUpdateSuggestions() && !handler.finishUpdateSuggestionStrip()) {
             // To know the input style here, we should retrieve the in-flight "update suggestions"
             // message and read its arg1 member here. However, the Handler class does not let
             // us retrieve this message, so we can't do that. But in fact, we notice that
@@ -2812,40 +2830,58 @@ public final class InputLogic {
     }
 
     void getSuggestedWords(InputStyle inputStyle, @Nullable TextAtCursor textAtCursor, int sequenceNumber, OnGetSuggestedWordsCallback callback) {
+        prepareSuggestedWords(inputStyle, textAtCursor, sequenceNumber, callback).run();
+    }
+
+    /**
+     * Tactus: takes down what the suggestions are to be for, and leaves the slow part to the result,
+     * which may run on another thread while the text goes on changing.
+     */
+    private Runnable prepareSuggestedWords(InputStyle inputStyle, @Nullable TextAtCursor textAtCursor, int sequenceNumber, OnGetSuggestedWordsCallback callback) {
         Keyboard keyboard = KeyboardSwitcher.getInstance().getKeyboard();
         if (keyboard == null) {
-            callback.onGetSuggestedWords(SuggestedWords.getEmptyInstance());
-            return;
+            return () -> callback.onGetSuggestedWords(SuggestedWords.getEmptyInstance());
         }
         if (inputStyle != InputStyle.UPDATE_BATCH && inputStyle != InputStyle.TAIL_BATCH
                         && isInlineEmojiSearchAction()) {
-            searchForEmojiInline(sequenceNumber, callback);
-            return;
+            String input = getInlineEmojiSearchString();
+            return () -> searchForEmojiInline(input, sequenceNumber, callback);
         }
         final SettingsValues settingsValues = Settings.getValues();
         mWordComposer.adviseCapitalizedModeBeforeFetchingSuggestions(
                 getActualCapsMode(settingsValues, KeyboardSwitcher.getInstance().getKeyboardCapsMode()));
         try {
-            SuggestedWords suggestedWords = mSuggest.getSuggestedWords(
-                    mWordComposer.copy(),
-                    textAtCursor,
-                    getNgramContextFromNthPreviousWordForSuggestion(
-                        settingsValues.mSpacingAndPunctuations,
-                        // Get the word on which we should search the bigrams. If we are composing
-                        // a word, it's whatever is *before* the half-committed word in the buffer,
-                        // hence 2; if we aren't, we should just skip whitespace if any, so 1.
-                        mWordComposer.isComposingWord() ? 2 : 1),
-                    keyboard,
-                    settingsValues.mSettingsValuesForSuggestion,
-                    settingsValues.mAutoCorrectEnabled,
-                    inputStyle, sequenceNumber);
-            callback.onGetSuggestedWords(suggestedWords);
+            WordComposer wordComposer = mWordComposer.copy();
+            NgramContext ngramContext = getNgramContextFromNthPreviousWordForSuggestion(
+                    settingsValues.mSpacingAndPunctuations,
+                    // Get the word on which we should search the bigrams. If we are composing
+                    // a word, it's whatever is *before* the half-committed word in the buffer,
+                    // hence 2; if we aren't, we should just skip whitespace if any, so 1.
+                    mWordComposer.isComposingWord() ? 2 : 1);
+            return () -> {
+                try {
+                    callback.onGetSuggestedWords(mSuggest.getSuggestedWords(
+                            wordComposer,
+                            textAtCursor,
+                            ngramContext,
+                            keyboard,
+                            settingsValues.mSettingsValuesForSuggestion,
+                            settingsValues.mAutoCorrectEnabled,
+                            inputStyle, sequenceNumber));
+                } catch (Exception e) {
+                    onSuggestionsFailed(e, callback);
+                }
+            };
         } catch (Exception e) {
-            // better go without suggestions than have the keyboard crash
-            Log.e(TAG, "Error fetching suggested words, using empty words instead", e);
-            callback.onGetSuggestedWords(SuggestedWords.getEmptyInstance());
-            KeyboardSwitcher.getInstance().showToast("Error getting suggestions", true);
+            return () -> onSuggestionsFailed(e, callback);
         }
+    }
+
+    private static void onSuggestionsFailed(Exception e, OnGetSuggestedWordsCallback callback) {
+        // better go without suggestions than have the keyboard crash
+        Log.e(TAG, "Error fetching suggested words, using empty words instead", e);
+        callback.onGetSuggestedWords(SuggestedWords.getEmptyInstance());
+        KeyboardSwitcher.getInstance().showToast("Error getting suggestions", true);
     }
 
     /**
@@ -2988,8 +3024,7 @@ public final class InputLogic {
         return internalAction != null && internalAction.getCode() == KeyCode.INLINE_EMOJI_SEARCH_DONE;
     }
 
-    private void searchForEmojiInline(int sequenceNumber, OnGetSuggestedWordsCallback callback) {
-        var input = getInlineEmojiSearchString();
+    private void searchForEmojiInline(@Nullable String input, int sequenceNumber, OnGetSuggestedWordsCallback callback) {
         if (StringUtils.isEmpty(input)) {
             callback.onGetSuggestedWords(SuggestedWords.getEmptyInstance());
             return;

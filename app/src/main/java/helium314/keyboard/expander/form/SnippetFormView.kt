@@ -18,6 +18,7 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Colors
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.suggestions.SuggestionStripView
 import helium314.keyboard.latin.utils.Log
 
 /**
@@ -95,8 +96,13 @@ object SnippetFormView {
 
         // Each keystroke is swallowed by the hook in InputLogic and never reaches the suggestion
         // pipeline, so nothing would rebuild this strip: the form redraws itself in place instead.
-        val render = { render(latinIME, colors, prompt, answers) }
-        render()
+        render(latinIME, colors, prompt, answers)
+        val render = {
+            render(latinIME, colors, prompt, answers)
+            // The toolbar can be pulled over an open form, which goes on taking the keys.
+            if (SnippetFormController.isOpen() && !row.isShown)
+                (parent as? SuggestionStripView)?.setToolbarVisibility(false)
+        }
         SnippetFormController.onChanged = render
         row.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) = Unit

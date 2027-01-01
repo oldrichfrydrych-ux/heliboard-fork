@@ -76,6 +76,7 @@ class KeyboardSwitcher private constructor() {
         view.setHardwareAcceleratedDrawingEnabled(isHardwareAcceleratedDrawingEnabled)
         view.keyboardActionListener = latinIME.mKeyboardActionListener
         latinIME.prefs().registerOnSharedPreferenceChangeListener(view)
+        view.requestApplyInsets() // nobody tells a view that joins a window already on screen
         clipboardHistory = view
         return view
     }
@@ -84,6 +85,7 @@ class KeyboardSwitcher private constructor() {
         snippetsPanel?.let { return it }
         val view = mainKeyboardFrame.snippetsPanel.inflate() as SnippetsPanelView
         view.setHardwareAcceleratedDrawingEnabled(isHardwareAcceleratedDrawingEnabled)
+        view.requestApplyInsets() // as for the clipboard
         snippetsPanel = view
         return view
     }

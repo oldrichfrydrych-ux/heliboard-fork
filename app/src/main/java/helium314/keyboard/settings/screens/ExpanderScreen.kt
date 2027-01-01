@@ -4,7 +4,6 @@ package helium314.keyboard.settings.screens
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,6 +49,8 @@ import helium314.keyboard.expander.TriggerMode
 import helium314.keyboard.expander.SnippetStore
 import helium314.keyboard.expander.settings.SnippetAppsField
 import helium314.keyboard.expander.settings.SnippetFormProblems
+import helium314.keyboard.expander.settings.SnippetRow
+import helium314.keyboard.expander.settings.UnreadableSnippets
 import helium314.keyboard.expander.form.LastValues
 import helium314.keyboard.expander.io.EspansoImport
 import helium314.keyboard.expander.io.EspansoSkip
@@ -93,6 +94,7 @@ fun ExpanderScreen(
     val snippets = remember(refreshKey) { SnippetStore.getAll(ctx) }
     var enabled by remember(refreshKey) { mutableStateOf(SnippetStore.isEnabled(ctx)) }
     val unreadable = remember(refreshKey) { SnippetStore.isUnreadable(ctx) }
+    val collisions = remember(refreshKey) { SnippetStore.findCollisions(ctx).isNotEmpty() }
     // Which dialog is open has to survive the activity being rebuilt -- a rotation, a theme
     // change, a resize -- or a half-written snippet is thrown away without a word. The open
     // snippet is held by its trigger rather than as a value, because a trigger is a String and
@@ -174,7 +176,7 @@ fun ExpanderScreen(
     // list. An import would look like it worked and change nothing; an export would write a file
     // saying the user owns no snippets, which is the worse of the two -- they could keep it as a
     // backup. `SearchScreen`'s menu has no disabled entry, so leaving all three out is the honest
-    // version of greying them, and the warning below the list already says why.
+    // version of greying them, and the warning above the list says why and offers the way out.
     if (!unreadable) {
         menuItems += exportLabel to { exportPicker.launch(exportIntent(ctx)) }
         menuItems += importLabel to { importPicker.launch(layoutIntent) }
@@ -195,11 +197,26 @@ fun ExpanderScreen(
         title = { Text(stringResource(R.string.settings_screen_expander)) },
         menu = menuItems,
         filteredItems = { term ->
-            snippets.filter { it.trigger.contains(term, true) || it.expansion.contains(term, true) }
+            snippets.filter { it.matches(term) }
         },
         header = {
             Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                // Not while the store is unreadable: the warning below says so, and "add one" would
+                // An empty list means one of two very different things, and the user cannot tell them
+                // apart: no snippets, or snippets that would not parse. In the second case the store
+                // refuses every write to keep the stored text intact, so it is said, and there is a
+                // way out.
+                if (unreadable)
+                    UnreadableSnippets(onReport = { report = it }, onStartedAgain = { refresh() })
+                // A store written before triggers ignored case can hold ;adr and ;Adr. Neither is
+                // deleted — that would be destroying the user's data to tidy up after a rule change —
+                // so it is said out loud instead, and the user decides which to keep.
+                if (collisions)
+                    Text(
+                        stringResource(R.string.expander_collision_warning),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                // Not while the store is unreadable: the warning above says so, and "add one" would
                 // be wrong.
                 if (snippets.isEmpty() && !unreadable)
                     Text(
@@ -215,50 +232,9 @@ fun ExpanderScreen(
             }
         },
         itemContent = { snippet ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { selectedTrigger = snippet.trigger }
-                    .padding(vertical = 6.dp, horizontal = 16.dp)
-            ) {
-                Column {
-                    Text(snippet.trigger, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        snippet.expansion,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
-                Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.expander_edit_snippet))
-            }
+            SnippetRow(snippet) { selectedTrigger = snippet.trigger }
         }
     )
-    // An empty list here means one of two very different things, and the user cannot tell them
-    // apart: no snippets, or snippets that would not parse. In the second case the store refuses
-    // every write to keep the stored text intact, so saying nothing would leave the Save button
-    // looking broken.
-    if (unreadable) {
-        Text(
-            stringResource(R.string.expander_unreadable_warning),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-        )
-    }
-    // A store written before triggers ignored case can hold ;adr and ;Adr. Neither is deleted —
-    // that would be destroying the user's data to tidy up after a rule change — so it is said out
-    // loud instead, and the user decides which to keep.
-    if (SnippetStore.findCollisions(ctx).isNotEmpty()) {
-        Text(
-            stringResource(R.string.expander_collision_warning),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-        )
-    }
     report?.let { message ->
         InfoDialog(message) { report = null }
     }

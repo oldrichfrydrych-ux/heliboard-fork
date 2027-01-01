@@ -44,5 +44,12 @@
     <!-- %s je důvod ze systému. -->
     <string name="tactus_encrypted_backup_failed">Nepovedlo se to: %s. Nic se nezměnilo.</string>
 
+    <string name="tactus_restore_snippets_unreadable">úryvky v ní nejdou přečíst. Nic se nezměnilo.</string>
+    <string name="tactus_restore_settings_unreadable">nastavení v ní nejde přečíst. Nic se nezměnilo.</string>
+    <string name="tactus_snippets_save_unreadable">Uložit text do souboru</string>
+    <string name="tactus_snippets_start_again">Začít znovu</string>
+    <string name="tactus_snippets_start_again_question">Začít znovu bez úryvků?</string>
+    <string name="tactus_snippets_start_again_message">Úryvky zase půjde přidávat a importovat. Text, který nejde přečíst, už tady nabízený nebude, takže jestli z něj chcete něco zachránit, uložte ho nejdřív do souboru.</string>
+
     <string name="send_text_too_long">Text je na odeslání moc dlouhý</string>
 </resources>

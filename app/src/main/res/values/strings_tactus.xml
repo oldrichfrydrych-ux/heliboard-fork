@@ -49,6 +49,14 @@
     <!-- %s is the reason, from the system. -->
     <string name="tactus_encrypted_backup_failed">It did not work: %s. Nothing was changed.</string>
 
+    <!-- Snippets that cannot be read. The first one follows "Error restoring the backup: " -->
+    <string name="tactus_restore_snippets_unreadable">the snippets in it can\'t be read. Nothing was changed.</string>
+    <string name="tactus_restore_settings_unreadable">the settings in it can\'t be read. Nothing was changed.</string>
+    <string name="tactus_snippets_save_unreadable">Save the text to a file</string>
+    <string name="tactus_snippets_start_again">Start again</string>
+    <string name="tactus_snippets_start_again_question">Start again with no snippets?</string>
+    <string name="tactus_snippets_start_again_message">You will be able to add and import snippets again. The text that can\'t be read will no longer be offered here, so save it to a file first if you want to rescue something from it.</string>
+
     <!-- A long press of Enter sends the text of the field to another app -->
     <string name="send_text_too_long">The text is too long to send</string>
 </resources>
