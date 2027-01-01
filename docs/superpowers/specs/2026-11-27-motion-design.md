@@ -44,7 +44,9 @@ to carry through implementation.
 
 ## Non-goals
 
-- **New theme tokens beyond the two.** `MotionTokens` keeps exactly `profile` and
+- **New theme tokens beyond the two.** *(Changed on 2027-01-01 by Olda's answer R1 in
+  `2027-01-01-expressive-elements-assignment.md`: a theme may also set a `feedback` group, starting
+  with the radius of a pressed key. See `2027-01-01-key-shape-press-design.md`.)* `MotionTokens` keeps exactly `profile` and
   `durationMultiplier`. The prototype exposes two props and no more; the per-surface values below
   are constants in the motion spec, not knobs. (The ledger's Task-1 finding already recorded that
   the prototype's props map 1:1 onto the existing schema.)

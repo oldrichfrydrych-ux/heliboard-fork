@@ -16,7 +16,7 @@ import java.util.Locale
 
 /**
  * A whole theme as one portable file: the colours upstream keeps per theme name, and the shape,
- * typography, background and motion tokens this fork adds.
+ * typography, background, motion and feedback tokens this fork adds.
  *
  * Unknown **keys** are ignored, so a file written by a later build still imports. An unknown
  * **schema** is refused outright, because a schema bump means something changed meaning rather
@@ -106,6 +106,10 @@ object KbThemeFile {
     @Serializable
     private data class MotionSection(val profile: String? = null, val duration: Float? = null)
 
+    /** [pressedRadius] is in dp, like [Shape.keyRadius]. */
+    @Serializable
+    private data class Feedback(val pressedRadius: Float? = null)
+
     @Serializable
     private data class Doc(
         val schema: Int = 0,
@@ -123,6 +127,7 @@ object KbThemeFile {
         val typography: Typography = Typography(),
         val background: Background = Background(),
         val motion: MotionSection = MotionSection(),
+        val feedback: Feedback = Feedback(),
     )
 
     /**
@@ -231,6 +236,7 @@ object KbThemeFile {
                     profile = bundle.motion.profile,
                     duration = bundle.motion.durationMultiplier,
                 ),
+                feedback = Feedback(pressedRadius = bundle.feedback.pressedRadiusDp),
             )
         )
     }
@@ -296,7 +302,7 @@ object KbThemeFile {
     private fun Doc.hasPayload(): Boolean =
         surfaces != Surfaces() || text != TextColors() || accent != null || gesture != null ||
             allColors.isNotEmpty() || shape != Shape() || typography != Typography() ||
-            background != Background() || motion != MotionSection()
+            background != Background() || motion != MotionSection() || feedback != Feedback()
 
     private fun bundleOf(doc: Doc) = KbTheme(
         shape = ShapeTokens(
@@ -321,6 +327,9 @@ object KbThemeFile {
         motion = MotionTokens(
             profile = doc.motion.profile,
             durationMultiplier = doc.motion.duration,
+        ),
+        feedback = FeedbackTokens(
+            pressedRadiusDp = doc.feedback.pressedRadius.inRange(PLAUSIBLE_RADIUS_DP),
         ),
     )
 

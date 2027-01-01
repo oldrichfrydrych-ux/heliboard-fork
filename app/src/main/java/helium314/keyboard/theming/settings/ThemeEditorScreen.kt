@@ -57,6 +57,7 @@ import helium314.keyboard.theming.ThemeStore
 import helium314.keyboard.appprofile.AppProfile
 import helium314.keyboard.theming.motion.MotionProfile
 import helium314.keyboard.theming.motion.MotionSpec
+import helium314.keyboard.theming.motion.PressedShape
 import java.util.Calendar
 
 /**
@@ -266,6 +267,37 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                 enabled = editable,
                 format = { "%.2f ×".format(it) },
             ) { save(theme.copy(motion = theme.motion.copy(durationMultiplier = it))) }
+            // the shape is animated from the theme's own radius, so there has to be one
+            val shapeSupported = radiusSupported && theme.shape.keyRadiusDp != null
+            Text(
+                stringResource(R.string.theming_pressed_shape),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                PressedShape.entries.forEach { shape ->
+                    FilterChip(
+                        selected = theme.feedback.pressedRadiusDp == shape.radiusDp,
+                        enabled = shapeSupported,
+                        onClick = {
+                            save(theme.copy(feedback = theme.feedback.copy(pressedRadiusDp = shape.radiusDp)))
+                        },
+                        label = { Text(pressedShapeLabel(shape)) },
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
+                }
+            }
+            if (!shapeSupported) {
+                Text(
+                    stringResource(
+                        if (radiusSupported) R.string.theming_pressed_shape_needs_radius
+                        else R.string.theming_key_radius_unsupported
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+            }
 
             PreferenceCategory(stringResource(R.string.theming_category_mode))
             ThemeSlots.Mode.entries.forEach { mode ->
@@ -407,6 +439,15 @@ private fun motionProfileLabel(profile: MotionProfile): String = stringResource(
         MotionProfile.EXPRESSIVE -> R.string.theming_motion_expressive
         MotionProfile.STANDARD -> R.string.theming_motion_standard
         MotionProfile.NONE -> R.string.theming_motion_none
+    }
+)
+
+@Composable
+private fun pressedShapeLabel(shape: PressedShape): String = stringResource(
+    when (shape) {
+        PressedShape.UNCHANGED -> R.string.theming_pressed_shape_unchanged
+        PressedShape.SQUARER -> R.string.theming_pressed_shape_squarer
+        PressedShape.ROUNDER -> R.string.theming_pressed_shape_rounder
     }
 )
 

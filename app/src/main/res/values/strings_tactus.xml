@@ -178,4 +178,10 @@
     <string name="tactus_show_more">Show more</string>
     <string name="tactus_app_language">Language of menus and settings</string>
     <string name="tactus_app_language_phone">Same as the phone</string>
+    <!-- How a key changes its corners under the finger, in the theme editor -->
+    <string name="theming_pressed_shape">Shape when pressed</string>
+    <string name="theming_pressed_shape_unchanged">Unchanged</string>
+    <string name="theming_pressed_shape_squarer">Squarer</string>
+    <string name="theming_pressed_shape_rounder">Rounder</string>
+    <string name="theming_pressed_shape_needs_radius">Set the key corner radius first</string>
 </resources>

@@ -44,6 +44,7 @@ import helium314.keyboard.theming.ThemeResolver;
 import helium314.keyboard.theming.motion.KeyMotion;
 import helium314.keyboard.theming.motion.MotionSpec;
 import helium314.keyboard.theming.motion.MotionSprings;
+import helium314.keyboard.theming.motion.MovingKeyBackgrounds;
 
 import java.util.HashSet;
 
@@ -83,6 +84,9 @@ public class KeyboardView extends View {
      *  keyboard and an open accent panel would collide in a shared map. */
     private final KeyMotion mKeyMotion =
             new KeyMotion(MotionSprings.INSTANCE.getRealDriver(), this::invalidateKeyForMotion);
+    /** What keys in motion are drawn with when the theme changes their shape, null when it does not. */
+    @Nullable
+    private final MovingKeyBackgrounds mMovingKeyBackgrounds;
     /** Fraction of a key's size to widen its dirty rect by while a press spring runs, covering the
      *  release overshoot past full size. */
     private static final float MOTION_OVERSHOOT_RATIO = 0.02f;
@@ -140,6 +144,9 @@ public class KeyboardView extends View {
             mActionKeyBackground = mColors.selectAndColorDrawable(keyboardViewAttr, ColorType.ACTION_KEY_POPUP_KEYS_BACKGROUND);
         else
             mActionKeyBackground = mColors.selectAndColorDrawable(keyboardViewAttr, ColorType.ACTION_KEY_BACKGROUND);
+
+        mMovingKeyBackgrounds = this instanceof MainKeyboardView
+                ? MovingKeyBackgrounds.Companion.of(context, mColors) : null;
 
         mSpacebarIconWidthRatio = keyboardViewAttr.getFloat(
                 R.styleable.KeyboardView_spacebarIconWidthRatio, 1.0f);
@@ -416,8 +423,10 @@ public class KeyboardView extends View {
         params.mAnimAlpha = Constants.Color.ALPHA_OPAQUE;
 
         if (!key.isSpacer()) {
-            final Drawable background = key.selectBackgroundDrawable(
-                    mKeyBackground, mFunctionalKeyBackground, mSpacebarBackground, mActionKeyBackground);
+            final Drawable background = mMovingKeyBackgrounds != null && motionScale != 1.0f
+                    ? mMovingKeyBackgrounds.select(key, motionScale)
+                    : key.selectBackgroundDrawable(
+                            mKeyBackground, mFunctionalKeyBackground, mSpacebarBackground, mActionKeyBackground);
             onDrawKeyBackground(key, canvas, background);
         }
         onDrawKeyTopVisuals(key, canvas, paint, params);
