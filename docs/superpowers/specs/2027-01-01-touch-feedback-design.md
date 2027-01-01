@@ -49,6 +49,9 @@ rozeznat nepůjde, mapování se změní.
 
 - Platí pro všechny motivy, i stávající (U4). Barvy a tokeny se nemění.
 - Tvar se řídí tím, co Enter skutečně udělá, ne ikonou. Neurčená akce (`IME_ACTION_UNSPECIFIED`) má pilulku.
+- Když má Enter místo ikony slovo, dostane pilulku, do kruhu by se nevešlo. Při psaní klávesnicí do jejího vlastního
+  hledání je to akce, tedy také pilulka.
+- Zoubky sahají nejvýš k okraji klávesy, kruh je proto o 7,5 % menší než u hledání (ukázka měla 5 %).
 - Shift ve víceřádkovém poli tvar nemění, jinak by Enter při psaní poskakoval.
 - Proměna `SPATIAL_DEFAULT`, stav mimo `KeyMotion`. První zobrazení se neanimuje.
 - **Knihovna.** R3 ji povolilo kvůli složitějším tvarům. Všechny čtyři tvary ale jde popsat poloměrem podle úhlu a
@@ -58,3 +61,5 @@ rozeznat nepůjde, mapování se změní.
 
 E1 sloučit, pak E6 (motivy), E2, E5, E3, E4. Motivy jsou vidět hned a na E2 nečekají: token světla se do nich doplní
 v E2. Plynulost psaní se měří po E1, E2 a E3 zvlášť.
+
+Postaveno 1. 1. 2027 na jedné větvi, po fázích v samostatných commitech; E5 a E3 v jednom, protože mění stejná místa.
