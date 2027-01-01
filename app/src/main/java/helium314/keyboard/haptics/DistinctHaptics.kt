@@ -64,8 +64,8 @@ object DistinctHaptics {
 
     private fun perform(view: View?, role: HapticRole): Boolean {
         val constant = constantOf(role) ?: return false
-        if (view == null || !view.context.prefs().getBoolean(PREF_DISTINCT_HAPTICS, DEFAULT)) return false
-        if (!AudioAndHapticFeedbackManager.getInstance().mayVibrate()) return false
+        if (view == null || !AudioAndHapticFeedbackManager.getInstance().mayVibrate()) return false
+        if (!view.context.prefs().getBoolean(PREF_DISTINCT_HAPTICS, DEFAULT)) return false
         view.performHapticFeedback(constant, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING)
         return true
     }
