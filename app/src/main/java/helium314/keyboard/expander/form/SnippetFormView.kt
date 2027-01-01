@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.expander.form
 
+import android.content.res.Resources
 import android.graphics.Typeface
 import android.text.TextUtils
 import android.view.Gravity
@@ -20,6 +21,7 @@ import helium314.keyboard.latin.common.Colors
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.SuggestionStripView
 import helium314.keyboard.latin.utils.Log
+import helium314.keyboard.latin.utils.dpToPx
 
 /**
  * The strip the user fills a snippet's form in.
@@ -68,11 +70,11 @@ object SnippetFormView {
         }
         val scroller = HorizontalScrollView(latinIME).apply {
             isHorizontalScrollBarEnabled = false
-            addView(answers)
+            addView(answers, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
 
         row.addView(prompt)
-        row.addView(scroller, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(scroller, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
 
         val form = SnippetFormController.current() ?: return null
         if (form.questionCount > 1) {
@@ -189,11 +191,14 @@ object SnippetFormView {
         val padX = (resources.displayMetrics.density * 10).toInt()
         val padY = (resources.displayMetrics.density * 4).toInt()
         setPadding(padX, padY, padX, padY)
-        // The same token the snippet and clipboard chips use: the three are siblings in the strip.
+        gravity = Gravity.CENTER
+        minWidth = finger(resources)
+        // The same shape and token the snippet and clipboard chips use: the three are siblings in the strip.
+        setBackgroundResource(R.drawable.clipboard_suggestion_background)
         colors.setBackground(this, ColorType.CLIPBOARD_SUGGESTION_BACKGROUND)
         setOnClickListener { tapped(it, onTap) }
         layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
         ).apply { marginEnd = padY }
     }
 
@@ -208,8 +213,16 @@ object SnippetFormView {
         setTextColor(colors.get(ColorType.KEY_TEXT))
         val pad = (resources.displayMetrics.density * 8).toInt()
         setPadding(pad, 0, pad, 0)
+        gravity = Gravity.CENTER
+        minWidth = finger(resources)
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
+        )
         setOnClickListener { tapped(it, onTap) }
     }
+
+    /** The least width of what is tapped. The height is all that the strip has. */
+    private fun finger(resources: Resources) = 48.dpToPx(resources)
 
     private fun tapped(view: View, onTap: () -> Unit) {
         AudioAndHapticFeedbackManager.getInstance()

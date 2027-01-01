@@ -38,8 +38,9 @@ object ClipPartButtons {
             contentDescription = context.getString(R.string.clip_part_paste, part)
             isSingleLine = true
             ellipsize = TextUtils.TruncateAt.END
-            gravity = Gravity.CENTER_VERTICAL
-            minHeight = dp(36)
+            gravity = Gravity.CENTER
+            minHeight = dp(48)
+            minWidth = dp(48)
             setPadding(dp(10), dp(4), dp(10), dp(4))
             setTypeface(typeface)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)

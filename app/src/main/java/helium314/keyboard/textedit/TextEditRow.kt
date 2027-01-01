@@ -89,7 +89,7 @@ object TextEditRow {
                 latinIME.setNeutralSuggestionStrip()
                 if (cameFromToolbar) strip.setToolbarVisibility(true)
             }
-        }, LinearLayout.LayoutParams(40.dpToPx(latinIME.resources), MATCH_PARENT))
+        }, LinearLayout.LayoutParams(48.dpToPx(latinIME.resources), MATCH_PARENT))
 
         val inputType = latinIME.currentInputEditorInfo?.inputType ?: 0
         val hint = when {
@@ -157,6 +157,7 @@ object TextEditRow {
         view.setBackgroundResource(R.drawable.clipboard_suggestion_background)
         Settings.getValues().mColors.setBackground(view, ColorType.CLIPBOARD_SUGGESTION_BACKGROUND)
         view.layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT)
+        view.minimumWidth = 48.dpToPx(view.resources)
         onTap(view, action)
     }
 

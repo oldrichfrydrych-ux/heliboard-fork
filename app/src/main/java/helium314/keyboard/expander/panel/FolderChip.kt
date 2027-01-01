@@ -3,13 +3,13 @@ package helium314.keyboard.expander.panel
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import helium314.keyboard.theming.Readable
 
 /**
  * One folder in the snippets panel's chip row.
@@ -52,16 +52,10 @@ internal object FolderChip {
                 cornerRadius = px(MIN_SIZE) / 2f
                 color = ColorStateList.valueOf(fill)
             }
-            setTextColor(readableOn(fill))
+            setTextColor(Readable.blackOrWhite(fill))
         } else {
             setTextColor(textColor)
         }
         setOnClickListener { onClick() }
     }
-
-    /** Black or white, whichever reads better. One of the two is always above 4.5 : 1. */
-    private fun readableOn(fill: Int): Int =
-        if (ColorUtils.calculateContrast(Color.WHITE, fill) >= ColorUtils.calculateContrast(Color.BLACK, fill))
-            Color.WHITE
-        else Color.BLACK
 }

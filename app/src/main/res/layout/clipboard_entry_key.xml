@@ -56,9 +56,10 @@
     <ImageView
             android:id="@+id/clipboard_entry_to_snippet"
             android:contentDescription="@string/clipboard_entry_to_snippet"
-            android:layout_width="32dp"
+            android:layout_width="48dp"
             android:layout_height="match_parent"
-            android:padding="7dp"
+            android:paddingVertical="7dp"
+            android:paddingHorizontal="15dp"
             android:scaleType="fitCenter"
             android:visibility="gone"/>
 
