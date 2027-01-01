@@ -68,12 +68,14 @@ fun ThemePreview(
                 .then(if (weightInRow > 0f) Modifier.width((28f * weightInRow * scale).dp) else Modifier)
                 .background(background, RoundedCornerShape(radius)),
         ) {
-            Text(label, color = text, fontSize = labelSize, fontWeight = labelWeight)
+            // a line as tall as its letters, or a thumbnail's line is taller than the key and is cut off
+            Text(label, color = text, fontSize = labelSize, lineHeight = labelSize, fontWeight = labelWeight, softWrap = false)
             if (hint != null) {
                 Text(
                     hint,
                     color = colors.hint,
                     fontSize = hintSize,
+                    lineHeight = hintSize,
                     modifier = Modifier.align(hintAlignment).padding(horizontal = 3.dp * scale),
                 )
             }
