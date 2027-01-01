@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import android.content.Context
@@ -80,7 +81,7 @@ fun KeyboardPreviewCard() {
         slotLabel = stringResource(if (night) R.string.settings_preview_night else R.string.settings_preview_day),
         themeName = themeLabel(ctx, themeName),
         appsLabel = if (configured == 0) null
-        else ctx.resources.getQuantityString(R.plurals.theming_per_app_count, configured, configured),
+        else pluralStringResource(R.plurals.theming_per_app_count, configured, configured),
     )
     Surface(
         shape = MaterialTheme.shapes.large,

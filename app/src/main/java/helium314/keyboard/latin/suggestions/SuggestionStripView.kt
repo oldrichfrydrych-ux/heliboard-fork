@@ -66,6 +66,8 @@ import androidx.dynamicanimation.animation.DynamicAnimation
 import helium314.keyboard.theming.motion.MotionSpec
 import helium314.keyboard.theming.motion.MotionSprings
 import helium314.keyboard.theming.motion.SpringRole
+import helium314.keyboard.toolbar.MoreKey
+import helium314.keyboard.toolbar.ToolbarPlaces
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
@@ -145,6 +147,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         toolbarExpandKey.layoutParams.width = toolbarHeight // we want it square
         colors.setBackground(toolbarExpandKey, ColorType.STRIP_BACKGROUND) // necessary because background is re-used for defaultToolbarBackground
         colors.setColor(toolbarExpandKey, ColorType.TOOL_BAR_EXPAND_KEY)
+        helium314.keyboard.panel.Spoken.opens(toolbarExpandKey) { toolbarContainer.isVisible } // Tactus
         colors.setColor(toolbarExpandKey.background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
 
         // background indicator for pinned keys
@@ -159,12 +162,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
 
         // toolbar keys setup (no need to hide them any more when locked, because then suggestion strip is gone anyway
-        for (key in getEnabledToolbarKeys(context.prefs())) {
-            val button = createToolbarKey(context, key)
-            button.layoutParams = toolbarKeyLayoutParams
-            setupKey(button, colors)
-            toolbar.addView(button)
-        }
+        fillToolbar()
         updatePinnedKeys()
         toolbarContainer.doOnNextLayout {
             // set min with of the toolbar so the weight of the toolbar keys actually does something
@@ -309,6 +307,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     // overrides: necessarily public, but not used from outside
 
     override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
+        if (key == Settings.PREF_TOOLBAR_KEYS) fillToolbar()
         setToolbarButtonsActivatedStateOnPrefChange(pinnedKeys, key)
         setToolbarButtonsActivatedStateOnPrefChange(toolbar, key)
         if (key == Settings.PREF_ALWAYS_INCOGNITO_MODE)
@@ -584,6 +583,23 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         copy.isActivated = original.isActivated
         setupKey(copy, Settings.getValues().mColors)
         pinnedKeys.addView(copy)
+    }
+
+    /** The keys that have a place, and More for all the others. */
+    private fun fillToolbar() {
+        val colors = Settings.getValues().mColors
+        toolbar.removeAllViews()
+        for (key in ToolbarPlaces.onStrip(getEnabledToolbarKeys(context.prefs()))) {
+            val button = createToolbarKey(context, key)
+            button.layoutParams = toolbarKeyLayoutParams
+            setupKey(button, colors)
+            toolbar.addView(button)
+        }
+        val more = MoreKey.create(context) {
+            listener.onCodeInput(KeyCode.TOOLBAR_MORE, Constants.SUGGESTION_STRIP_COORDINATE, Constants.SUGGESTION_STRIP_COORDINATE, false)
+        }
+        more.layoutParams = LinearLayout.LayoutParams(toolbarKeyLayoutParams).apply { weight = 1f }
+        toolbar.addView(more)
     }
 
     private fun setupKey(view: ImageButton, colors: Colors) {

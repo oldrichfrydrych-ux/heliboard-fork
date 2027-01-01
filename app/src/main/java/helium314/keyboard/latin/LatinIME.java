@@ -61,6 +61,7 @@ import helium314.keyboard.latin.common.InputPointers;
 import helium314.keyboard.latin.define.DebugFlags;
 import helium314.keyboard.latin.dictionary.history.UserHistoryDictUtils;
 import helium314.keyboard.latin.inputlogic.InputLogic;
+import helium314.keyboard.latin.inputlogic.LateSuggestions;
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.settings.SettingsSubtype;
 import helium314.keyboard.latin.settings.SettingsValues;
@@ -171,6 +172,7 @@ public class LatinIME extends InputMethodService implements
         private static final int ARG2_UNUSED = 0;
         private static final int ARG1_TRUE = 1;
 
+        private final LateSuggestions mLateSuggestions = new LateSuggestions(this); // Tactus
         private int mDelayInMillisecondsToUpdateSuggestions;
         private int mDelayInMillisecondsToUpdateShiftState;
 
@@ -199,8 +201,8 @@ public class LatinIME extends InputMethodService implements
             switch (msg.what) {
                 case MSG_UPDATE_SUGGESTION_STRIP:
                     cancelUpdateSuggestionStrip();
-                    latinIme.mInputLogic.performUpdateSuggestionStripSync(
-                            latinIme.mSettings.getCurrent(), InputStyle.getEntries().get(msg.arg1));
+                    latinIme.mInputLogic.performUpdateSuggestionStrip(
+                            latinIme.mSettings.getCurrent(), InputStyle.getEntries().get(msg.arg1), mLateSuggestions);
                     break;
                 case MSG_UPDATE_SHIFT_STATE:
                     latinIme.mKeyboardSwitcher.updateShiftState(latinIme.getCurrentAutoCapsState(),
@@ -301,6 +303,14 @@ public class LatinIME extends InputMethodService implements
 
         public void cancelUpdateSuggestionStrip() {
             removeMessages(MSG_UPDATE_SUGGESTION_STRIP);
+            mLateSuggestions.drop();
+        }
+
+        /** Tactus: waits for the update under way, if there is one. See {@link LateSuggestions#finish}. */
+        public boolean finishUpdateSuggestionStrip() {
+            final boolean finished = mLateSuggestions.finish(Constants.GET_SUGGESTED_WORDS_TIMEOUT);
+            cancelUpdateSuggestionStrip();
+            return finished;
         }
 
         public void cancelResumeSuggestions() {
@@ -308,7 +318,7 @@ public class LatinIME extends InputMethodService implements
         }
 
         public boolean hasPendingUpdateSuggestions() {
-            return hasMessages(MSG_UPDATE_SUGGESTION_STRIP);
+            return hasMessages(MSG_UPDATE_SUGGESTION_STRIP) || mLateSuggestions.isUnderWay();
         }
 
         public boolean hasPendingResumeSuggestions() {
@@ -509,6 +519,7 @@ public class LatinIME extends InputMethodService implements
         mDisplayContext = KtxKt.getDisplayContext(this);
         KeyboardSwitcher.init(this);
         super.onCreate();
+        getWindow().setTitle(getString(R.string.english_ime_name)); // Tactus: what a screen reader calls it
 
         loadSettings();
         mClipboardHistoryManager.onCreate();
@@ -676,6 +687,14 @@ public class LatinIME extends InputMethodService implements
         super.onConfigurationChanged(conf);
     }
 
+    // Tactus: the keyboard speaks the language chosen for the app, not only its settings do
+    private final AppLanguage mAppLanguage = new AppLanguage();
+
+    @Override
+    public Resources getResources() {
+        return mAppLanguage.resources(this, super.getResources());
+    }
+
     @Override
     public void onInitializeInterface() {
         mDisplayContext = KtxKt.getDisplayContext(this);
@@ -810,6 +829,7 @@ public class LatinIME extends InputMethodService implements
         boolean inputTypeChanged = !currentSettingsValues.isSameInputType(editorInfo);
         boolean isDifferentTextField = !restarting || inputTypeChanged;
 
+        mAppLanguage.refresh(this); // Tactus
         // we want to reload the settings before calling updateKeyboardTheme, because updateKeyboardTheme reads SettingsValues.mToolbarMode
         if (isDifferentTextField || !currentSettingsValues.hasSameOrientation(getResources().getConfiguration())) {
             loadSettings();
@@ -1450,6 +1470,8 @@ public class LatinIME extends InputMethodService implements
         final View form = SnippetFormView.create(this, mSuggestionStripView);
         if (form != null) {
             mSuggestionStripView.setExternalSuggestionView(form, false);
+            // It takes every key, so it must not sit behind the toolbar it was opened from.
+            mSuggestionStripView.setToolbarVisibility(false);
             return true;
         }
         if (TextEditRow.show(this, mSuggestionStripView)) return true; // T8

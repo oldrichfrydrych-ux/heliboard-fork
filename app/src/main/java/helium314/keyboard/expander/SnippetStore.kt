@@ -2,6 +2,7 @@
 package helium314.keyboard.expander
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.core.content.edit
 import helium314.keyboard.expander.form.LastValues
 import helium314.keyboard.latin.utils.prefs
@@ -30,7 +31,7 @@ object SnippetStore {
      *
      * It is the user's only copy of their snippets at that point, so it is put somewhere it
      * survives instead of being left in [KEY_SNIPPETS] to be written over. Nothing reads it back
-     * yet; it exists so that a restore is possible at all, by a later build or by hand.
+     * from here yet; it exists so that a restore is possible at all, by a later build or by hand.
      */
     private const val KEY_SNIPPETS_UNREADABLE = "text_expander_snippets_json_unreadable"
 
@@ -69,7 +70,7 @@ object SnippetStore {
         snapshot?.let { if (it.raw == raw) return it }
         val parsed =
             if (raw == null) Result.success(emptyList())
-            else runCatching { json.decodeFromString<List<Snippet>>(raw) }
+            else decode(raw)
         val snippets = parsed.getOrDefault(emptyList())
         // A string that does not parse used to read back as an empty list, and the next write
         // then persisted that empty list over the only copy the user had. Now it is set aside
@@ -111,6 +112,29 @@ object SnippetStore {
      * sees an empty list and no reason for it.
      */
     fun isUnreadable(context: Context): Boolean = snapshot(context).unreadable
+
+    /** The stored string that could not be read, or null when the store reads. */
+    fun unreadableText(context: Context): String? = snapshot(context).run { raw.takeIf { unreadable } }
+
+    /**
+     * Empties a store that could not be read, so that snippets can be added and imported again.
+     *
+     * The text stays under [KEY_SNIPPETS_UNREADABLE], where [park] put it. A store that does read is
+     * left alone: there is nothing to start again from.
+     */
+    fun startAgain(context: Context) {
+        val raw = unreadableText(context) ?: return
+        context.prefs().edit { putString(KEY_SNIPPETS_UNREADABLE, raw).remove(KEY_SNIPPETS) }
+    }
+
+    /**
+     * Whether what [prefs] hold would read, without touching or remembering any of it. For a restore,
+     * which has to know before it lets go of the snippets that were there.
+     */
+    fun canBeRead(prefs: SharedPreferences): Boolean =
+        prefs.getString(KEY_SNIPPETS, null)?.let { decode(it).isSuccess } ?: true
+
+    private fun decode(raw: String) = runCatching { json.decodeFromString<List<Snippet>>(raw) }
 
     /** The final characters of every immediate trigger. An immediate trigger can only complete on
      *  its own last character, so a keystroke outside this set cannot start an expansion and needs

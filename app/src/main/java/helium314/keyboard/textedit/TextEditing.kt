@@ -15,6 +15,9 @@ object TextEditing {
     /** Longer selections are left alone, as the change of case has always done. */
     const val MOST_CHARS = Constants.MAX_CHARACTERS_FOR_RECAPITALIZATION
 
+    /** How far to look for the start and the end of a sentence, each way. */
+    private const val AROUND = 1000
+
     private val history = EditHistory()
 
     @JvmStatic var isOpen = false
@@ -44,6 +47,18 @@ object TextEditing {
     @JvmStatic fun onTyped(): Boolean {
         history.forget()
         return isOpen.also { close() }
+    }
+
+    /** Selects what [unit] finds around the cursor, and returns whether there was anything. */
+    @JvmStatic fun select(connection: RichInputConnection, unit: (String, Int) -> IntRange?): Boolean {
+        val cursor = connection.expectedSelectionEnd
+        val before = connection.getTextBeforeCursor(AROUND, 0)?.toString() ?: return false
+        val after = connection.getTextAfterCursor(AROUND, 0)?.toString().orEmpty()
+        val found = unit(before + after, before.length) ?: return false
+        if (cursor < before.length) return false
+        connection.finishComposingText()
+        val start = cursor - before.length
+        return connection.setSelection(start + found.first, start + found.last + 1)
     }
 
     /** Replaces the selection by what [change] makes of it, and returns whether it changed. */
@@ -98,7 +113,7 @@ object TextEditing {
 
     private val LEAVES_TEXT_ALONE = setOf(
         KeyCode.EDIT_TEXT, KeyCode.SEND_TASK, KeyCode.SEND_EVENT, KeyCode.UNDO, KeyCode.SHIFT, KeyCode.CAPS_LOCK,
-        KeyCode.ALPHA, KeyCode.SYMBOL, KeyCode.SYMBOL_ALPHA, KeyCode.NUMPAD, KeyCode.DPAD,
+        KeyCode.ALPHA, KeyCode.SYMBOL, KeyCode.SYMBOL_ALPHA, KeyCode.NUMPAD, KeyCode.DPAD, KeyCode.TOOLBAR_MORE,
         KeyCode.CLIPBOARD_COPY, KeyCode.CLIPBOARD_COPY_ALL, KeyCode.CLIPBOARD_SELECT_ALL, KeyCode.CLIPBOARD_SELECT_WORD,
         KeyCode.ARROW_LEFT, KeyCode.ARROW_RIGHT, KeyCode.ARROW_UP, KeyCode.ARROW_DOWN, KeyCode.WORD_LEFT, KeyCode.WORD_RIGHT,
         KeyCode.PAGE_UP, KeyCode.PAGE_DOWN, KeyCode.MOVE_START_OF_LINE, KeyCode.MOVE_END_OF_LINE,

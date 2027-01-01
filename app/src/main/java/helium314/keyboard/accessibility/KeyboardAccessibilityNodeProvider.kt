@@ -182,6 +182,7 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
         val keyDescription = getKeyDescription(key)
         val boundsInParent = key.hitBox
         // Calculate the key's in-screen bounds.
+        updateParentLocation() // Tactus: a key can be asked for without the keyboard before it
         mTempBoundsInScreen.set(boundsInParent)
         mTempBoundsInScreen.offset(CoordinateUtils.x(mParentLocation), CoordinateUtils.y(mParentLocation))
         val boundsInScreen = mTempBoundsInScreen
@@ -204,6 +205,7 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
                 info.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK)
             }
         }
+        info.isAccessibilityFocused = mAccessibilityFocusedView == virtualViewId // Tactus
         if (mAccessibilityFocusedView == virtualViewId) {
             info.addAction(AccessibilityNodeInfoCompat.ACTION_CLEAR_ACCESSIBILITY_FOCUS)
         } else {
@@ -229,12 +231,12 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
         return when (action) {
             AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS -> {
                 mAccessibilityFocusedView = getVirtualViewIdOf(key)
-                sendAccessibilityEventForKey(key, AccessibilityEventCompat.TYPE_VIEW_ACCESSIBILITY_FOCUSED)
+                sendFocusEvent(key, AccessibilityEventCompat.TYPE_VIEW_ACCESSIBILITY_FOCUSED)
                 true
             }
             AccessibilityNodeInfoCompat.ACTION_CLEAR_ACCESSIBILITY_FOCUS -> {
                 mAccessibilityFocusedView = UNDEFINED
-                sendAccessibilityEventForKey(key, AccessibilityEventCompat.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED)
+                sendFocusEvent(key, AccessibilityEventCompat.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED)
                 true
             }
             AccessibilityNodeInfoCompat.ACTION_CLICK -> {
@@ -260,6 +262,15 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
     fun sendAccessibilityEventForKey(key: Key, eventType: Int) {
         val event = createAccessibilityEvent(key, eventType)
         mAccessibilityUtils.requestSendAccessibilityEvent(event)
+    }
+
+    /**
+     * Tactus: the window keeps track of where the focus is from the events that come up to it through
+     * the views. One sent straight to the system leaves it on the view that had it before, and a
+     * swipe to the next item then starts over from there and never gets past the first key.
+     */
+    private fun sendFocusEvent(key: Key, eventType: Int) {
+        mKeyboardView.parent?.requestSendAccessibilityEvent(mKeyboardView, createAccessibilityEvent(key, eventType))
     }
 
     /**

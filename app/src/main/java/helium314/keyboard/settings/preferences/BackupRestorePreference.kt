@@ -4,8 +4,6 @@ package helium314.keyboard.settings.preferences
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.os.Looper
-import android.widget.Toast
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.result.ActivityResult
 import androidx.compose.material3.Text
@@ -24,10 +22,13 @@ import helium314.keyboard.latin.common.FileUtils
 import helium314.keyboard.latin.database.Database
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
-import helium314.keyboard.latin.utils.ExecutorUtils
 import helium314.keyboard.backup.BackupContents
+import helium314.keyboard.backup.BackupWork
 import helium314.keyboard.backup.RestoreFiles
+import helium314.keyboard.expander.SnippetStore
 import helium314.keyboard.backup.asZipEntryName
+import helium314.keyboard.backup.rememberBackupWork
+import helium314.keyboard.backup.writeManualBackup
 import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.SubtypeSettings
@@ -37,7 +38,6 @@ import helium314.keyboard.latin.utils.protectedPrefs
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
-import helium314.keyboard.settings.dialogs.InfoDialog
 import helium314.keyboard.settings.filePicker
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -47,7 +47,6 @@ import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-import java.util.concurrent.CountDownLatch
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -60,9 +59,9 @@ import helium314.keyboard.latin.utils.IntentUtils
 fun BackupRestorePreference(setting: Setting) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
     val ctx = LocalContext.current
-    var error: String? by rememberSaveable { mutableStateOf(null) }
-    val backupLauncher = backupLauncher { error = it }
-    val restoreLauncher = restoreLauncher { error = it }
+    val work = rememberBackupWork() // Tactus: off the main thread, and it says when it is done
+    val backupLauncher = backupLauncher(work)
+    val restoreLauncher = restoreLauncher(work)
     Preference(name = setting.title, onClick = { showDialog = true })
     if (showDialog) {
         ConfirmationDialog(
@@ -90,23 +89,22 @@ fun BackupRestorePreference(setting: Setting) {
             }
         )
     }
-    if (error != null) {
-        InfoDialog(
-            if (error!!.startsWith("b"))
-                stringResource(R.string.backup_error, error!!.drop(1))
-            else stringResource(R.string.restore_error, error!!.drop(1))
-        ) { error = null }
-    }
 }
 
 
 @Composable
-private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLauncher<Intent, ActivityResult> {
+private fun backupLauncher(work: BackupWork): ManagedActivityResultLauncher<Intent, ActivityResult> {
     val ctx = LocalContext.current
     return filePicker { uri ->
+        work.start(done = R.string.tactus_backup_written, failed = R.string.backup_error) { writeManualBackup(ctx, uri) }
+    }
+}
+
+// Tactus: lifted out of the launcher above, with its indentation left alone, for BackupWork.
+internal fun writeBackup(ctx: Context, os: OutputStream) {
         // zip all files matching the backup patterns
         // essentially this is the typed words information, and user-added dictionaries
-        val filesDir = ctx.filesDir ?: return@filePicker
+        val filesDir = ctx.filesDir!!
         val filesPath = filesDir.path + File.separator
         val files = mutableListOf<File>()
         filesDir.walk().forEach { file ->
@@ -122,10 +120,6 @@ private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLaun
             if (file.isFile && BackupContents.everything.any { path.matches(it) })
                 protectedFiles.add(file)
         }
-        val wait = CountDownLatch(1)
-        ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
-            try {
-                ctx.getActivity()?.contentResolver?.openOutputStream(uri)?.use { os ->
                     // write files to zip
                     val zipStream = ZipOutputStream(os)
                     files.forEach {
@@ -157,38 +151,15 @@ private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLaun
                     settingsToJsonStream(ctx.protectedPrefs().all, zipStream)
                     zipStream.closeEntry()
                     zipStream.close()
-                }
-            } catch (t: Throwable) {
-                onError("b" + t.message)
-                Log.w("AdvancedScreen", "error during backup", t)
-            } finally {
-                wait.countDown()
-            }
-        }
-        wait.await()
-    }
 }
 
 @Composable
-private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLauncher<Intent, ActivityResult> {
+private fun restoreLauncher(work: BackupWork): ManagedActivityResultLauncher<Intent, ActivityResult> {
     val ctx = LocalContext.current
     return filePicker { uri ->
-        val wait = CountDownLatch(1)
-        ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
-            try {
-                restoreBackup(ctx) { ctx.getActivity()?.contentResolver?.openInputStream(uri) }
-                if (Looper.myLooper() == null)
-                    Looper.prepare()
-                Toast.makeText(ctx, ctx.getString(R.string.backup_restored), Toast.LENGTH_LONG).show()
-            } catch (t: Throwable) {
-                onError("r" + t.message)
-                Log.w("AdvancedScreen", "error during restore", t)
-            } finally {
-                wait.countDown()
-            }
+        work.start(done = R.string.backup_restored, failed = R.string.restore_error, afterwards = { afterRestore(ctx) }) {
+            restoreBackup(ctx) { ctx.contentResolver.openInputStream(uri) }
         }
-        wait.await()
-        afterRestore(ctx)
     }
 }
 
@@ -251,12 +222,14 @@ internal fun restoreBackup(ctx: Context, open: () -> InputStream?) {
                                 val prefs = ctx.prefs()
                                 prefs.edit { clear() }
                                 anyMatch = true
-                                readJsonLinesToSettings(prefLines, prefs)
+                                if (!readJsonLinesToSettings(prefLines, prefs))
+                                    throw Exception(ctx.getString(R.string.tactus_restore_settings_unreadable))
                             } else if (entry.name == PROTECTED_PREFS_FILE_NAME) {
                                 val prefLines = String(zip.readBytes()).split("\n")
                                 val protectedPrefs = ctx.protectedPrefs()
                                 protectedPrefs.edit { clear() }
-                                readJsonLinesToSettings(prefLines, protectedPrefs)
+                                if (!readJsonLinesToSettings(prefLines, protectedPrefs))
+                                    throw Exception(ctx.getString(R.string.tactus_restore_settings_unreadable))
                                 anyMatch = true
                             }
                             zip.closeEntry()
@@ -266,6 +239,8 @@ internal fun restoreBackup(ctx: Context, open: () -> InputStream?) {
                 }
                 if (!anyMatch)
                     throw Exception("nothing to restore in the given file")
+                if (!SnippetStore.canBeRead(ctx.prefs()))
+                    throw Exception(ctx.getString(R.string.tactus_restore_snippets_unreadable))
 
                 Database.copyFromDb(restoredDb, ctx)
                 RestoreFiles.keepBackupSettings(oldPrefs, ctx.prefs())

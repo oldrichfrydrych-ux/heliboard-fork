@@ -165,6 +165,18 @@ durable: it is the only thing standing between an update and an uninstall. The w
 step. Putting the debug keystore into GitHub Secrets would make the CI artifact installable, and is
 deliberately **not** done: this repository is public.
 
+**Launch the finished file before publishing it**, in an emulator (never on the phone, the script
+refuses):
+
+```
+tools/smoke-test.sh <apk>   # installs it, opens the settings and the keyboard, fails on a crash
+```
+
+An x86_64 emulator needs `-PallAbis` in the build. `smoke-test.yml` runs the same script on pull
+requests, on an APK of its own, so it does not replace running it on the one that gets released. The
+unit suite and lint never start an APK. `versionName` ends with the commit's time in UTC, the one
+`versionCode` counts to, so the file name and the About screen say which build it is.
+
 `build-test-auto.yml` runs the unit suite with
 `-PtestBuildType=runTests -PskipNetworkTests`; a green run there is **zero** failures, as of
 2026-12-16. It used to be four, all in `ParserTest`, written off as a Robolectric quirk. They

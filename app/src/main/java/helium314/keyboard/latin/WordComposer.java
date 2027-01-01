@@ -74,7 +74,7 @@ public final class WordComposer {
         refreshTypedWordCache();
     }
 
-    /** creates a copy of the internal state (currently reuses mInputPointers though, so don't use this for other purpose than getting suggestions) */
+    /** creates a copy of the internal state (currently reuses mInputPointers in batch mode though, so don't use this for other purpose than getting suggestions) */
     public WordComposer copy() {
         return new WordComposer(this);
     }
@@ -82,7 +82,13 @@ public final class WordComposer {
     @SuppressWarnings("CopyConstructorMissesField")
     private WordComposer(WordComposer other) {
         mEvents = null;
-        mInputPointers = other.mInputPointers; // ideally we would have an actual copy, but for current use it should be ok
+        if (other.mIsBatchMode) {
+            mInputPointers = other.mInputPointers; // ideally we would have an actual copy, but for current use it should be ok
+        } else {
+            // Tactus: the user goes on typing while the suggestions are worked out, see LateSuggestions
+            mInputPointers = new InputPointers(MAX_WORD_LENGTH);
+            mInputPointers.copy(other.mInputPointers);
+        }
         mAutoCorrection = other.mAutoCorrection;
         mIsResumed = other.mIsResumed;
         mIsBatchMode = other.mIsBatchMode;

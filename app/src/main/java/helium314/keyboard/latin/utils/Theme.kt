@@ -13,13 +13,14 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.settings.Settings
 import androidx.compose.ui.text.font.FontWeight
 import helium314.keyboard.latin.R
+import helium314.keyboard.theming.Readable
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -46,7 +47,11 @@ fun Theme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit
     // contrast failure in settings is worse than a settings screen that does not match. Surfaces
     // and text stay with the system's dynamic colours, which is also what Android's own settings
     // do.
-    val colorScheme = keyboardAccent()?.let { system.copy(primary = it, onPrimary = readableOn(it)) } ?: system
+    val colorScheme = keyboardAccent()?.let {
+        // The darkest of the light surfaces and the lightest of the dark ones, so it can be read on all.
+        val accent = Readable.asText(it, system.surfaceContainerHighest.toArgb())
+        system.copy(primary = Color(accent), onPrimary = Color(Readable.blackOrWhite(accent)))
+    } ?: system
     // MaterialExpressiveTheme rather than MaterialTheme, for one reason: the motion scheme.
     // It hands every Material component in the settings a set of springs instead of the default
     // easing curves, so switches, dialogs, the app bar and the group containers all move the way
@@ -73,26 +78,10 @@ fun Theme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit
  * ask — before `Settings` is initialised, and in a `@Preview`, where there is no running keyboard
  * at all. Null means "leave the system's colours alone", which is what this did before.
  */
-/**
- * Black or white, whichever can be read on [background].
- *
- * `onPrimary` has to move with `primary`. The system's dynamic scheme chose its `onPrimary` to
- * contrast with *its* `primary`, and we then replace `primary` with the keyboard's accent and
- * leave `onPrimary` behind. On a switch thumb or a thin highlight nobody notices; on a filled
- * button, which is a slab of `primary` with `onPrimary` lettering across it, it is the difference
- * between a label you can read and one you cannot -- the onboarding screen's "Get started" button
- * came out as white on #9ECAFF, a contrast ratio of 1.67:1.
- *
- * Luminance 0.5 is the usual switch point, and against a mid accent both choices beat what the
- * mismatched `onPrimary` gave.
- */
-private fun readableOn(background: Color): Color =
-    if (background.luminance() > 0.5f) Color.Black else Color.White
-
-private fun keyboardAccent(): Color? = try {
+private fun keyboardAccent(): Int? = try {
     // ACTION_KEY_BACKGROUND, because there is no ACCENT token: the action key is the one element
     // every keyboard theme paints in its accent, so it is where the accent actually lives.
-    Settings.getValues()?.mColors?.get(ColorType.ACTION_KEY_BACKGROUND)?.let { Color(it) }
+    Settings.getValues()?.mColors?.get(ColorType.ACTION_KEY_BACKGROUND)
 } catch (_: Throwable) {
     null
 }

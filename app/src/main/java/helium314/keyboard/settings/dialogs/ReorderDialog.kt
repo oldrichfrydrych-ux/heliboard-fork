@@ -72,13 +72,16 @@ fun <T: Any> ReorderDialog(
                         Surface(shadowElevation = elevation) {
                             Row(
                                 modifier = Modifier
+                                    .reorderActions(reorderableItems.indexOf(item), reorderableItems.size) { from, to ->
+                                        reorderableItems = reorderableItems.toMutableList().apply { add(to, removeAt(from)) }
+                                    }
                                     .longPressDraggableHandle()
                                     .heightIn(min = 36.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     painterResource(R.drawable.ic_drag_indicator),
-                                    "Reorder",
+                                    null,
                                     Modifier.padding(end = 6.dp),
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 )

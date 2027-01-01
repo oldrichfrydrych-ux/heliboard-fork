@@ -64,6 +64,13 @@ class SnippetPanelTest {
         assertEquals(listOf(adr), SnippetPanel.rows(listOf(dk, adr), "ADDRESS", plain).map { it.snippet })
     }
 
+    /** The panel shows the name first, so the name is what people type. */
+    @Test fun aRowIsFoundByItsNameAndItsFolder() {
+        val named = adr.copy(name = "Home", folder = "Private")
+        assertEquals(listOf(named), SnippetPanel.rows(listOf(dk, named), "hom", plain).map { it.snippet })
+        assertEquals(listOf(named), SnippetPanel.rows(listOf(dk, named), "priv", plain).map { it.snippet })
+    }
+
     @Test fun aQueryMatchingNothingGivesNoRows() {
         assertEquals(emptyList(), SnippetPanel.rows(listOf(dk, adr), "zzz", plain))
     }

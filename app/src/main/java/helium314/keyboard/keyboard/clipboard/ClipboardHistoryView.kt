@@ -2,6 +2,7 @@
 
 package helium314.keyboard.keyboard.clipboard
 
+import androidx.core.view.ViewCompat
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
@@ -9,12 +10,13 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import helium314.keyboard.event.HapticEvent
-import helium314.keyboard.expander.ClipToSnippet
+import helium314.keyboard.clipboard.UndoBar
 import helium314.keyboard.expander.SnippetStore
 import helium314.keyboard.keyboard.KeyboardActionListener
 import helium314.keyboard.keyboard.KeyboardElement
@@ -39,6 +41,8 @@ import helium314.keyboard.latin.utils.getEnabledClipboardToolbarKeys
 import helium314.keyboard.latin.utils.onClickToolbarKey
 import helium314.keyboard.latin.utils.onLongClickToolbarKey
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.panel.PanelHeader
+import helium314.keyboard.settings.SettingsRequest
 import helium314.keyboard.latin.utils.setToolbarButtonsActivatedStateOnPrefChange
 
 @SuppressLint("CustomViewStyleable")
@@ -58,6 +62,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private lateinit var placeholderView: TextView
     private val toolbarKeys = mutableListOf<ImageButton>()
     private lateinit var clipboardAdapter: ClipboardAdapter
+    private val undoBar by lazy { UndoBar(clipboardRecyclerView.parent as FrameLayout) }
 
     lateinit var keyboardActionListener: KeyboardActionListener
     private lateinit var clipboardHistoryManager: ClipboardHistoryManager
@@ -101,7 +106,13 @@ class ClipboardHistoryView @JvmOverloads constructor(
             placeholderView = this@ClipboardHistoryView.placeholderView
         }
         val clipboardStrip = KeyboardSwitcher.getInstance().clipboardStrip!!
-        getEnabledClipboardToolbarKeys(context.prefs()).forEach {
+        // Tactus: the way back and the title every panel has, in front of the keys
+        clipboardStrip.addView(PanelHeader.backButton(context) {
+            keyboardActionListener.onCodeInput(KeyCode.CLIPBOARD, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+        }, 0)
+        clipboardStrip.addView(PanelHeader.title(context, context.getString(R.string.clipboard)), 1,
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        getEnabledClipboardToolbarKeys(context.prefs()).filter { it != ToolbarKey.CLOSE_HISTORY }.forEach {
             val key = createToolbarKey(context, it)
             clipboardStrip.addView(key)
             key.setOnClickListener(this@ClipboardHistoryView)
@@ -149,6 +160,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
     ) {
         clipboardHistoryManager = historyManager
         initialize()
+        ViewCompat.setAccessibilityPaneTitle(this, context.getString(R.string.clipboard)) // Tactus
+        undoBar.start()
         setupToolbarKeys()
         historyManager.prepareClipboardHistory()
         historyManager.setHistoryChangeListener(this)
@@ -198,6 +211,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     fun stopClipboardHistory() {
         if (!this::clipboardAdapter.isInitialized) return
         clipboardRecyclerView.adapter = null
+        undoBar.stop()
         clipboardHistoryManager.setHistoryChangeListener(null)
         clipboardAdapter.clipboardHistoryManager = null
     }
@@ -234,7 +248,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     /**
-     * Tactus (F8): hand the entry's text to [ClipToSnippet] and leave for settings.
+     * Tactus (F8): hand the entry's text to [SettingsRequest] and leave for settings.
      *
      * [KeyCode.SETTINGS] rather than a call of our own, because that is the path the keyboard
      * already has out to settings: it commits what is being typed, hides the keyboard and closes
@@ -243,7 +257,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     override fun onSnippetFromClip(clipId: Long) {
         val text = clipboardHistoryManager.getHistoryEntryContent(clipId)?.text
         if (text.isNullOrBlank()) return
-        ClipToSnippet.offer(text)
+        SettingsRequest.offer(SettingsRequest.NewSnippet(text))
         keyboardActionListener.onCodeInput(
             KeyCode.SETTINGS, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
     }

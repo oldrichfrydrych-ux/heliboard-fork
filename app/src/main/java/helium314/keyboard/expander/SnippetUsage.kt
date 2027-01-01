@@ -2,6 +2,7 @@
 package helium314.keyboard.expander
 
 import android.content.Context
+import helium314.keyboard.backup.replaceText
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.Log
 import kotlinx.serialization.Serializable
@@ -61,6 +62,14 @@ object SnippetUsage {
     private val pending = mutableMapOf<String, Usage>()
 
     /**
+     * What the file holds, once it has been read. The panel asks at every key it is open for.
+     *
+     * Good for as long as the process, because the manifest gives the keyboard and the settings one
+     * between them, and nothing else writes the file.
+     */
+    private var onDisk: Map<String, Usage>? = null
+
+    /**
      * Triggers are unique ignoring case and are matched ignoring case, so the count has to be too --
      * otherwise `;ADR` and `;adr` would each hold half of one snippet's history.
      */
@@ -83,15 +92,14 @@ object SnippetUsage {
     @Synchronized
     internal fun resetForTest() {
         pending.clear()
+        onDisk = null
         lastWriteAt = 0L
     }
 
     /**
      * What a flush does: the delta's counts add to the stored ones, and the **later** timestamp wins.
      *
-     * Never moving a timestamp backwards matters because two keyboard processes can be alive at
-     * once -- the IME and the settings activity -- and the one that flushes second would otherwise
-     * undo what the first recorded.
+     * Never moving a timestamp backwards matters when the clock of the phone is set back.
      */
     internal fun merged(stored: Map<String, Usage>, delta: Map<String, Usage>): Map<String, Usage> =
         buildMap {
@@ -126,7 +134,10 @@ object SnippetUsage {
 
     private fun file(context: Context) = File(DeviceProtectedUtils.getFilesDir(context), FILE_NAME)
 
-    private fun stored(context: Context): Map<String, Usage> {
+    private fun stored(context: Context): Map<String, Usage> =
+        onDisk ?: readFile(context).also { onDisk = it }
+
+    private fun readFile(context: Context): Map<String, Usage> {
         val f = file(context)
         if (!f.isFile) return emptyMap()
         return runCatching { json.decodeFromString<Map<String, Usage>>(f.readText()) }
@@ -181,7 +192,8 @@ object SnippetUsage {
     }
 
     private fun write(context: Context, usage: Map<String, Usage>): Boolean = runCatching {
-        file(context).writeText(json.encodeToString(usage))
+        file(context).replaceText(json.encodeToString(usage))
+        onDisk = usage
         true
     }.getOrElse {
         // A count that could not be written costs a sort order, nothing the user typed.

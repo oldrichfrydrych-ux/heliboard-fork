@@ -2,6 +2,7 @@
 package helium314.keyboard.theming
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -139,9 +140,11 @@ object ThemeResolver {
     /** Whether the more-keys hint is centred above the key label instead of being tucked into the
      *  key's top-right corner. Unlike every other accessor here, the [builtIn] its callers pass
      *  is the *fork's* default (`true`), not upstream's behaviour — see
-     *  [TypographyTokens.hintCentered]. */
+     *  [TypographyTokens.hintCentered]. Never on a phone turned sideways: its keys are too low for
+     *  one above the other, and wide enough for a corner. */
     fun hintCentered(context: Context, builtIn: Boolean): Boolean =
-        active(context)?.typography?.hintCentered ?: builtIn
+        context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+            && active(context)?.typography?.hintCentered ?: builtIn
 
     /** Whether key labels are drawn in the bold weight. Nullable, unlike [labelScale]: null means
      *  the theme does not set it and the caller leaves the typeface exactly as it found it, which

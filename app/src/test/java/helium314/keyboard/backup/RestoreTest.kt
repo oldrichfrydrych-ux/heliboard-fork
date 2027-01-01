@@ -4,6 +4,8 @@ package helium314.keyboard.backup
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
+import helium314.keyboard.expander.Snippet
+import helium314.keyboard.expander.SnippetStore
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.preferences.restoreBackup
@@ -35,6 +37,7 @@ class RestoreTest {
     private val files: File get() = context.filesDir
     private val protectedFiles: File get() = DeviceProtectedUtils.getFilesDir(context)
 
+    private val snippetsKey = "text_expander_snippets_json"
     private val dictionary = "dicts/cs/main_user.dict"
     private val history = "UserHistoryDictionary.cs.dict/UserHistoryDictionary.cs.dict.body"
 
@@ -117,6 +120,39 @@ class RestoreTest {
         assertEquals("czech", files.text(dictionary))
         assertEquals("learned", files.text(history))
         assertEquals("picture", protectedFiles.text("custom_background_image"))
+        assertEquals("dark", context.prefs().getString("theme_colors", null))
+    }
+
+    /**
+     * It said "Backup restored" and left a list of snippets nobody could read or replace. The backup
+     * is refused before it costs the snippets that are on the phone.
+     */
+    @Test fun aBackupWhoseSnippetsCannotBeReadChangesNothing() {
+        context.prefs().edit().putString(snippetsKey, "[{\"trigger\":\";dk\",\"expansion\":\"D").commit()
+        val damaged = automaticBackup()
+        context.prefs().edit().clear()
+            .putString(snippetsKey, "[{\"trigger\":\";adr\",\"expansion\":\"my address\"}]").commit()
+        files.put(dictionary, "czech")
+
+        assertFails { restore(damaged) }
+
+        assertEquals(listOf(Snippet(";adr", "my address")), SnippetStore.getAll(context))
+        assertEquals("czech", files.text(dictionary))
+    }
+
+    /** Reading them failed quietly, after the old ones had been cleared. */
+    @Test fun aBackupWhoseSettingsCannotBeReadChangesNothing() {
+        context.prefs().edit().putString("theme_colors", "dark").commit()
+        val damaged = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use {
+                it.putNextEntry(ZipEntry("preferences.json"))
+                it.write("string settings\n{\"theme_colors\":\"li".toByteArray())
+                it.closeEntry()
+            }
+        }.toByteArray()
+
+        assertFails { restore(damaged) }
+
         assertEquals("dark", context.prefs().getString("theme_colors", null))
     }
 

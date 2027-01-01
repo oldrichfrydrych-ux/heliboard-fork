@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.clipboard
 
+import kotlin.test.assertTrue
+import helium314.keyboard.latin.utils.dpToPx
+import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.view.children
@@ -60,6 +63,15 @@ class ClipPartButtonsTest : OnKeyEventListener {
         assertEquals(listOf("7391"), pasted)
         row.setContent(entry("nic"))
         assertFalse(parts.isVisible)
+    }
+
+    @Test fun `a short part is still as large as a finger`() {
+        row.setContent(entry("Kód 7391"))
+        val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        val button = parts.children.first().apply { measure(any, any) }
+        val finger = 48.dpToPx(latinIME.resources)
+        assertTrue(button.measuredWidth >= finger, "${button.measuredWidth} wide")
+        assertTrue(button.measuredHeight >= finger, "${button.measuredHeight} high")
     }
 
     @Test fun `a list that offers no parts shows none`() {

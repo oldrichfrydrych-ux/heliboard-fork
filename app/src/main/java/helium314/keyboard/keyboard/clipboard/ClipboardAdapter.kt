@@ -2,6 +2,8 @@
 
 package helium314.keyboard.keyboard.clipboard
 
+import helium314.keyboard.panel.Spoken
+import androidx.core.view.ViewCompat
 import android.annotation.SuppressLint
 import android.graphics.Typeface
 import android.util.TypedValue
@@ -13,6 +15,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import helium314.keyboard.clipboard.ClipAge
 import helium314.keyboard.clipboard.ClipPartButtons
 import helium314.keyboard.expander.ClipToSnippet
 import helium314.keyboard.latin.ClipboardHistoryEntry
@@ -83,6 +86,7 @@ class ClipboardAdapter(
 
         private val pinnedIconView: ImageView
         private val contentTextView: TextView
+        private val ageView: TextView
         private val contentImageView: ImageView
         private val toSnippetView: ImageView
         private val partsView: LinearLayout = view.findViewById(R.id.clipboard_entry_parts)
@@ -96,6 +100,12 @@ class ClipboardAdapter(
                 isHapticFeedbackEnabled = false
             }
             Settings.getValues().mColors.setBackground(view, ColorType.KEY_BACKGROUND)
+            // Tactus: removing is a swipe, which a screen reader takes for itself
+            Spoken.tap(view, view.context.getString(android.R.string.paste))
+            ViewCompat.addAccessibilityAction(view, view.context.getString(R.string.delete)) { row, _ ->
+                removeEntry(row.tag as Long)
+                true
+            }
             pinnedIconView = view.findViewById<ImageView>(R.id.clipboard_entry_pinned_icon).apply {
                 visibility = View.GONE
                 setImageResource(pinnedIconResId)
@@ -104,6 +114,10 @@ class ClipboardAdapter(
                 typeface = itemTypeFace
                 setTextColor(itemTextColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, itemTextSize)
+            }
+            ageView = view.findViewById<TextView>(R.id.clipboard_entry_age).apply {
+                typeface = itemTypeFace
+                setTextColor(itemTextColor)
             }
             contentImageView = view.findViewById(R.id.clipboard_entry_image_content)
             clipboardLayoutParams.setItemProperties(view)
@@ -114,7 +128,7 @@ class ClipboardAdapter(
             // snippet dialog instead of also pasting the entry. It is why the icon gives no key
             // haptic either -- the row's OnTouchListener is what plays that.
             toSnippetView = view.findViewById<ImageView>(R.id.clipboard_entry_to_snippet).apply {
-                setImageResource(R.drawable.ic_plus)
+                setImageResource(R.drawable.ic_snippets)
                 setOnClickListener { keyEventListener.onSnippetFromClip(itemView.tag as Long) }
             }
             colors.setColor(toSnippetView, ColorType.KEY_ICON)
@@ -123,11 +137,14 @@ class ClipboardAdapter(
         fun setContent(historyEntry: ClipboardHistoryEntry?) {
             if (historyEntry == null) return
             itemView.tag = historyEntry.id
+            Spoken.hold(itemView, itemView.context.getString(
+                if (historyEntry.isPinned) R.string.tactus_spoken_unpin else R.string.tactus_spoken_pin))
             if (historyEntry.filename != null) {
                 historyEntry.setImageAndDescription(contentImageView, contentTextView)
             } else {
                 contentTextView.text = historyEntry.text?.take(1000) // truncate displayed text for performance reasons
             }
+            ageView.text = ClipAge.of(itemView.context, historyEntry.timeStamp, historyEntry.isPinned)
             pinnedIconView.visibility = if (historyEntry.isPinned) View.VISIBLE else View.GONE
             // Tactus (F8): asked per bound row, so switching the expander off and reopening the
             // panel hides it on rows whose holders are recycled.

@@ -13,7 +13,6 @@ import helium314.keyboard.ShadowInputMethodService
 import helium314.keyboard.expander.Snippet
 import helium314.keyboard.expander.SnippetStore
 import helium314.keyboard.expander.TriggerMode
-import helium314.keyboard.expander.panel.SnippetsPanelView
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.InputAttributes
 import helium314.keyboard.latin.LatinIME
@@ -108,13 +107,7 @@ class AppProfileKeyboardTest {
 
     // the snippets panel
 
-    private fun View.findPanel(): SnippetsPanelView? = when (this) {
-        is SnippetsPanelView -> this
-        is ViewGroup -> children.firstNotNullOfOrNull { it.findPanel() }
-        else -> null
-    }
-
-    private val chips get() = assertNotNull(switcher.wrapperView?.findPanel())
+    private val chips get() = assertNotNull(root)
         .findViewById<LinearLayout>(R.id.snippets_folders).children.map { it as TextView }.toList()
 
     private fun chosenFolder() = chips.single { it.isSelected }.text.toString()

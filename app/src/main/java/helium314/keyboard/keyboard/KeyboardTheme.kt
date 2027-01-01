@@ -27,6 +27,7 @@ import helium314.keyboard.latin.utils.isBrightColor
 import helium314.keyboard.latin.utils.isGoodContrast
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsActivity
+import helium314.keyboard.theming.Readable
 import helium314.keyboard.theming.ThemeSlots
 import helium314.keyboard.theming.perapp.AppThemes
 import helium314.keyboard.theming.ThemeStore
@@ -360,6 +361,12 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         }
 
         fun readUserColorTheme(themeStyle: String, hasBorders: Boolean, colorSettings: List<ColorSetting>, context: Context, isNight: Boolean, backgroundImage: Drawable?): Colors {
+            // Tactus: the letters of a theme are chosen for its keys, which are not drawn without borders
+            fun letters(name: String) = determineUserColor(colorSettings, context, name, isNight).let {
+                if (hasBorders || backgroundImage != null) it
+                else Readable.withoutBorders(it, determineUserColor(colorSettings, context, COLOR_BACKGROUND, isNight),
+                    determineUserColor(colorSettings, context, COLOR_SUGGESTION_TEXT, isNight))
+            }
             return DefaultColors(
                 themeStyle,
                 hasBorders,
@@ -368,8 +375,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                 determineUserColor(colorSettings, context, COLOR_KEYS, isNight),
                 determineUserColor(colorSettings, context, COLOR_FUNCTIONAL_KEYS, isNight),
                 determineUserColor(colorSettings, context, COLOR_SPACEBAR, isNight),
-                determineUserColor(colorSettings, context, COLOR_TEXT, isNight),
-                determineUserColor(colorSettings, context, COLOR_HINT_TEXT, isNight),
+                letters(COLOR_TEXT),
+                letters(COLOR_HINT_TEXT),
                 determineUserColor(colorSettings, context, COLOR_SUGGESTION_TEXT, isNight),
                 determineUserColor(colorSettings, context, COLOR_SPACEBAR_TEXT, isNight),
                 determineUserColor(colorSettings, context, COLOR_GESTURE, isNight),

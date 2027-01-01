@@ -22,6 +22,7 @@ import android.view.inputmethod.InputMethodManager;
 import helium314.keyboard.keyboard.KeyboardLayoutSet;
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.utils.UncachedInputMethodManagerUtils;
+import helium314.keyboard.settings.OpenActivities;
 import helium314.keyboard.settings.SettingsActivity;
 
 /**
@@ -77,7 +78,9 @@ public final class SystemBroadcastReceiver extends BroadcastReceiver {
                 !imm.getInputMethodList().isEmpty();
         final boolean isCurrentImeOfCurrentUser = isInputMethodManagerValidForUserOfThisProcess
                 && UncachedInputMethodManagerUtils.isThisImeCurrent(context, imm);
-        if (!isCurrentImeOfCurrentUser) {
+        // Tactus: opening a force-stopped app delivers the boot broadcast to the process that is
+        // about to show the settings.
+        if (!isCurrentImeOfCurrentUser && !OpenActivities.any(context)) {
             final int myPid = Process.myPid();
             Log.i(TAG, "Killing my process: pid=" + myPid);
             Process.killProcess(myPid);

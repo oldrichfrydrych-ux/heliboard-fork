@@ -7,7 +7,7 @@
     <string name="tactus_settings_title">Nastavení Tactus keyboard</string>
     <string name="tactus_spell_checker_settings">Nastavení kontroly pravopisu Tactus keyboard</string>
 
-    <string name="expander_backup_note">Zkratky zůstávají v tomto telefonu. Výjimkou je šifrovaná záloha Androidu a zálohy, které si uděláte sami.</string>
+    <string name="expander_backup_note">Úryvky zůstávají v tomto telefonu. Výjimkou je šifrovaná záloha Androidu a zálohy, které si uděláte sami.</string>
 
     <string name="setup_languages_title">Vaše jazyky</string>
     <string name="setup_languages_no_dictionary">Pro jazyk %s zatím chybí slovník, takže klávesnice navrhne jen slova, která jste už napsali. Stáhněte ho v prohlížeči a stažený soubor pak přidejte tady.</string>
@@ -44,5 +44,252 @@
     <!-- %s je důvod ze systému. -->
     <string name="tactus_encrypted_backup_failed">Nepovedlo se to: %s. Nic se nezměnilo.</string>
 
+    <string name="tactus_restore_snippets_unreadable">úryvky v ní nejdou přečíst. Nic se nezměnilo.</string>
+    <string name="tactus_restore_settings_unreadable">nastavení v ní nejde přečíst. Nic se nezměnilo.</string>
+    <string name="tactus_snippets_save_unreadable">Uložit text do souboru</string>
+    <string name="tactus_snippets_start_again">Začít znovu</string>
+    <string name="tactus_snippets_start_again_question">Začít znovu bez úryvků?</string>
+    <string name="tactus_snippets_start_again_message">Úryvky zase půjde přidávat a importovat. Text, který nejde přečíst, už tady nabízený nebude, takže jestli z něj chcete něco zachránit, uložte ho nejdřív do souboru.</string>
+
+    <string name="tactus_category_backup">Zálohování</string>
+    <string name="tactus_backup_written">Záloha je zapsaná.</string>
+    <string name="tactus_snippets_no_backup">Automatické zálohování je vypnuté. Když o telefon přijdete, můžou s ním zmizet i úryvky.</string>
+    <string name="tactus_backup_choose_folder">Vybrat složku pro zálohy</string>
+
     <string name="send_text_too_long">Text je na odeslání moc dlouhý</string>
+
+    <!-- The toolbar and the panel behind More. The names stand under icons, so they are short. -->
+    <string name="tactus_more">Další</string>
+    <string name="tactus_more_edit">Upravit lištu</string>
+    <string name="tactus_more_hold">Podržením se tlačítko přesune na lištu.</string>
+    <string name="tactus_more_moved">Na liště: %s</string>
+    <string name="tactus_panel_back">Zpět na klávesnici</string>
+    <string name="tactus_key_voice">Diktování</string>
+    <string name="tactus_key_snippets">Úryvky</string>
+    <string name="tactus_key_numpad">Číselník</string>
+    <string name="tactus_key_dpad">Šipky</string>
+    <string name="tactus_key_undo">Zpět</string>
+    <string name="tactus_key_redo">Znovu</string>
+    <string name="tactus_key_select_all">Vybrat vše</string>
+    <string name="tactus_key_select_word">Vybrat slovo</string>
+    <string name="tactus_key_edit_text">Úprava textu</string>
+    <string name="tactus_key_one_handed">Jedna ruka</string>
+    <string name="tactus_key_floating">Plovoucí</string>
+    <string name="tactus_key_split">Rozdělit</string>
+    <string name="tactus_key_incognito">Anonymně</string>
+    <string name="tactus_key_autocorrect">Opravy</string>
+    <string name="tactus_key_search_clipboard">Hledat</string>
+    <string name="tactus_key_left">Doleva</string>
+    <string name="tactus_key_right">Doprava</string>
+    <string name="tactus_key_up">Nahoru</string>
+    <string name="tactus_key_down">Dolů</string>
+    <string name="tactus_key_word_left">O slovo zpět</string>
+    <string name="tactus_key_word_right">O slovo dál</string>
+    <string name="tactus_key_page_up">O stránku výš</string>
+    <string name="tactus_key_page_down">O stránku níž</string>
+    <string name="tactus_key_line_start">Začátek řádku</string>
+    <string name="tactus_key_line_end">Konec řádku</string>
+    <string name="tactus_key_text_start">Na začátek</string>
+    <string name="tactus_key_text_end">Na konec</string>
+    <string name="tactus_key_gathering">Sběr gest</string>
+
+    <!-- Schránka. -->
+    <string name="tactus_clip_now">právě teď</string>
+    <string name="tactus_clip_pinned">Připnuté</string>
+    <string name="tactus_clip_removed">Položka smazána</string>
+    <plurals name="tactus_clips_removed">
+        <item quantity="one">Smazána %d položka</item>
+        <item quantity="few">Smazány %d položky</item>
+        <item quantity="many">Smazáno %d položky</item>
+        <item quantity="other">Smazáno %d položek</item>
+    </plurals>
+    <string name="tactus_clip_put_back">Vrátit</string>
+    <string name="tactus_retention_hour">1 hodina</string>
+    <string name="tactus_retention_day">1 den</string>
+    <string name="tactus_retention_week">1 týden</string>
+
+    <!-- Panel úryvků a řádek s úpravami textu. -->
+    <!-- %s je to, co je napsané. Klepnutí zase ukáže všechny úryvky. -->
+    <string name="tactus_snippets_filter">Odpovídá „%s“. Zobrazit vše</string>
+    <string name="tactus_snippets_none">Zatím tu nejsou žádné úryvky. Přidáte je tlačítkem +.</string>
+    <string name="tactus_edit_word">Slovo</string>
+    <string name="tactus_edit_sentence">Věta</string>
+    <string name="tactus_edit_all">Vše</string>
+
+    <!-- Editor úryvku. -->
+    <string name="tactus_editor_new">Nový úryvek</string>
+    <string name="tactus_editor_trigger">Zkratka</string>
+    <string name="tactus_editor_text">Text</string>
+    <string name="tactus_editor_insert">Vložit do textu</string>
+    <string name="tactus_editor_preview">Náhled</string>
+    <string name="tactus_editor_rest">Název, složka, aplikace a spouštění</string>
+    <string name="tactus_editor_more">Zobrazit</string>
+    <string name="tactus_editor_less">Skrýt</string>
+    <string name="tactus_editor_discard">Zahodit</string>
+    <string name="tactus_editor_discard_question">Zahodit změny?</string>
+    <string name="tactus_editor_delete_question">Smazat „%s“? Nejde to vrátit.</string>
+    <string name="tactus_insert_confirm">Vložit</string>
+    <string name="tactus_insert_date">Datum a čas</string>
+    <string name="tactus_insert_date_days">Kolik dní ode dneška</string>
+    <string name="tactus_insert_date_days_help">Třeba 7, nebo -1 pro včerejšek</string>
+    <string name="tactus_insert_question">Zeptat se</string>
+    <string name="tactus_insert_question_label">Na co se zeptat, třeba Jméno</string>
+    <string name="tactus_insert_question_default">Předvyplnit (nepovinné)</string>
+    <string name="tactus_insert_question_last">Pamatovat si poslední odpověď</string>
+    <string name="tactus_insert_choice">Výběr z možností</string>
+    <string name="tactus_insert_choice_options">Možnosti, každá na svém řádku</string>
+    <string name="tactus_insert_sum">Výpočet</string>
+    <string name="tactus_insert_sum_text">Co spočítat</string>
+    <string name="tactus_insert_sum_help">Třeba odpověď krát číslo</string>
+    <string name="tactus_insert_sum_no_labels">Aby šlo počítat s odpovědí, vložte do textu nejdřív „Zeptat se“.</string>
+    <string name="tactus_chip_question">Otázka</string>
+    <string name="tactus_chip_choice">Výběr: %s</string>
+    <string name="tactus_chip_sum">Výpočet: %s</string>
+    <string name="tactus_chip_date">Dnešní datum</string>
+    <string name="tactus_chip_time">Čas</string>
+    <string name="tactus_chip_clipboard">Obsah schránky</string>
+    <string name="tactus_chip_cursor">Místo kurzoru</string>
+    <string name="tactus_chip_selection">Označený text</string>
+    <string name="tactus_chip_snippet">Úryvek %s</string>
+    <plurals name="tactus_chip_days"><item quantity="one">%d den</item><item quantity="few">%d dny</item><item quantity="many">%d dne</item><item quantity="other">%d dní</item></plurals>
+    <plurals name="tactus_chip_weeks"><item quantity="one">%d týden</item><item quantity="few">%d týdny</item><item quantity="many">%d týdne</item><item quantity="other">%d týdnů</item></plurals>
+    <plurals name="tactus_chip_months"><item quantity="one">%d měsíc</item><item quantity="few">%d měsíce</item><item quantity="many">%d měsíce</item><item quantity="other">%d měsíců</item></plurals>
+    <plurals name="tactus_chip_years"><item quantity="one">%d rok</item><item quantity="few">%d roky</item><item quantity="many">%d roku</item><item quantity="other">%d let</item></plurals>
+
+    <!-- Texty úryvků, které česky chyběly. -->
+    <string name="expander_add_snippet">Přidat úryvek</string>
+    <string name="expander_edit_snippet">Upravit úryvek</string>
+    <string name="expander_name_hint">Název (nepovinný)</string>
+    <string name="expander_folder_hint">Složka (nepovinná)</string>
+    <string name="expander_mode">Spouštění</string>
+    <string name="expander_mode_delimiter">Po mezeře nebo interpunkci</string>
+    <string name="expander_mode_immediate">Hned po napsání</string>
+    <string name="expander_mode_immediate_note">Backspace hned po rozepsání vrátí zkratku.</string>
+    <string name="expander_mode_immediate_separator_error">Zkratka, která se spouští hned, nemůže končit mezerou ani interpunkcí. Nikdy by se nespustila.</string>
+    <string name="expander_mode_immediate_extended_error">Touto zkratkou začíná jiná, takže by se nikdy nespustila. Nechte ji spouštět po mezeře, nebo změňte tu druhou.</string>
+    <string name="expander_trigger_extends_immediate_error">Zkratka „%1$s“ se spouští hned a tahle jí začíná, takže by se „%1$s“ přestala spouštět.</string>
+    <string name="expander_duplicate_trigger_error">Tuto zkratku už má jiný úryvek: „%s“. Upravte ten, nebo zvolte jinou zkratku.</string>
+    <string name="expander_empty">Úryvek změní krátkou zkratku v delší text: napíšete ;sp a vloží se „S pozdravem“.</string>
+    <string name="expander_collision_warning">Dva úryvky se liší jen velikostí písmen. Na té u zkratek nezáleží, takže se jeden z nich nikdy nepoužije.</string>
+    <string name="expander_placeholder_help">Do textu jde psát i ručně: {date}, {date:vzor}, {date+7d} (i -, a w/m/y), {time}, {time:vzor}, {clipboard}, {cursor}, {selection} (z panelu úryvků), {snippet:zkratka} a {input:název} a {choice:jedna|dvě}, které se před vložením zeptají. {input=výchozí:název} a {input last:název} jsou předvyplněné, {choice jméno:jedna|dvě} dá všem volbám s tím jménem stejnou odpověď a {calc:název*2} z odpovědí počítá.</string>
+
+    <!-- Texty ze strings.xml, které česky chyběly. -->
+    <string name="swipe_engine">Rozpoznávání gest</string>
+    <string name="swipe_engine_summary">Čím se tah po písmenech mění na slovo</string>
+    <string name="swipe_engine_auto">Automaticky</string>
+    <string name="swipe_engine_native">Jen přidaná knihovna</string>
+    <string name="swipe_engine_builtin">Jen vestavěné</string>
+    <string name="swipe_engine_native_missing">Jen přidaná knihovna (není nainstalovaná)</string>
+    <string name="swipe_index_channel">Příprava psaní gesty</string>
+    <string name="swipe_index_preparing">Připravuje se psaní gesty</string>
+    <string name="swipe_index_ready">Psaní gesty je připravené</string>
+    <string name="swipe_index_none">Není z čeho připravit, chybí slovníky</string>
+    <string name="swipe_index_failed">Psaní gesty se nepovedlo připravit</string>
+    <string name="settings_screen_expander">Úryvky</string>
+    <string name="theming_slot_light">Denní motiv</string>
+    <string name="theming_slot_dark">Noční motiv</string>
+    <string name="theming_editing_theme">Upravuje se: %s</string>
+    <string name="theming_builtin_not_editable">Je tu vybraný vestavěný barevný motiv a jeho tvar upravit nejde. Nejdřív vyberte nebo vytvořte vlastní motiv v části Vzhled → Barvy.</string>
+    <string name="theming_contrast_warning">Kontrast písmen na klávesách je jen %s:1, minimum je 4,5:1</string>
+    <string name="theming_category_shape">Tvar</string>
+    <string name="theming_category_typography">Písmo</string>
+    <string name="theming_category_mode">Denní a noční režim</string>
+    <string name="theming_category_presets">Dodané motivy</string>
+    <string name="theming_key_radius">Zaoblení kláves</string>
+    <string name="theming_key_radius_unsupported">Jen pro styl Material nebo Zaoblený s okraji kláves</string>
+    <string name="theming_key_gap">Mezera mezi klávesami</string>
+    <string name="theming_keyboard_height">Výška klávesnice</string>
+    <string name="theming_label_size">Velikost písmen</string>
+    <string name="theming_hint_size">Velikost nápověd</string>
+    <string name="theming_hint_centered">Nápovědy uprostřed</string>
+    <string name="theming_hint_centered_note">Znak s háčkem nebo čárkou bude nad písmenem, ne v pravém horním rohu.</string>
+    <string name="theming_label_bold">Tučná písmena</string>
+    <string name="theming_label_bold_note">Písmena na klávesách budou tučná, písmo zůstane stejné.</string>
+    <string name="theming_category_motion">Pohyb</string>
+    <string name="theming_motion_profile">Styl pohybu</string>
+    <string name="theming_motion_expressive">Výrazný</string>
+    <string name="theming_motion_standard">Běžný</string>
+    <string name="theming_motion_none">Žádný</string>
+    <string name="theming_motion_speed">Rychlost</string>
+    <string name="theming_mode_follow_system">Podle systému</string>
+    <string name="theming_mode_always_light">Vždy denní</string>
+    <string name="theming_mode_always_dark">Vždy noční</string>
+    <string name="theming_mode_schedule">Podle času</string>
+    <string name="theming_schedule_from">Noční motiv od</string>
+    <string name="theming_schedule_to">Noční motiv do</string>
+    <string name="theming_schedule_active_night">Teď platí noční motiv.</string>
+    <string name="theming_schedule_active_day">Teď platí denní motiv.</string>
+    <string name="theming_schedule_empty">Oba časy jsou stejné, takže se noční motiv nikdy nepoužije.</string>
+    <string name="theming_category_share">Sdílení</string>
+    <string name="theming_export">Zkopírovat motiv</string>
+    <string name="theming_export_note">Zkopíruje celý motiv jako .kbtheme: barvy, tvar, písmo i pohyb. Zpátky ho vložíte tlačítkem Načíst v části Barvy, tady nebo na jiném telefonu.</string>
+    <string name="theming_export_copied">Motiv je zkopírovaný</string>
+    <string name="theming_export_file">Uložit do souboru</string>
+    <string name="theming_export_saved">Motiv je uložený</string>
+    <string name="theming_export_failed">Soubor se nepovedlo zapsat</string>
+    <string name="theming_import_wrong_version">soubor má verzi %1$d, tahle aplikace čte verzi %2$d</string>
+    <string name="theming_import_no_theme">v souboru není žádný motiv</string>
+    <string name="theming_import_bad_colour">některá barva v souboru nemá tvar #RRGGBB ani #AARRGGBB</string>
+    <string name="theming_reset_presets">Obnovit dodané motivy</string>
+    <string name="theming_reset_presets_note">Vrátí všem dodaným motivům původní hodnoty, i těm, které jste upravili nebo smazali.</string>
+    <string name="expander_menu_disable">Úryvky: zapnuté</string>
+    <string name="expander_menu_enable">Úryvky: vypnuté</string>
+    <string name="expander_unreadable_warning">Úryvky se nepovedlo přečíst, proto tu žádné nejsou. Dokud se to nevyřeší, nejde nic přidat ani změnit, aby se uložený text nepřepsal. Jeho kopie zůstala uschovaná.</string>
+    <string name="snippets">Úryvky</string>
+    <string name="auto_backup_title">Automatická záloha</string>
+    <string name="auto_backup_off">Vypnuto. Klepnutím vyberte složku</string>
+    <string name="auto_backup_waiting">Složka je vybraná, zatím se nic nezapsalo</string>
+    <string name="auto_backup_last">Poslední záloha: %1$s</string>
+    <string name="auto_backup_failed">Zálohu se nepovedlo zapsat: %1$s</string>
+    <string name="auto_backup_contents">Nastavení, úryvky, motivy, rozložení, písma a slovníky, které jste přidali. Nikdy naučená slova ani historie schránky.</string>
+    <string name="typing_stats_title">Statistika psaní</string>
+    <string name="typing_stats_explanation">Jen počty, které zůstávají v tomto telefonu a nejsou v žádné záloze. Slova ani texty se neukládají. V polích pro heslo a v režimu inkognito se nepočítá nic. Dny starší než 90 dní se mažou.</string>
+    <string name="typing_stats_window_7">7 dní</string>
+    <string name="typing_stats_window_30">30 dní</string>
+    <string name="typing_stats_window_90">90 dní</string>
+    <string name="typing_stats_swipes">Slova gestem</string>
+    <string name="typing_stats_swipes_undone">Gesta hned vrácená</string>
+    <string name="typing_stats_words_typed">Napsaná slova</string>
+    <string name="typing_stats_autocorrects_reverted">Vrácené automatické opravy</string>
+    <string name="typing_stats_snippets_expanded">Vložené úryvky</string>
+    <string name="typing_stats_snippets_reverted">Vrácené úryvky</string>
+    <string name="typing_stats_empty">Zatím není co ukázat.</string>
+    <string name="typing_stats_delete">Smazat celou statistiku</string>
+    <string name="typing_stats_delete_question">Smazat všechny počty uložené v tomto telefonu? Nejde to vrátit.</string>
+    <string name="snippets_panel_folder_all">Vše</string>
+    <string name="expander_export">Exportovat úryvky</string>
+    <string name="expander_import">Importovat úryvky</string>
+    <string name="expander_import_espanso">Importovat z espanso</string>
+    <plurals name="expander_import_added"><item quantity="one">Přidán %d úryvek.</item><item quantity="few">Přidány %d úryvky.</item><item quantity="many">Přidáno %d úryvku.</item><item quantity="other">Přidáno %d úryvků.</item></plurals>
+    <string name="expander_import_none">Nic se neimportovalo. Soubor se nepovedlo přečíst.</string>
+    <string name="expander_import_too_new">Soubor zapsala novější verze (formát %d) a tahle ho neumí přečíst.</string>
+    <string name="expander_import_skipped">Přeskočeno (%d):</string>
+    <string name="expander_import_skipped_duplicate">%1$s: úryvek s touto zkratkou už existuje (%2$s)</string>
+    <string name="expander_import_skipped_blank">%s: chybí zkratka nebo text</string>
+    <string name="expander_import_skipped_triggers">%s: jedna položka má víc zkratek</string>
+    <string name="expander_import_skipped_not_text">%s: není to prostý text (proměnné, formulář, obrázek nebo formátování)</string>
+    <string name="expander_import_skipped_unreadable">%s: nejde přečíst</string>
+    <plurals name="expander_import_demoted"><item quantity="one">%d importovaný úryvek se teď spouští po mezeře: jeho zkratka by se sama nespustila.</item><item quantity="few">%d importované úryvky se teď spouštějí po mezeře: jejich zkratka by se sama nespustila.</item><item quantity="many">%d importovaného úryvku se teď spouští po mezeře: jeho zkratka by se sama nespustila.</item><item quantity="other">%d importovaných úryvků se teď spouští po mezeře: jejich zkratka by se sama nespustila.</item></plurals>
+    <plurals name="expander_import_variables"><item quantity="one">%d importovaný úryvek používá proměnné espanso, které tu nic nedělají.</item><item quantity="few">%d importované úryvky používají proměnné espanso, které tu nic nedělají.</item><item quantity="many">%d importovaného úryvku používá proměnné espanso, které tu nic nedělají.</item><item quantity="other">%d importovaných úryvků používá proměnné espanso, které tu nic nedělají.</item></plurals>
+    <string name="expander_export_failed">Soubor se nepovedlo zapsat.</string>
+    <string name="snippet_form_done">Hotovo</string>
+    <string name="snippet_form_next">Další</string>
+    <string name="snippet_form_cancel">Zrušit</string>
+    <string name="snippet_form_unlabelled">Napište text</string>
+    <string name="clipboard_entry_to_snippet">Uložit jako úryvek</string>
+
+    <!-- Říká jen čtečka obrazovky, nikde se neukazují. -->
+    <string name="tactus_spoken_move">Přesunout na lištu</string>
+    <string name="tactus_spoken_pin">Připnout</string>
+    <string name="tactus_spoken_unpin">Odepnout</string>
+    <string name="tactus_spoken_edit">Upravit %s</string>
+    <string name="tactus_spoken_up">Posunout výš</string>
+    <string name="tactus_spoken_down">Posunout níž</string>
+    <string name="tactus_spoken_leave_out">Vynechat</string>
+    <string name="tactus_back">Zpět</string>
+    <string name="tactus_edit">Upravit</string>
+    <string name="tactus_show_menu">Další možnosti</string>
+    <string name="tactus_show_more">Zobrazit další</string>
+    <string name="tactus_app_language">Jazyk nabídek a nastavení</string>
+    <string name="tactus_app_language_phone">Podle telefonu</string>
 </resources>

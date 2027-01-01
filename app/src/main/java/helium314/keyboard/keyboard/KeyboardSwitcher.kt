@@ -27,6 +27,7 @@ import helium314.keyboard.event.Event
 import helium314.keyboard.keyboard.KeyboardLayoutSet.Companion.KeyboardLayoutSetException
 import helium314.keyboard.keyboard.KeyboardTheme.Companion.getKeyboardTheme
 import helium314.keyboard.expander.panel.SnippetsPanelView
+import helium314.keyboard.toolbar.MorePanelView
 import helium314.keyboard.keyboard.clipboard.ClipboardHistoryView
 import helium314.keyboard.keyboard.emoji.EmojiPalettesView
 import helium314.keyboard.keyboard.internal.KeyboardState
@@ -76,6 +77,7 @@ class KeyboardSwitcher private constructor() {
         view.setHardwareAcceleratedDrawingEnabled(isHardwareAcceleratedDrawingEnabled)
         view.keyboardActionListener = latinIME.mKeyboardActionListener
         latinIME.prefs().registerOnSharedPreferenceChangeListener(view)
+        view.requestApplyInsets() // nobody tells a view that joins a window already on screen
         clipboardHistory = view
         return view
     }
@@ -84,10 +86,20 @@ class KeyboardSwitcher private constructor() {
         snippetsPanel?.let { return it }
         val view = mainKeyboardFrame.snippetsPanel.inflate() as SnippetsPanelView
         view.setHardwareAcceleratedDrawingEnabled(isHardwareAcceleratedDrawingEnabled)
+        view.requestApplyInsets() // as for the clipboard
         snippetsPanel = view
         return view
     }
     private var snippetsPanel: SnippetsPanelView? = null
+    private val InputViewBinding.morePanelView: MorePanelView get() {
+        morePanel?.let { return it }
+        val view = mainKeyboardFrame.morePanel.inflate() as MorePanelView
+        view.setHardwareAcceleratedDrawingEnabled(isHardwareAcceleratedDrawingEnabled)
+        view.requestApplyInsets() // as for the clipboard
+        morePanel = view
+        return view
+    }
+    private var morePanel: MorePanelView? = null
     private val InputViewBinding.emojiPalettesView: EmojiPalettesView get() {
         emojiPalettes?.let { return it }
         val view = mainKeyboardFrame.emojiPalettes.inflate() as EmojiPalettesView
@@ -118,24 +130,25 @@ class KeyboardSwitcher private constructor() {
     val isShowingEmojiPalettes get() = emojiPalettes?.isShown == true
     val isShowingClipboardHistory get() = clipboardHistory?.isShown == true
     val isShowingSnippetsPanel get() = snippetsPanel?.isShown == true
+    /** The snippets or what is behind More, whichever covers the keyboard. */
+    private val ownPanel: View? get() = snippetsPanel?.takeIf { it.isShown } ?: morePanel?.takeIf { it.isShown }
     val isShowingPopupKeysPanel get () = !isShowingEmojiPalettes && !isShowingClipboardHistory
-            && !isShowingSnippetsPanel && mainKeyboardView?.isShowingPopupKeysPanel == true
+            && ownPanel == null && mainKeyboardView?.isShowingPopupKeysPanel == true
     val visibleKeyboardView get() = when {
         isShowingEmojiPalettes -> inputView?.emojiPalettesView
         isShowingClipboardHistory -> inputView?.clipboardHistoryView
-        isShowingSnippetsPanel -> inputView?.snippetsPanelView
-        else -> mainKeyboardView
+        else -> ownPanel ?: mainKeyboardView
     }
     val keyboardCapsMode get() = keyboard?.mId?.element?.capsMode ?: CapsMode.OFF
     val localeAndConfidenceInfo: String? get() = latinIME.localeAndConfidenceInfo // used for debug
     val keyboardSwitchState: KeyboardSwitchState get() = when {
         isShowingEmojiPalettes -> KeyboardSwitchState.EMOJI
         isShowingClipboardHistory -> KeyboardSwitchState.CLIPBOARD
-        // The snippets panel is not in KeyboardSwitchState: it is not restored after a keyboard
-        // reload, it closes, which is the better behaviour and one enum case fewer to keep in
-        // step upstream. OTHER rather than falling through, because it hides the strip container
-        // and would otherwise be reported as HIDDEN while it is plainly on screen.
-        isShowingSnippetsPanel -> KeyboardSwitchState.OTHER
+        // Our own panels are not in KeyboardSwitchState: they are not restored after a keyboard
+        // reload, they close, which is the better behaviour and one enum case fewer to keep in
+        // step upstream. OTHER rather than falling through, because the keyboard itself is hidden
+        // and they would otherwise be reported as HIDDEN while plainly on screen.
+        ownPanel != null -> KeyboardSwitchState.OTHER
         (keyboardLayoutSet == null || inputView?.keyboardView?.isShown != true) && stripContainer?.isShown != true -> KeyboardSwitchState.HIDDEN
         isShowingKeyboardId(KeyboardElement.SYMBOLS_SHIFTED) -> KeyboardSwitchState.SYMBOLS_SHIFTED
         else -> KeyboardSwitchState.OTHER
@@ -164,6 +177,7 @@ class KeyboardSwitcher private constructor() {
         emojiPalettes = null
         clipboardHistory = null
         snippetsPanel = null
+        morePanel = null
         inputView.wrapperView.keyboardActionListener = latinIME.mKeyboardActionListener
         inputView.keyboardView.setHardwareAcceleratedDrawingEnabled(isHardwareAcceleratedDrawingEnabled)
         inputView.keyboardView.setKeyboardActionListener(latinIME.mKeyboardActionListener)
@@ -390,8 +404,7 @@ class KeyboardSwitcher private constructor() {
         inputView.suggestionStripView.isVisible = latinIME.hasSuggestionStripView()
         clipboardHistory?.isGone = true
         clipboardHistory?.stopClipboardHistory()
-        snippetsPanel?.isGone = true
-        snippetsPanel?.stop()
+        hideOwnPanels()
     }
 
     fun onToggleKeyboard(toggleState: KeyboardSwitchState) {
@@ -416,7 +429,7 @@ class KeyboardSwitcher private constructor() {
                 clipboardHistory?.stopClipboardHistory()
                 clipboardHistory?.isGone = true
 
-                hideSnippetsPanel()
+                hideOwnPanels()
 
                 inputView?.keyboardFrame?.isGone = false
                 inputView?.keyboardView?.isGone = false
@@ -555,6 +568,7 @@ class KeyboardSwitcher private constructor() {
         // This singleton outlives the service, and a stopped panel holds neither the IME nor the
         // resolved text of the user's snippets.
         snippetsPanel?.stop()
+        morePanel?.stop()
     }
 
     fun trimMemory() {
@@ -585,11 +599,13 @@ class KeyboardSwitcher private constructor() {
 
     fun setSnippetsKeyboard() = state.setLayout(LayoutDirective.Utility.SNIPPETS)
 
-    /** Takes the snippets panel down. Every other layout that covers the keyboard has to call
-     *  this, or the panel stays on top of it. */
-    private fun hideSnippetsPanel() {
+    /** Takes our own panels down. Every other layout that covers the keyboard has to call this, or
+     *  the panel stays on top of it. */
+    private fun hideOwnPanels() {
         snippetsPanel?.stop()
         snippetsPanel?.isGone = true
+        morePanel?.stop()
+        morePanel?.isGone = true
     }
 
     fun toggleLayout(layout: LayoutDirective.Utility, autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?) =
@@ -610,7 +626,7 @@ class KeyboardSwitcher private constructor() {
     }
 
     fun saveKeyboardState() {
-        if (keyboard != null || isShowingEmojiPalettes || isShowingClipboardHistory || isShowingSnippetsPanel) {
+        if (keyboard != null || isShowingEmojiPalettes || isShowingClipboardHistory || ownPanel != null) {
             state.onSaveKeyboardState()
         }
     }
@@ -620,8 +636,8 @@ class KeyboardSwitcher private constructor() {
      */
     fun onEvent(event: Event, currentAutoCapsState: Int, currentRecapitalizeState: RecapitalizeMode?) {
         state.onEvent(event, currentAutoCapsState, currentRecapitalizeState)
-        // The snippets panel's bottom row edits the text under it — space, enter, backspace — so
-        // its list and header have to be re-read after any key pressed while it is open.
+        // A hardware keyboard edits the text under the snippets panel, so what the panel narrows
+        // its list to has to be read again.
         if (isShowingSnippetsPanel) snippetsPanel?.refresh()
     }
 
@@ -661,7 +677,7 @@ class KeyboardSwitcher private constructor() {
             inputView.clipboardStripScrollView.isGone = true
             inputView.emojiTabStrip.isGone = false
             clipboardHistory?.isGone = true
-            hideSnippetsPanel()
+            hideOwnPanels()
             inputView.emojiPalettesView.startEmojiPalettes(
                 inputView.keyboardView.keyVisualAttribute,
                 latinIME.currentInputEditorInfo, latinIME.mKeyboardActionListener
@@ -681,10 +697,10 @@ class KeyboardSwitcher private constructor() {
             inputView.emojiTabStrip.isGone = true
             inputView.suggestionStripView.isGone = true
             inputView.stripContainer.isVisible = Settings.getValues().isSecondaryStripVisible
-            inputView.clipboardStripScrollView.post { inputView.clipboardStripScrollView.fullScroll(HorizontalScrollView.FOCUS_RIGHT) }
+            inputView.clipboardStripScrollView.post { inputView.clipboardStripScrollView.fullScroll(HorizontalScrollView.FOCUS_LEFT) }
             inputView.clipboardStripScrollView.isGone = false
             emojiPalettes?.isGone = true
-            hideSnippetsPanel()
+            hideOwnPanels()
             inputView.clipboardHistoryView.startClipboardHistory(
                 latinIME.clipboardHistoryManager, inputView.keyboardView.keyVisualAttribute,
                 latinIME.currentInputEditorInfo, latinIME.mKeyboardActionListener
@@ -698,24 +714,35 @@ class KeyboardSwitcher private constructor() {
             if (KeyboardState.SwitchActions.DEBUG_ACTION) {
                 Log.d(TAG, "setSnippetsKeyboard")
             }
+            makeRoomForOwnPanel(inputView)
+            inputView.snippetsPanelView.start(
+                latinIME, inputView.keyboardView.keyVisualAttribute, latinIME.mKeyboardActionListener
+            )
+            inputView.snippetsPanelView.isGone = false
+            raiseSheet(inputView, inputView.snippetsPanelView, inputView.snippetsPanelView.header)
+        }
+
+        override fun setMoreKeyboard() {
+            val inputView = inputView ?: return
+            makeRoomForOwnPanel(inputView)
+            inputView.morePanelView.start(latinIME.mKeyboardActionListener)
+            inputView.morePanelView.isGone = false
+            raiseSheet(inputView, inputView.morePanelView, inputView.morePanelView.header)
+        }
+
+        private fun makeRoomForOwnPanel(inputView: InputViewBinding) {
             inputView.wrapperView.isGone = false
             inputView.keyboardFrame.isGone = false
             dimKeyboardOutBehindSheet(inputView)
             inputView.emojiTabStrip.isGone = true
             inputView.clipboardStripScrollView.isGone = true
             inputView.suggestionStripView.isGone = true
-            // The panel has no strip of its own — its header lives inside its layout — but the
-            // container stays as the other two panels leave it. Hiding it shortened the whole
+            // The container stays as the other two panels leave it, for the panel's header. Hiding it shortened the whole
             // input view, so the host app's layout jumped every time the panel opened and closed.
             inputView.stripContainer.isVisible = Settings.getValues().isSecondaryStripVisible
             emojiPalettes?.isGone = true
             clipboardHistory?.isGone = true
-            inputView.snippetsPanelView.start(
-                latinIME, inputView.keyboardView.keyVisualAttribute,
-                latinIME.currentInputEditorInfo, latinIME.mKeyboardActionListener
-            )
-            inputView.snippetsPanelView.isGone = false
-            raiseSheet(inputView, inputView.snippetsPanelView, null)
+            hideOwnPanels()
         }
 
         override fun setNumpadKeyboard() {

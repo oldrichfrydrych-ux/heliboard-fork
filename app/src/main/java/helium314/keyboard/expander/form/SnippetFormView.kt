@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.expander.form
 
+import helium314.keyboard.panel.Spoken
+import android.content.res.Resources
 import android.graphics.Typeface
 import android.text.TextUtils
 import android.view.Gravity
@@ -18,7 +20,9 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Colors
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.suggestions.SuggestionStripView
 import helium314.keyboard.latin.utils.Log
+import helium314.keyboard.latin.utils.dpToPx
 
 /**
  * The strip the user fills a snippet's form in.
@@ -60,18 +64,18 @@ object SnippetFormView {
             )
         }
 
-        val prompt = label(latinIME, colors)
+        val prompt = label(latinIME, colors).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         val answers = LinearLayout(latinIME).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         val scroller = HorizontalScrollView(latinIME).apply {
             isHorizontalScrollBarEnabled = false
-            addView(answers)
+            addView(answers, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
 
         row.addView(prompt)
-        row.addView(scroller, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(scroller, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
 
         val form = SnippetFormController.current() ?: return null
         if (form.questionCount > 1) {
@@ -95,8 +99,13 @@ object SnippetFormView {
 
         // Each keystroke is swallowed by the hook in InputLogic and never reaches the suggestion
         // pipeline, so nothing would rebuild this strip: the form redraws itself in place instead.
-        val render = { render(latinIME, colors, prompt, answers) }
-        render()
+        render(latinIME, colors, prompt, answers)
+        val render = {
+            render(latinIME, colors, prompt, answers)
+            // The toolbar can be pulled over an open form, which goes on taking the keys.
+            if (SnippetFormController.isOpen() && !row.isShown)
+                (parent as? SuggestionStripView)?.setToolbarVisibility(false)
+        }
         SnippetFormController.onChanged = render
         row.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) = Unit
@@ -117,7 +126,7 @@ object SnippetFormView {
     ) {
         val form = SnippetFormController.current() ?: return
         val field = form.fields.getOrNull(form.activeIndex) ?: return
-        prompt.text = when {
+        val question = when {
             form.needsNumber -> latinIME.getString(R.string.snippet_form_number, field.label)
             field.kind == FormField.Kind.INPUT && field.label.isEmpty() ->
                 // Review Focus 5: an `{input:}` with no label still has to say what it wants.
@@ -127,6 +136,8 @@ object SnippetFormView {
             field.group != null -> field.group
             else -> latinIME.getString(R.string.snippet_form_unlabelled)
         }
+        // Set again it would be read out again, at every letter of the answer.
+        if (!TextUtils.equals(prompt.text, question)) prompt.text = question
         answers.removeAllViews()
         when (field.kind) {
             FormField.Kind.INPUT -> {
@@ -175,6 +186,7 @@ object SnippetFormView {
     ) = TextView(latinIME).apply {
         KeyboardTypeface.applyToTextView(this)
         this.text = text
+        if (text.isEmpty()) contentDescription = latinIME.getString(R.string.tactus_spoken_leave_out)
         setTextColor(colors.get(ColorType.KEY_TEXT))
         asChip(this, colors, onTap)
     }
@@ -183,11 +195,15 @@ object SnippetFormView {
         val padX = (resources.displayMetrics.density * 10).toInt()
         val padY = (resources.displayMetrics.density * 4).toInt()
         setPadding(padX, padY, padX, padY)
-        // The same token the snippet and clipboard chips use: the three are siblings in the strip.
+        gravity = Gravity.CENTER
+        minWidth = finger(resources)
+        // The same shape and token the snippet and clipboard chips use: the three are siblings in the strip.
+        setBackgroundResource(R.drawable.clipboard_suggestion_background)
         colors.setBackground(this, ColorType.CLIPBOARD_SUGGESTION_BACKGROUND)
         setOnClickListener { tapped(it, onTap) }
+        Spoken.asButton(this)
         layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
         ).apply { marginEnd = padY }
     }
 
@@ -202,8 +218,17 @@ object SnippetFormView {
         setTextColor(colors.get(ColorType.KEY_TEXT))
         val pad = (resources.displayMetrics.density * 8).toInt()
         setPadding(pad, 0, pad, 0)
+        gravity = Gravity.CENTER
+        minWidth = finger(resources)
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
+        )
         setOnClickListener { tapped(it, onTap) }
+        Spoken.asButton(this)
     }
+
+    /** The least width of what is tapped. The height is all that the strip has. */
+    private fun finger(resources: Resources) = 48.dpToPx(resources)
 
     private fun tapped(view: View, onTap: () -> Unit) {
         AudioAndHapticFeedbackManager.getInstance()

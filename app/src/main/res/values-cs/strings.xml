@@ -482,7 +482,7 @@
     <string name="gesture_data_active_description">Klepněte na &lt;i&gt;Spustit aktivní sbírání&lt;/i&gt;, volitelně přepněte slovník a začněte psát zobrazené slovo pomocí gest.&lt;br/&gt; Pokud vaše gesto odpovídá slovu, budou data uložena a bude zobrazeno další slovo. V opačném případě můžete pokus opakovat, přeskočit slovo nebo potvrdit, že jste jej zadali správně&lt;br/&gt; Můžete používat pouze vestavěné slovníky nebo slovníky dostupné v &lt;a href=%s&gt;repozitáři slovníků&lt;/a&gt;, žádná jiná slova nebudou použita.</string>
     <string name="gesture_data_email_body">DŮLEŽITÉ:\n\n Dobrý den!\n Připomínáme, že tyto údaje budou veřejně sdíleny pod licencí CC BY-SA 4.0 a vy nebudete uvedeni jako autor, aby bylo chráněno vaše soukromí.\n\n Děkujeme, že s námi sdílíte práva k vašim údajům. Využijeme je k dobrému účelu!\n\n Upozorňujeme, že změna znění tohoto oznámení nemění to, co s vašimi údaji uděláme. Nejedná se o smlouvu, kterou lze měnit, pouze o přátelské upozornění!\n Pokud nám chcete spolu s daty poslat zprávu, napište ji pod tuto čáru.\n ---------------------------------------------</string>
     <string name="gesture_data_promotion_message">Dobrý den!\n Jelikož jste nainstalovali knihovnu pro psaní gesty, možná vás bude zajímat projekt vývojářů HeliBoard zaměřený na vytvoření plně otevřené knihovny pro psaní gesty. Můžete pomoci tím, že přispějete daty o gestech. Více informací najdete na obrazovce pro shromažďování dat o gestech.</string>
-    <string name="gesture_data_reminder_message">Dobrý den!\n Dříve jste používali shromažďování gest, ale už delší dobu jsi nepřidali žádná data. Chcete znovu přispívat?</string>
+    <string name="gesture_data_reminder_message">Dobrý den!\n Dříve jste používali shromažďování gest, ale už delší dobu jste nepřidali žádná data. Chcete znovu přispívat?</string>
     <string name="ask_later">Zeptat se později</string>
     <string name="gesture_data_take_me_there">Vezměte mě tam</string>
     <string name="timestamp_description">Klávesu času můžete přidat pomocí vlastního rozložení s klávesou „čas“ nebo kódem klávesy -10043</string>
@@ -593,7 +593,7 @@
     <string name="theming_per_app">Aplikace</string>
     <string name="expander_apps">Jen v těchto aplikacích</string>
     <string name="expander_apps_everywhere">Všude</string>
-    <string name="snippets_panel_none_here">Pro tuhle aplikaci nemáš žádnou zkratku.</string>
+    <string name="snippets_panel_none_here">Pro tuhle aplikaci nemáte žádný úryvek.</string>
     <string name="expander_forget_last">Zapomenout poslední hodnoty</string>
     <string name="expander_forget_last_done">Poslední hodnoty jsou zapomenuté.</string>
     <string name="expander_problem_linked">Volby se jménem „%s“ musí mít stejný počet možností.</string>
@@ -612,7 +612,6 @@
     <string name="text_edit_task">Úkol</string>
     <string name="text_edit_event">Událost</string>
     <string name="text_edit_close">Zavřít úpravy textu</string>
-    <string name="text_edit_select_first">Nejdřív označ text</string>
     <string name="text_edit_too_long">Označený text je moc dlouhý</string>
     <string name="text_edit_password">V poli pro heslo to nejde</string>
     <string name="theming_per_app_note">Co klávesnice dělá jinak podle aplikace. Všude jinde platí obvyklé nastavení.</string>
@@ -620,16 +619,16 @@
     <string name="theming_per_app_add">Přidat aplikaci</string>
     <string name="theming_per_app_none">Jako jinde</string>
     <string name="theming_per_app_not_installed">Není nainstalovaná</string>
-    <string name="app_profile_nothing">Zatím tu není nic jinak. Aplikace se objeví v seznamu, jakmile něco změníš.</string>
+    <string name="app_profile_nothing">Zatím tu není nic jinak. Aplikace se objeví v seznamu, jakmile něco změníte.</string>
     <string name="app_profile_theme_day">Denní motiv</string>
     <string name="app_profile_theme_night">Noční motiv</string>
     <string name="app_profile_height">Výška</string>
-    <string name="app_profile_tools">Lišta a zkratky</string>
+    <string name="app_profile_tools">Lišta a úryvky</string>
     <string name="app_profile_pinned_keys">Připnuté nástroje</string>
     <string name="app_profile_pinned_keys_own">Vlastní: %d</string>
     <string name="app_profile_pinned_keys_hidden">Současný režim lišty připnuté nástroje nezobrazuje.</string>
-    <string name="app_profile_folder">Složka zkratek</string>
-    <string name="app_profile_snippets_here">Zkratky jen tady</string>
+    <string name="app_profile_folder">Složka úryvků</string>
+    <string name="app_profile_snippets_here">Úryvky jen tady</string>
     <string name="app_profile_force_suggestions">Vynutit návrhy</string>
     <string name="app_profile_force_suggestions_summary">I v polích, která o ně nestojí</string>
     <string name="app_profile_language">Zapamatovaný jazyk</string>
@@ -649,6 +648,6 @@
     <string name="voice_input_opens">Klávesa mikrofonu otevře %s.</string>
     <string name="voice_input_others">Zapnuté jsou také: %s</string>
     <string name="voice_input_none">Není zapnutá žádná hlasová klávesnice, proto je klávesa mikrofonu skrytá.</string>
-    <string name="voice_input_explanation">Řeč na text převádí jiná aplikace. Musí být nainstalovaná a zapnutá v seznamu klávesnic.\n\nKdyž je zapnutých víc, klávesa mikrofonu použije jen první. Chceš-li jinou, první vypni.\n\nV polích pro heslo a e-mail zůstává klávesa skrytá.</string>
+    <string name="voice_input_explanation">Řeč na text převádí jiná aplikace. Musí být nainstalovaná a zapnutá v seznamu klávesnic.\n\nKdyž je zapnutých víc, klávesa mikrofonu použije jen první. Chcete-li jinou, první vypněte.\n\nV polích pro heslo a e-mail zůstává klávesa skrytá.</string>
     <string name="voice_input_open_list">Otevřít seznam klávesnic</string>
 </resources>
