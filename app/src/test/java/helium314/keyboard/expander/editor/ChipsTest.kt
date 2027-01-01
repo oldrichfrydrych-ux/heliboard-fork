@@ -26,6 +26,8 @@ class ChipsTest {
         assertEquals(listOf("Dnešní datum − 1 týden"), labels("{date-1w}"))
         assertEquals(listOf("Výběr: 9:00, 13:00"), labels("{choice:9:00|13:00}"))
         assertEquals(listOf("Výpočet: Počet × 250"), labels("{calc:Počet*250}"))
+        assertEquals(listOf("Výpočet: (Cena + 20) − Sleva ÷ 2"), labels("{calc:(Cena+20)-Sleva/2}"))
+        assertEquals(listOf("Výpočet: −5 + 2 × −3"), labels("{calc:-5+2*-3}"))
         assertEquals(listOf("Čas", "Obsah schránky", "Místo kurzoru"), labels("{time}{clipboard}{cursor}"))
         assertEquals(listOf("Úryvek ;adr"), labels("{snippet:;adr}"))
     }

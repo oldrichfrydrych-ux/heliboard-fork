@@ -252,7 +252,7 @@ private fun More(isOpen: Boolean, onClick: () -> Unit, content: @Composable () -
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(R.string.tactus_editor_rest), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        Icon(painterResource(R.drawable.ic_arrow_back), null, Modifier.rotate(if (isOpen) 90f else -90f))
+        Icon(painterResource(R.drawable.ic_arrow_left), null, Modifier.rotate(if (isOpen) 90f else -90f))
     }
     if (isOpen) content()
 }

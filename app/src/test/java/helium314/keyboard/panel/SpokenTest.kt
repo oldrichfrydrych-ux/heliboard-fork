@@ -3,7 +3,10 @@ package helium314.keyboard.panel
 
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
@@ -30,6 +33,7 @@ import helium314.keyboard.toolbar.MorePanelView
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.AfterTest
@@ -127,6 +131,51 @@ class SpokenTest {
         assertEquals(1, said)
         assertTrue(all(row).any { it.contentDescription == string(R.string.tactus_spoken_leave_out) })
     }
+
+    @Test fun `one swipe leads from key to key`() {
+        shadowOf(latinIME.getSystemService(AccessibilityManager::class.java)).run { setEnabled(true); setTouchExplorationEnabled(true) }
+        // the system learns where the focus is only from what comes up through the parents
+        val focused = mutableListOf<Int>()
+        object : FrameLayout(latinIME) {
+            override fun requestSendAccessibilityEvent(child: View, event: AccessibilityEvent): Boolean {
+                focused += event.eventType
+                return true
+            }
+        }.addView(switcher.wrapperView!!.also { (it.parent as? ViewGroup)?.removeView(it) })
+        val keys = switcher.mainKeyboardView!!
+        keys.setKeyboard(keys.keyboard!!)
+        val nodes = assertNotNull(keys.accessibilityNodeProvider)
+        assertFalse(nodes.createAccessibilityNodeInfo(1)!!.isAccessibilityFocused)
+        focused.clear()
+        assertTrue(nodes.performAction(1, AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS, null))
+        assertTrue(nodes.createAccessibilityNodeInfo(1)!!.isAccessibilityFocused)
+        assertEquals(listOf(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED), focused)
+    }
+
+    @Test fun `a key behind more has a name even when its label is scrolled out of view`() {
+        switcher.stripContainer!!.findViewById<ViewGroup>(R.id.toolbar).children.last().performClick()
+        val copy = all(view<MorePanelView>()).first { it.tag == ToolbarKey.COPY && it.hasOnClickListeners() }
+        assertEquals(string(MorePanelView.shortName(ToolbarKey.COPY)), copy.contentDescription)
+    }
+
+    @Test fun `the arrow of the toolbar says whether the toolbar is open`() {
+        val arrow = switcher.stripContainer!!.findViewById<View>(R.id.suggestions_strip_toolbar_key)
+        val toolbar = switcher.stripContainer!!.findViewById<View>(R.id.toolbar_container)
+        toolbar.visibility = View.GONE
+        assertEquals(listOf(AccessibilityNodeInfoCompat.ACTION_EXPAND), arrow.expandOrCollapse())
+        assertTrue(arrow.performAccessibilityAction(AccessibilityNodeInfoCompat.ACTION_EXPAND, null))
+        assertEquals(View.VISIBLE, toolbar.visibility)
+        assertEquals(listOf(AccessibilityNodeInfoCompat.ACTION_COLLAPSE), arrow.expandOrCollapse())
+    }
+
+    @Test fun `an empty list of snippets is not a stop of its own`() {
+        latinIME.prefs().edit { clear() }
+        switcher.setSnippetsKeyboard()
+        assertEquals(View.INVISIBLE, view<SnippetsPanelView>().findViewById<View>(R.id.snippets_list).visibility)
+    }
+
+    private fun View.expandOrCollapse() = info().actionList.map { it.id }
+        .filter { it == AccessibilityNodeInfoCompat.ACTION_EXPAND || it == AccessibilityNodeInfoCompat.ACTION_COLLAPSE }
 
     private fun openClipboard(): View {
         switcher.setClipboardKeyboard()

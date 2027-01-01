@@ -21,6 +21,7 @@ import androidx.core.view.children
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.settings.dialogs.ReorderDialog
+import helium314.keyboard.settings.preferences.AppLanguagePreference
 import helium314.keyboard.settings.preferences.PreferenceCategory
 import helium314.keyboard.settings.preferences.SwitchPreference
 import helium314.keyboard.settings.sections.KeyboardPreviewCard
@@ -84,6 +85,34 @@ class SettingsSpokenTest {
         idle()
         dialog().first { it.words() == string(android.R.string.ok) }.config[SemanticsActions.OnClick].action!!()
         assertEquals(listOf("b", "c", "a"), result)
+    }
+
+    @Test fun `the arrow at the top goes back, not to a previous thing`() {
+        show { helium314.keyboard.latin.utils.BackButton { } }
+        val names = nodes(activity.window.decorView).mapNotNull { it.config.getOrNull(SemanticsProperties.ContentDescription) }
+        assertEquals(listOf(listOf(string(R.string.tactus_back))), names)
+    }
+
+    @Test fun `buttons that are only a picture have a name in the language of the app`() {
+        show {
+            Column {
+                helium314.keyboard.latin.utils.EditButton { }
+                helium314.keyboard.latin.utils.DefaultButton(false) { }
+                helium314.keyboard.latin.utils.ExpandButton { }
+            }
+        }
+        val names = nodes(activity.window.decorView).mapNotNull { it.config.getOrNull(SemanticsProperties.ContentDescription)?.single() }
+        assertEquals(listOf(R.string.tactus_edit, R.string.button_default, R.string.tactus_show_more).map { string(it) }, names)
+    }
+
+    @Test fun `the language of the app is chosen in the system's own list`() {
+        show { AppLanguagePreference() }
+        val row = nodes(activity.window.decorView).first { it.config.getOrNull(SemanticsActions.OnClick) != null }
+        assertEquals("${string(R.string.tactus_app_language)}, ${string(R.string.tactus_app_language_phone)}", row.words())
+        row.config[SemanticsActions.OnClick].action!!()
+        val opened = assertNotNull(shadowOf(activity).nextStartedActivity)
+        assertEquals(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS, opened.action)
+        assertEquals("package:${activity.packageName}", opened.dataString)
     }
 
     private fun show(content: @Composable () -> Unit) {

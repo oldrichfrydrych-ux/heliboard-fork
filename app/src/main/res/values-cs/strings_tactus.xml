@@ -286,4 +286,10 @@
     <string name="tactus_spoken_up">Posunout výš</string>
     <string name="tactus_spoken_down">Posunout níž</string>
     <string name="tactus_spoken_leave_out">Vynechat</string>
+    <string name="tactus_back">Zpět</string>
+    <string name="tactus_edit">Upravit</string>
+    <string name="tactus_show_menu">Další možnosti</string>
+    <string name="tactus_show_more">Zobrazit další</string>
+    <string name="tactus_app_language">Jazyk nabídek a nastavení</string>
+    <string name="tactus_app_language_phone">Podle telefonu</string>
 </resources>

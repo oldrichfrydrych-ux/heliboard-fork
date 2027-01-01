@@ -2,6 +2,7 @@
 package helium314.keyboard.settings.sections
 
 import android.content.Context
+import android.os.Build
 import androidx.compose.material3.MaterialTheme
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.NextScreenIcon
@@ -10,6 +11,8 @@ import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.settings.SettingsWithoutKey
+import helium314.keyboard.settings.preferences.AppLanguagePreference
+import helium314.keyboard.settings.preferences.AppLanguageSetting
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.voice.settings.createVoiceInputSetting
 
@@ -26,6 +29,9 @@ import helium314.keyboard.voice.settings.createVoiceInputSetting
  * name. That is exactly how per-app themes became unfindable.
  */
 fun createReparentedSettings(context: Context) = listOfNotNull(
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        Setting(context, AppLanguageSetting.KEY, R.string.tactus_app_language) { AppLanguagePreference() }
+    else null,
     Setting(
         context, SettingsWithoutKey.SCREEN_LAYOUTS,
         R.string.settings_screen_secondary_layouts,

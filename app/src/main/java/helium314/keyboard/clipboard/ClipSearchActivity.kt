@@ -16,10 +16,12 @@ import android.widget.ImageButton
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.withStyledAttributes
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isInvisible
 import androidx.core.view.updatePadding
+import androidx.core.view.inputmethod.EditorInfoCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import helium314.keyboard.keyboard.KeyboardSwitcher
@@ -93,12 +95,12 @@ class ClipSearchActivity : ComponentActivity(), OnKeyEventListener {
 
         val themed = ContextThemeWrapper(this, KeyboardTheme.getKeyboardTheme(this).mStyleId)
         clipAdapter = ClipboardAdapter(ClipboardLayoutParams(this), this).apply {
-            val keyboard = themed.obtainStyledAttributes(null, R.styleable.KeyboardView, R.attr.keyboardViewStyle, R.style.KeyboardView)
-            itemBackgroundId = keyboard.getResourceId(R.styleable.KeyboardView_keyBackground, 0)
-            keyboard.recycle()
-            val panel = themed.obtainStyledAttributes(null, R.styleable.ClipboardHistoryView, R.attr.clipboardHistoryViewStyle, R.style.ClipboardHistoryView)
-            pinnedIconResId = panel.getResourceId(R.styleable.ClipboardHistoryView_iconPinnedClip, 0)
-            panel.recycle()
+            themed.withStyledAttributes(null, R.styleable.KeyboardView, R.attr.keyboardViewStyle, R.style.KeyboardView) {
+                itemBackgroundId = getResourceId(R.styleable.KeyboardView_keyBackground, 0)
+            }
+            themed.withStyledAttributes(null, R.styleable.ClipboardHistoryView, R.attr.clipboardHistoryViewStyle, R.style.ClipboardHistoryView) {
+                pinnedIconResId = getResourceId(R.styleable.ClipboardHistoryView_iconPinnedClip, 0)
+            }
             itemTypeFace = KeyboardTypeface.customTypeface()
             itemTextColor = colors.get(ColorType.KEY_TEXT)
             itemTextSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, resources.displayMetrics)
@@ -121,7 +123,7 @@ class ClipSearchActivity : ComponentActivity(), OnKeyEventListener {
             KeyboardTypeface.applyToTextView(this)
             privateImeOptions = PickedClip.SEARCH_FIELD
             // What is searched for is as private as the clips themselves: nothing learns it.
-            imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or
+            imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfoCompat.IME_FLAG_NO_PERSONALIZED_LEARNING or
                 EditorInfo.IME_FLAG_NO_EXTRACT_UI
             isSaveEnabled = false
             doAfterTextChanged { show(it.toString()) }

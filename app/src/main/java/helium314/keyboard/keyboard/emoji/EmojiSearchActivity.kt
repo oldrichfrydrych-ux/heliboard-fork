@@ -176,7 +176,7 @@ class EmojiSearchActivity : ComponentActivity() {
                         Row(modifier = Modifier.fillMaxWidth().height(30.dp)) {
                             IconButton(onClick = { cancel() }) {
                                 Icon(painter = painterResource(R.drawable.ic_arrow_back),
-                                    stringResource(R.string.spoken_description_action_previous),
+                                    stringResource(R.string.tactus_back),
                                     tint = Color(colors.get(ColorType.EMOJI_KEY_TEXT)))
                             }
                             Text(text = stringResource(R.string.emoji_search_title), fontSize = 18.sp,

@@ -157,7 +157,7 @@ private fun SumDialog(labels: List<String>, onInsert: (String) -> Unit, onDismis
             },
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (piece in labels.distinct() + listOf("+", "-", "×", "÷")) {
+            for (piece in labels.distinct() + listOf("+", "−", "×", "÷")) {
                 AssistChip(
                     onClick = {
                         sum = TextFieldValue(sum.text.replaceRange(sum.selection.min, sum.selection.max, piece),

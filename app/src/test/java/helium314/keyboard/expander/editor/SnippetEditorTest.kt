@@ -108,6 +108,7 @@ class SnippetEditorTest {
         val add = described(R.string.expander_add_snippet).boundsInRoot
         assertTrue(add.top > activity.window.decorView.height / 2, "the button is at $add")
         assertTrue("Hello Name." in texts(), "${texts()}")
+        described(R.string.tactus_show_menu)
     }
 
     private fun show(request: SettingsRequest?) {

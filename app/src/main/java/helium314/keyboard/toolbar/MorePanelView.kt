@@ -3,6 +3,7 @@ package helium314.keyboard.toolbar
 
 import helium314.keyboard.panel.Spoken
 import androidx.core.view.ViewCompat
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.text.TextUtils
@@ -59,6 +60,7 @@ class MorePanelView @JvmOverloads constructor(
         private set
 
     init {
+        @SuppressLint("CustomViewStyleable") // the background of a key is what it takes from the keyboard
         context.withStyledAttributes(attrs, R.styleable.KeyboardView, defStyle, R.style.KeyboardView) {
             keyBackgroundId = getResourceId(R.styleable.KeyboardView_keyBackground, 0)
         }
@@ -144,6 +146,7 @@ class MorePanelView @JvmOverloads constructor(
         }, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         PanelHeader.onTap(this) { use(key) }
         setOnLongClickListener { moveToStrip(key); true }
+        contentDescription = context.getString(shortName(key)) // the label may be scrolled out of view
         Spoken.asButton(this, if (key in ON_OR_OFF) ({ activated }) else null)
         Spoken.hold(this, context.getString(R.string.tactus_spoken_move))
     }

@@ -177,6 +177,7 @@ class SnippetsPanelView @JvmOverloads constructor(
             text = context.getString(R.string.tactus_snippets_filter, query)
             visibility = if (query.isEmpty()) GONE else VISIBLE
         }
+        list?.visibility = if (rows.isEmpty()) INVISIBLE else VISIBLE // a screen reader would stop at it
         placeholderView?.apply {
             text = context.getString(if (all.isEmpty()) R.string.tactus_snippets_none else R.string.snippets_panel_none_here)
             visibility = if (rows.isEmpty()) VISIBLE else INVISIBLE

@@ -172,4 +172,10 @@
     <string name="tactus_spoken_up">Move up</string>
     <string name="tactus_spoken_down">Move down</string>
     <string name="tactus_spoken_leave_out">Leave out</string>
+    <string name="tactus_back">Back</string>
+    <string name="tactus_edit">Edit</string>
+    <string name="tactus_show_menu">More options</string>
+    <string name="tactus_show_more">Show more</string>
+    <string name="tactus_app_language">Language of menus and settings</string>
+    <string name="tactus_app_language_phone">Same as the phone</string>
 </resources>

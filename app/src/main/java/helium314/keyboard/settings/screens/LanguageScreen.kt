@@ -48,6 +48,7 @@ import helium314.keyboard.settings.SearchScreen
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.settings.SettingsWithoutKey
+import helium314.keyboard.settings.preferences.AppLanguageSetting
 import helium314.keyboard.settings.preferences.PreferenceGroup
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.settings.initPreview
@@ -90,6 +91,7 @@ fun LanguageScreen(
             PreferenceGroup {
                 SettingsActivity.settingsContainer[SettingsWithoutKey.SCREEN_LAYOUTS]?.Preference()
                 SettingsActivity.settingsContainer[Settings.PREF_SAVE_SUBTYPE_PER_APP]?.Preference()
+                SettingsActivity.settingsContainer[AppLanguageSetting.KEY]?.Preference()
             }
         },
         itemContent = { SubtypeRow(it, it in enabledSubtypes) }

@@ -111,6 +111,12 @@ class ThemeResolverTest {
         assertEquals("Day", ThemeResolver.activeThemeName(context))
     }
 
+    @Test fun `a low key has no room for a hint above its letter`() {
+        val turned = android.content.res.Configuration(context.resources.configuration)
+            .apply { orientation = android.content.res.Configuration.ORIENTATION_LANDSCAPE }
+        assertEquals(false, ThemeResolver.hintCentered(context.createConfigurationContext(turned), true))
+    }
+
     // hintCentered is the one token whose fall-through is the fork's own behaviour rather than
     // upstream's, so these pin both directions of that.
     @Test fun hintCenteredFallsThroughToTheForksDefault() {

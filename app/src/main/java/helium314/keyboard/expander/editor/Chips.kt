@@ -27,7 +27,7 @@ sealed class Chip(val start: Int, val end: Int) {
             else -> field.label.ifBlank { res.getString(R.string.tactus_chip_question) } +
                 (field.default?.takeIf { it.isNotEmpty() }?.let { " ($it)" } ?: "")
         }
-        is Sum -> res.getString(R.string.tactus_chip_sum, sum.text.replace("*", " × ").replace("/", " ÷ ").replace(Regex(" +"), " "))
+        is Sum -> res.getString(R.string.tactus_chip_sum, inPrint(sum.text))
         is Value -> when (name) {
             "date" -> res.getString(R.string.tactus_chip_date) + shifted(res) + example()
             "time" -> res.getString(R.string.tactus_chip_time) + example()
@@ -55,6 +55,11 @@ sealed class Chip(val start: Int, val end: Int) {
 
     private companion object {
         const val LONGEST = 40
+
+        /** An operator with something to work on before it, which the sign of a number does not have. */
+        val BETWEEN_TWO = Regex("(?<=[^ (+−×÷]) *([+−×÷]) *")
+
+        fun inPrint(sum: String) = sum.replace('*', '×').replace('/', '÷').replace('-', '−').replace(BETWEEN_TWO, " $1 ")
     }
 }
 

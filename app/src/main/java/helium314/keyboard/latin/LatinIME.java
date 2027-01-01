@@ -519,6 +519,7 @@ public class LatinIME extends InputMethodService implements
         mDisplayContext = KtxKt.getDisplayContext(this);
         KeyboardSwitcher.init(this);
         super.onCreate();
+        getWindow().setTitle(getString(R.string.english_ime_name)); // Tactus: what a screen reader calls it
 
         loadSettings();
         mClipboardHistoryManager.onCreate();
@@ -686,6 +687,14 @@ public class LatinIME extends InputMethodService implements
         super.onConfigurationChanged(conf);
     }
 
+    // Tactus: the keyboard speaks the language chosen for the app, not only its settings do
+    private final AppLanguage mAppLanguage = new AppLanguage();
+
+    @Override
+    public Resources getResources() {
+        return mAppLanguage.resources(this, super.getResources());
+    }
+
     @Override
     public void onInitializeInterface() {
         mDisplayContext = KtxKt.getDisplayContext(this);
@@ -820,6 +829,7 @@ public class LatinIME extends InputMethodService implements
         boolean inputTypeChanged = !currentSettingsValues.isSameInputType(editorInfo);
         boolean isDifferentTextField = !restarting || inputTypeChanged;
 
+        mAppLanguage.refresh(this); // Tactus
         // we want to reload the settings before calling updateKeyboardTheme, because updateKeyboardTheme reads SettingsValues.mToolbarMode
         if (isDifferentTextField || !currentSettingsValues.hasSameOrientation(getResources().getConfiguration())) {
             loadSettings();

@@ -43,6 +43,7 @@ class PlaceholderTextTest {
     @Test fun `a sum`() {
         assertEquals("{calc:Počet*250}", PlaceholderText.sum("Počet × 250", listOf("Počet")))
         assertEquals("{calc:10/4}", PlaceholderText.sum("10÷4", emptyList()))
+        assertEquals("{calc:10-4}", PlaceholderText.sum("10 − 4", emptyList()), "a real minus, as the button writes it")
         assertNull(PlaceholderText.sum("Cena*2", listOf("Počet")))
         assertNull(PlaceholderText.sum("2+", emptyList()))
         assertNull(PlaceholderText.sum("", emptyList()))

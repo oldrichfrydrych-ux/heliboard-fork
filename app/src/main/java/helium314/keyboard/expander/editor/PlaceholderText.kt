@@ -32,7 +32,7 @@ object PlaceholderText {
 
     /** [labels] are the questions that the sum can count with. */
     fun sum(text: String, labels: List<String>): String? {
-        val sum = clean(text).replace('×', '*').replace('÷', '/').replace(Regex(" *([*/+()-]) *"), "$1")
+        val sum = clean(text).replace('×', '*').replace('÷', '/').replace('−', '-').replace(Regex(" *([*/+()-]) *"), "$1")
         val result = SnippetSum.work(sum, null) { name -> if (labels.any { it.trim().equals(name, true) }) "1" else null }
         return if (result is SnippetSum.Result.Value) "{calc:$sum}" else null
     }
