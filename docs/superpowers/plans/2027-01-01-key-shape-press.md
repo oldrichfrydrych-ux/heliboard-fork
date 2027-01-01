@@ -26,11 +26,11 @@ A key in motion is drawn from its own set of four backgrounds; the resting ones 
 
 ## Tasks
 
-- [ ] **1. Token and file.** `FeedbackTokens(pressedRadiusDp: Float? = null)`, `KbTheme.feedback`,
+- [x] **1. Token and file.** `FeedbackTokens(pressedRadiusDp: Float? = null)`, `KbTheme.feedback`,
       `"feedback": {"pressedRadius": …}` in `KbThemeFile`, 0 to 64 dp, otherwise unset. Fix the `MotionTokens` KDoc.
       Tests in `KbThemeFileTest`.
-- [ ] **2. Shape.** `KeyShape.share(scale)`, `KeyShape.radiusPx(scale, restPx, pressedPx, shorterSidePx)` and
+- [x] **2. Shape.** `KeyShape.share(scale)`, `KeyShape.radiusPx(scale, restPx, pressedPx, shorterSidePx)` and
       `MovingKeyBackgrounds.of(context, colors)` with `select(key, scale)`. Tests in `KeyShapeTest`.
-- [ ] **3. Drawing.** `KeyboardView` picks the moving set for a scaled key. Tests on the real keyboard view.
-- [ ] **4. Editor.** `PressedShape` (unchanged, squarer 2 dp, rounder 24 dp), chips under Motion, texts.
-- [ ] **5. Whole suite, lint of the changed files, note in `2026-11-27-motion-design.md`.**
+- [x] **3. Drawing.** `KeyboardView` picks the moving set for a scaled key. Tests on the real keyboard view.
+- [x] **4. Editor.** `PressedShape` (unchanged, squarer 2 dp, rounder 24 dp), chips under Motion, texts.
+- [x] **5. Whole suite, lint of the changed files, note in `2026-11-27-motion-design.md`.**

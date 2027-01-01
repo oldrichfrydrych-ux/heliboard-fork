@@ -181,7 +181,8 @@ class KeyShapeDrawingTest {
         for (scale in listOf(0.89f, 0.92f, 0.96f, 0.99f, 1.02f)) {
             frame(scale)
             val picture = view.paint()
-            assertEquals(scale < 0.9f, view.cornerIsPainted(key, picture), "the key itself at $scale")
+            // the corner empties between 0.92 (a radius of 5.3 dp) and 0.96 (8.7 dp)
+            assertEquals(scale < 0.94f, view.cornerIsPainted(key, picture), "the key itself at $scale")
             view.invalidateAllKeys()
             val whole = view.paint()
             for (other in listOf('s'.code, 'p'.code))

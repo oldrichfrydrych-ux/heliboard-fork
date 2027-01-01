@@ -1,8 +1,8 @@
 # E1 · Změna tvaru klávesy při stisku, návrh
 
-Datum: 1. 1. 2027 · stav: **čeká na Oldovo schválení** · zadání: `2027-01-01-expressive-elements-assignment.md`, kapitola 5
+Datum: 1. 1. 2027 · stav: **schváleno Oldou 1. 1. 2027, postaveno, na telefonu nezkoušeno** · zadání: `2027-01-01-expressive-elements-assignment.md`, kapitola 5
 
-Vychází ze čtení kódu na `d8de2b07`. Nic z toho zatím neběželo.
+Vychází ze čtení kódu na `d8de2b07`.
 
 ## Záměr
 
