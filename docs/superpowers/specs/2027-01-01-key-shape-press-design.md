@@ -1,6 +1,6 @@
 # E1 · Změna tvaru klávesy při stisku, návrh
 
-Datum: 1. 1. 2027 · stav: **schváleno Oldou 1. 1. 2027, postaveno, na telefonu nezkoušeno** · zadání: `2027-01-01-expressive-elements-assignment.md`, kapitola 5
+Datum: 1. 1. 2027 · stav: **schváleno Oldou 1. 1. 2027, postaveno, plynulost na telefonu zatím nezměřená** · zadání: `2027-01-01-expressive-elements-assignment.md`, kapitola 5
 
 Vychází ze čtení kódu na `d8de2b07`.
 
@@ -18,6 +18,8 @@ V editoru motivu v části Pohyb přibude volba **Tvar při stisku** (U1):
 | Beze změny (výchozí) | žádné | jako dnes |
 | Zhranatí | 2 dp | rohy se zaostří |
 | Zakulatí | 24 dp | z klávesy je pilulka; kreslení zaoblení zastaví na polovině kratší strany |
+
+**Olda si 1. 1. 2027 vybral Zakulatí.** Výchozí stav se tím nemění, E6 z toho vyjde u nových motivů.
 
 Dodané motivy volbu nedostanou, nastaví ji až E6. Na zkoušku si ji Olda zapne ve svém motivu.
 
