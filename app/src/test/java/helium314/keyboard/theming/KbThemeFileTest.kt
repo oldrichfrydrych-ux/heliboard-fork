@@ -120,7 +120,7 @@ class KbThemeFileTest {
     /**
      * A theme whose colours live in the "all colours" store is drawn from a different place
      * entirely — `readUserAllColors`, with `moreColors == 2` — which is how a pasted community
-     * colour theme arrives. Exporting one through the six named colours would write a generic
+     * colour theme arrives. Exporting one through the ten named colours would write a generic
      * derived palette wearing that theme's name: a file that looks valid and is wrong.
      */
     @Test fun anAllColoursThemeRoundTripsThroughItsOwnStore() {
@@ -279,6 +279,60 @@ class KbThemeFileTest {
         val colors = KeyboardTheme.readUserColors(context.prefs(), okName(specExample))
         val background = colors.firstOrNull { it.name == KeyboardTheme.COLOR_BACKGROUND }
         assertEquals(0xFFECE9F5.toInt(), background?.color)
+    }
+
+    private val allTenColours = listOf(
+        KeyboardTheme.COLOR_BACKGROUND, KeyboardTheme.COLOR_KEYS, KeyboardTheme.COLOR_FUNCTIONAL_KEYS,
+        KeyboardTheme.COLOR_SPACEBAR, KeyboardTheme.COLOR_TEXT, KeyboardTheme.COLOR_HINT_TEXT,
+        KeyboardTheme.COLOR_SUGGESTION_TEXT, KeyboardTheme.COLOR_SPACEBAR_TEXT,
+        KeyboardTheme.COLOR_ACCENT, KeyboardTheme.COLOR_GESTURE,
+    )
+
+    private fun coloursOf(name: String): Map<String, String> {
+        val stored = KeyboardTheme.readUserColors(context.prefs(), name)
+        return allTenColours.associateWith {
+            "#%08X".format(KeyboardTheme.determineUserColor(stored, context, it, false))
+        }
+    }
+
+    /** The spacebar, its text, the suggestions and the gesture trail used to be left out of the file
+     *  and derived on import, so seventeen of the twenty shipped themes came back looking different. */
+    @Test fun everyShippedThemeKeepsAllItsColoursAndTokens() {
+        ShippedThemes.resetAll(context)
+        val changed = ShippedThemes.names.mapNotNull { name ->
+            val copy = okName(KbThemeFile.encode(context, name, night = false))
+            assertEquals(ThemeStore.get(context, name), ThemeStore.get(context, copy), name)
+            val before = coloursOf(name)
+            val after = coloursOf(copy)
+            val lost = allTenColours.filter { before[it] != after[it] }
+            if (lost.isEmpty()) null else "$name: $lost"
+        }
+        assertEquals(emptyList(), changed)
+    }
+
+    /** Files written before those four colours were in the format have to keep importing as they did. */
+    @Test fun aFileWithoutTheFourLaterColoursStillDerivesThem() {
+        val colours = coloursOf(okName(specExample))
+        assertEquals("#FFFFFFFF", colours[KeyboardTheme.COLOR_SPACEBAR])
+        assertEquals("#FF5D5875", colours[KeyboardTheme.COLOR_SPACEBAR_TEXT])
+        assertEquals("#FF1F1B3A", colours[KeyboardTheme.COLOR_SUGGESTION_TEXT])
+        assertEquals("#FFCFC7FF", colours[KeyboardTheme.COLOR_GESTURE])
+    }
+
+    @Test fun aMalformedLaterColourIsRefusedWithNothingWritten() {
+        val before = context.prefs().all
+        listOf(
+            """{"schema":1,"accent":"#CFC7FF","surfaces":{"spacebar":"red"}}""",
+            """{"schema":1,"accent":"#CFC7FF","text":{"spacebar":"red"}}""",
+            """{"schema":1,"accent":"#CFC7FF","text":{"suggestion":"red"}}""",
+            """{"schema":1,"accent":"#CFC7FF","gesture":"red"}""",
+        ).forEach { failure(it) }
+        assertEquals(before, context.prefs().all)
+    }
+
+    @Test fun aFileWithOnlyAGestureColourIsATheme() {
+        val colours = coloursOf(okName("""{"schema":1,"gesture":"#6B5CE7"}"""))
+        assertEquals("#FF6B5CE7", colours[KeyboardTheme.COLOR_GESTURE])
     }
 
     /**

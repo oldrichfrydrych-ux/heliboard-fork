@@ -58,10 +58,16 @@ object KbThemeFile {
         val background: String? = null,
         val key: String? = null,
         val functionalKey: String? = null,
+        val spacebar: String? = null,
     )
 
     @Serializable
-    private data class TextColors(val keyLabel: String? = null, val hint: String? = null)
+    private data class TextColors(
+        val keyLabel: String? = null,
+        val hint: String? = null,
+        val suggestion: String? = null,
+        val spacebar: String? = null,
+    )
 
     /**
      * Every token the theme editor can set.
@@ -106,11 +112,12 @@ object KbThemeFile {
         val name: String? = null,
         val mode: String? = null,
         /** Upstream's own per-theme setting. 2 means the colours live in the all-colours store,
-         *  and then [allColors] carries them instead of the six named ones. */
+         *  and then [allColors] carries them instead of the ten named ones. */
         val moreColors: Int? = null,
         val surfaces: Surfaces = Surfaces(),
         val text: TextColors = TextColors(),
         val accent: String? = null,
+        val gesture: String? = null,
         val allColors: Map<String, Int> = emptyMap(),
         val shape: Shape = Shape(),
         val typography: Typography = Typography(),
@@ -164,7 +171,7 @@ object KbThemeFile {
         val bundle = ThemeStore.get(context, themeName) ?: KbTheme()
 
         // Upstream draws a moreColors == 2 theme from a different store entirely, so exporting it
-        // through the six named colours would write a derived palette wearing this theme's name.
+        // through the ten named colours would write a derived palette wearing this theme's name.
         val allColors = if (moreColors == 2) {
             KeyboardTheme.readUserAllColors(prefs, themeName, null).entries.associate { it.key.name to it.value }
         } else {
@@ -190,12 +197,16 @@ object KbThemeFile {
                     background = hex(KeyboardTheme.COLOR_BACKGROUND),
                     key = hex(KeyboardTheme.COLOR_KEYS),
                     functionalKey = hex(KeyboardTheme.COLOR_FUNCTIONAL_KEYS),
+                    spacebar = hex(KeyboardTheme.COLOR_SPACEBAR),
                 ),
                 text = TextColors(
                     keyLabel = hex(KeyboardTheme.COLOR_TEXT),
                     hint = hex(KeyboardTheme.COLOR_HINT_TEXT),
+                    suggestion = hex(KeyboardTheme.COLOR_SUGGESTION_TEXT),
+                    spacebar = hex(KeyboardTheme.COLOR_SPACEBAR_TEXT),
                 ),
                 accent = hex(KeyboardTheme.COLOR_ACCENT),
+                gesture = hex(KeyboardTheme.COLOR_GESTURE),
                 allColors = allColors,
                 shape = Shape(
                     keyRadius = bundle.shape.keyRadiusDp,
@@ -283,7 +294,7 @@ object KbThemeFile {
 
     /** Whether the document contains a theme at all, rather than merely carrying `schema: 1`. */
     private fun Doc.hasPayload(): Boolean =
-        surfaces != Surfaces() || text != TextColors() || accent != null ||
+        surfaces != Surfaces() || text != TextColors() || accent != null || gesture != null ||
             allColors.isNotEmpty() || shape != Shape() || typography != Typography() ||
             background != Background() || motion != MotionSection()
 
@@ -314,11 +325,12 @@ object KbThemeFile {
     )
 
     /**
-     * The ten colours upstream stores per theme name, from the six the file carries.
+     * The ten colours upstream stores per theme name.
      *
-     * The remaining four are derived exactly as the shipped presets derive them — the spacebar
-     * matches the keys, suggestion text matches the label, spacebar text matches the hint, and the
-     * gesture trail takes the accent — so an imported theme is as complete as a seeded one.
+     * Files written before the format carried all ten have only six. The other four are then
+     * derived exactly as the shipped presets derive them — the spacebar matches the keys,
+     * suggestion text matches the label, spacebar text matches the hint, and the gesture trail
+     * takes the accent — so an imported theme is as complete as a seeded one.
      * Throws if a colour string is not a colour, which the caller turns into a refusal.
      */
     private fun colorsOf(doc: Doc): List<ColorSetting> {
@@ -328,17 +340,21 @@ object KbThemeFile {
         val label = doc.text.keyLabel?.asColor()
         val hint = doc.text.hint?.asColor()
         val accent = doc.accent?.asColor()
+        val spacebar = doc.surfaces.spacebar?.asColor() ?: key
+        val suggestion = doc.text.suggestion?.asColor() ?: label
+        val spacebarText = doc.text.spacebar?.asColor() ?: hint
+        val gesture = doc.gesture?.asColor() ?: accent
         return listOfNotNull(
             background?.let { ColorSetting(KeyboardTheme.COLOR_BACKGROUND, false, it) },
             key?.let { ColorSetting(KeyboardTheme.COLOR_KEYS, false, it) },
             functional?.let { ColorSetting(KeyboardTheme.COLOR_FUNCTIONAL_KEYS, false, it) },
-            key?.let { ColorSetting(KeyboardTheme.COLOR_SPACEBAR, false, it) },
+            spacebar?.let { ColorSetting(KeyboardTheme.COLOR_SPACEBAR, false, it) },
             label?.let { ColorSetting(KeyboardTheme.COLOR_TEXT, false, it) },
             hint?.let { ColorSetting(KeyboardTheme.COLOR_HINT_TEXT, false, it) },
-            label?.let { ColorSetting(KeyboardTheme.COLOR_SUGGESTION_TEXT, false, it) },
-            hint?.let { ColorSetting(KeyboardTheme.COLOR_SPACEBAR_TEXT, false, it) },
+            suggestion?.let { ColorSetting(KeyboardTheme.COLOR_SUGGESTION_TEXT, false, it) },
+            spacebarText?.let { ColorSetting(KeyboardTheme.COLOR_SPACEBAR_TEXT, false, it) },
             accent?.let { ColorSetting(KeyboardTheme.COLOR_ACCENT, false, it) },
-            accent?.let { ColorSetting(KeyboardTheme.COLOR_GESTURE, false, it) },
+            gesture?.let { ColorSetting(KeyboardTheme.COLOR_GESTURE, false, it) },
         )
     }
 }
