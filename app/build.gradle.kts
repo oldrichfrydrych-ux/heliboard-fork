@@ -1,3 +1,6 @@
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import com.android.build.api.variant.ApplicationVariant
 
 plugins {
@@ -83,15 +86,26 @@ val droppedDictionaries: List<String> = file("src/main/assets/dicts")
 // 29d786b9, 2026-12-14 15:00:41 +0100 -- the merge that shipped 4301.
 val VERSION_CODE_ANCHOR_EPOCH = 1_797_256_841L
 val VERSION_CODE_FLOOR = 4301
-val tactusVersionCode = VERSION_CODE_FLOOR + (runCatching {
+val commitEpoch: Long? = runCatching {
     providers.exec {
         commandLine("git", "log", "-1", "--format=%ct", "HEAD")
         isIgnoreExitValue = true
     }.standardOutput.asText.get().trim().toLongOrNull()
 }.getOrNull()
+val tactusVersionCode = VERSION_CODE_FLOOR + (commitEpoch
     // Clamped because a checkout older than the anchor would otherwise go negative.
     ?.let { ((it - VERSION_CODE_ANCHOR_EPOCH) / 60).coerceAtLeast(0L).toInt() }
     ?: 0)
+
+/**
+ * The `versionName`: upstream's, and then the same moment the `versionCode` counts to, in UTC.
+ *
+ * Upstream's name alone stood in the About screen and in the name of every APK, and more than a
+ * dozen releases of this fork were all "4.3-beta2". Nobody could say which one a phone had.
+ */
+val tactusVersionName = "4.3-beta2" + commitEpoch?.let {
+    DateTimeFormatter.ofPattern("-yyyyMMdd.HHmm").format(Instant.ofEpochSecond(it).atOffset(ZoneOffset.UTC))
+}.orEmpty()
 
 android {
     compileSdk = 37
@@ -106,7 +120,7 @@ android {
         minSdk = 24
         targetSdk = 37
         versionCode = tactusVersionCode
-        versionName = "4.3-beta2"
+        versionName = tactusVersionName
         ndk {
             abiFilters.clear()
             abiFilters.addAll(if (buildsEveryAbi) ALL_ABIS else listOf("arm64-v8a"))

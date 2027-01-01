@@ -4,6 +4,7 @@ package helium314.keyboard.expander.form
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.inputmethod.EditorInfo
+import helium314.keyboard.backup.replaceText
 import helium314.keyboard.compat.isDeviceLocked
 import helium314.keyboard.expander.Snippet
 import helium314.keyboard.latin.LatinIME
@@ -116,7 +117,7 @@ object LastValues {
         val file = file(context)
         writer.execute {
             runCatching {
-                if (after.isEmpty()) file.delete() else file.writeText(Json.encodeToString(after))
+                if (after.isEmpty()) file.delete() else file.replaceText(Json.encodeToString(after))
             }.onFailure { Log.e(TAG, "could not write $FILE_NAME: ${it.javaClass.simpleName}") }
         }
     }

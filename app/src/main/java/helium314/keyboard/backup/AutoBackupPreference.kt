@@ -2,7 +2,9 @@
 package helium314.keyboard.backup
 
 import android.content.Intent
+import android.net.Uri
 import android.text.format.DateUtils
+import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -29,18 +31,8 @@ fun AutoBackupPreference(setting: Setting) {
     var lastSuccess by remember { mutableLongStateOf(AutoBackup.lastSuccess(ctx)) }
     val error = AutoBackup.lastError(ctx)
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        // Without this the grant dies with the activity, and the job would find the folder gone at
-        // the first backup after a restart -- which is exactly the failure nobody would notice.
-        runCatching {
-            ctx.contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-            )
-        }
-        AutoBackup.setFolder(ctx, uri)
-        folder = uri
+    val picker = backupFolderPicker {
+        folder = it
         lastSuccess = AutoBackup.lastSuccess(ctx)
     }
 
@@ -59,4 +51,25 @@ fun AutoBackupPreference(setting: Setting) {
         description = summary + "\n" + stringResource(R.string.auto_backup_contents),
         onClick = { picker.launch(folder) },
     )
+}
+
+/** Asks for the folder and starts backing up into it. */
+@Composable
+fun backupFolderPicker(onPicked: (Uri) -> Unit): ManagedActivityResultLauncher<Uri?, Uri?> {
+    val ctx = LocalContext.current
+    return rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        // Without this the grant dies with the activity, and the job would find the folder gone at
+        // the first backup after a restart -- which is exactly the failure nobody would notice.
+        runCatching {
+            ctx.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
+        AutoBackup.setFolder(ctx, uri)
+        // Now rather than at the next change, or what is there today waits for a day it is edited.
+        AutoBackup.schedule(ctx)
+        onPicked(uri)
+    }
 }

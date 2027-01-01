@@ -259,7 +259,7 @@ private fun suggestedName(): String {
  * Deletes the file at [uri] if there is nothing in it, so that no empty file is left looking like a
  * backup. One with something in it may be an older backup, picked to be written over, and stays.
  */
-private fun deleteIfEmpty(ctx: Context, uri: Uri) {
+internal fun deleteIfEmpty(ctx: Context, uri: Uri) {
     runCatching {
         val size = ctx.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }
         if (size == 0L) DocumentsContract.deleteDocument(ctx.contentResolver, uri)

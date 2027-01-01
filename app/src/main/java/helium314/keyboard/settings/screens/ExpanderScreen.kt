@@ -50,6 +50,7 @@ import helium314.keyboard.expander.SnippetStore
 import helium314.keyboard.expander.settings.SnippetAppsField
 import helium314.keyboard.expander.settings.SnippetFormProblems
 import helium314.keyboard.expander.settings.SnippetRow
+import helium314.keyboard.expander.settings.SnippetsNotBackedUp
 import helium314.keyboard.expander.settings.UnreadableSnippets
 import helium314.keyboard.expander.form.LastValues
 import helium314.keyboard.expander.io.EspansoImport
@@ -224,6 +225,7 @@ fun ExpanderScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                if (snippets.isNotEmpty()) SnippetsNotBackedUp()
                 Text(
                     stringResource(R.string.expander_backup_note),
                     style = MaterialTheme.typography.bodySmall,

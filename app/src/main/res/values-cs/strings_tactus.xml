@@ -51,5 +51,10 @@
     <string name="tactus_snippets_start_again_question">Začít znovu bez úryvků?</string>
     <string name="tactus_snippets_start_again_message">Úryvky zase půjde přidávat a importovat. Text, který nejde přečíst, už tady nabízený nebude, takže jestli z něj chcete něco zachránit, uložte ho nejdřív do souboru.</string>
 
+    <string name="tactus_category_backup">Zálohování</string>
+    <string name="tactus_backup_written">Záloha je zapsaná.</string>
+    <string name="tactus_snippets_no_backup">Automatické zálohování je vypnuté. Když o telefon přijdete, můžou s ním zmizet i úryvky.</string>
+    <string name="tactus_backup_choose_folder">Vybrat složku pro zálohy</string>
+
     <string name="send_text_too_long">Text je na odeslání moc dlouhý</string>
 </resources>

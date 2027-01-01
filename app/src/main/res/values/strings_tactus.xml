@@ -57,6 +57,12 @@
     <string name="tactus_snippets_start_again_question">Start again with no snippets?</string>
     <string name="tactus_snippets_start_again_message">You will be able to add and import snippets again. The text that can\'t be read will no longer be offered here, so save it to a file first if you want to rescue something from it.</string>
 
+    <!-- The backups on the Advanced screen, and on the snippets screen when there are none. -->
+    <string name="tactus_category_backup">Backup</string>
+    <string name="tactus_backup_written">The backup is written.</string>
+    <string name="tactus_snippets_no_backup">The automatic backup is off. If you lose the phone, your snippets may be gone with it.</string>
+    <string name="tactus_backup_choose_folder">Choose a folder for backups</string>
+
     <!-- A long press of Enter sends the text of the field to another app -->
     <string name="send_text_too_long">The text is too long to send</string>
 </resources>

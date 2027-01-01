@@ -2,6 +2,7 @@
 package helium314.keyboard.stats
 
 import android.content.Context
+import helium314.keyboard.backup.replaceText
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.Log
 import kotlinx.serialization.Serializable
@@ -113,21 +114,14 @@ object TypingStatsStore {
      * of the only code that can grow the file, and cannot silently stop applying because nobody ran
      * the pass.
      *
-     * Through a temporary file and a rename, as the swipe index does: a process killed half-way
-     * through a direct write leaves JSON that reads as empty, and the next write makes that final.
+     * The file is replaced whole, see [replaceText].
      */
     @Synchronized
     fun record(context: Context, delta: DayCounts) {
         if (delta.isEmpty) return
         runCatching {
             val updated = pruned(merged(read(context), delta), today())
-            val file = file(context)
-            val temp = File(file.parentFile, file.name + ".tmp")
-            temp.writeText(encode(updated))
-            if (!temp.renameTo(file)) {
-                temp.copyTo(file, overwrite = true)
-                temp.delete()
-            }
+            file(context).replaceText(encode(updated))
         }.onFailure { Log.w(TAG, "could not write the typing statistics", it) }
     }
 

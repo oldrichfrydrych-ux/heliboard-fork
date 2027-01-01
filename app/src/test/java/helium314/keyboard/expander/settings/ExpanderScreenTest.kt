@@ -2,6 +2,7 @@
 package helium314.keyboard.expander.settings
 
 import android.content.Context
+import android.net.Uri
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -16,6 +17,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.core.content.edit
 import androidx.core.view.children
 import androidx.test.core.app.ApplicationProvider
+import helium314.keyboard.backup.AutoBackup
 import helium314.keyboard.expander.Snippet
 import helium314.keyboard.expander.SnippetStore
 import helium314.keyboard.latin.R
@@ -79,6 +81,26 @@ class ExpanderScreenTest {
         assertFalse(SnippetStore.isUnreadable(context))
         assertFalse(context.getString(R.string.expander_unreadable_warning) in texts())
         assertEquals(emptyList(), SnippetStore.getAll(context))
+    }
+
+    @Test fun `that nothing backs the snippets up is said where they are`() {
+        show()
+        assertFalse(context.getString(R.string.tactus_snippets_no_backup) in texts(), "there is nothing to lose yet")
+        SnippetStore.upsert(context, null, Snippet(";dk", "Thank you"))
+        show()
+        assertTrue(context.getString(R.string.tactus_snippets_no_backup) in texts(), "${texts()}")
+        assertTrue(context.getString(R.string.tactus_backup_choose_folder) in texts(), "${texts()}")
+    }
+
+    @Test fun `a backup that works is not mentioned and one that fails is`() {
+        SnippetStore.upsert(context, null, Snippet(";dk", "Thank you"))
+        AutoBackup.setFolder(context, Uri.parse("content://folder"))
+        show()
+        assertFalse(context.getString(R.string.tactus_backup_choose_folder) in texts())
+        AutoBackup.recordError(context, "the folder is gone")
+        show()
+        assertTrue(context.getString(R.string.auto_backup_failed, "the folder is gone") in texts(), "${texts()}")
+        assertTrue(context.getString(R.string.tactus_backup_choose_folder) in texts())
     }
 
     private fun unreadable() =
