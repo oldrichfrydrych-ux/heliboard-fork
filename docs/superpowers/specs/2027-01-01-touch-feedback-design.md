@@ -14,6 +14,8 @@ větví a vlastním pull requestem. Technické pasti ze zadání platí a tady s
   zůstalo nad 4,5 : 1; vyšší hodnota se při kreslení sníží.
 - Rozsvícení `EFFECTS_FAST`, zhasnutí `EFFECTS_DEFAULT`. Světlo prst nenásleduje.
 - První klávesa tahu se na okamžik rozsvítí a po rozpoznání tahu zhasne (U2).
+- **Bublina s písmenem.** Je ve výchozím stavu zapnutá, hranatá a zakrývá celou stisknutou klávesu, takže by zakulacení
+  ani světlo nebylo vidět. V motivech se zaobleným stylem je to pilulka, která končí nad klávesou. Jinde beze změny.
 
 ## E3 · Natažení mezerníku a mazání
 
