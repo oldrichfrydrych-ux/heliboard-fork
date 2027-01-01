@@ -109,7 +109,7 @@ object KbThemeFile {
 
     /** [pressedRadius] is in dp, like [Shape.keyRadius]. */
     @Serializable
-    private data class Feedback(val pressedRadius: Float? = null)
+    private data class Feedback(val pressedRadius: Float? = null, val lightStrength: Float? = null)
 
     @Serializable
     private data class Doc(
@@ -238,7 +238,10 @@ object KbThemeFile {
                     profile = bundle.motion.profile,
                     duration = bundle.motion.durationMultiplier,
                 ),
-                feedback = Feedback(pressedRadius = bundle.feedback.pressedRadiusDp),
+                feedback = Feedback(
+                    pressedRadius = bundle.feedback.pressedRadiusDp,
+                    lightStrength = bundle.feedback.lightStrength,
+                ),
             )
         )
     }
@@ -333,6 +336,7 @@ object KbThemeFile {
         ),
         feedback = FeedbackTokens(
             pressedRadiusDp = doc.feedback.pressedRadius.inRange(PLAUSIBLE_RADIUS_DP),
+            lightStrength = doc.feedback.lightStrength.inRange(0f..1f),
         ),
     )
 

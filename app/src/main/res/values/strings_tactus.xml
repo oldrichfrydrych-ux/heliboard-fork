@@ -184,4 +184,6 @@
     <string name="theming_pressed_shape_squarer">Squarer</string>
     <string name="theming_pressed_shape_rounder">Rounder</string>
     <string name="theming_pressed_shape_needs_radius">Set the key corner radius first</string>
+    <string name="theming_touch_light">Light under the finger</string>
+    <string name="theming_touch_light_off">Off</string>
 </resources>

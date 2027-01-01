@@ -360,9 +360,10 @@ class KbThemeFileTest {
 
     /** The shape a key takes while pressed (E1). */
     @Test fun thePressedShapeSurvivesTheRoundTrip() {
-        ThemeStore.put(context, "pressed", KbTheme(feedback = FeedbackTokens(pressedRadiusDp = 2f)))
+        ThemeStore.put(context, "pressed", KbTheme(feedback = FeedbackTokens(pressedRadiusDp = 2f, lightStrength = 0.3f)))
         val name = okName(KbThemeFile.encode(context, "pressed", night = false))
         assertEquals(2f, ThemeStore.get(context, name)?.feedback?.pressedRadiusDp)
+        assertEquals(0.3f, ThemeStore.get(context, name)?.feedback?.lightStrength)
     }
 
     @Test fun aThemeWithoutAPressedShapeStaysWithoutOne() {
@@ -372,8 +373,9 @@ class KbThemeFileTest {
     }
 
     @Test fun anImplausiblePressedShapeIsUnset() {
-        val name = okName("""{"schema":1,"accent":"#CFC7FF","feedback":{"pressedRadius":900}}""")
+        val name = okName("""{"schema":1,"accent":"#CFC7FF","feedback":{"pressedRadius":900,"lightStrength":3}}""")
         assertNull(ThemeStore.get(context, name)?.feedback?.pressedRadiusDp)
+        assertNull(ThemeStore.get(context, name)?.feedback?.lightStrength)
     }
 
     @Test fun aFileWithOnlyAPressedShapeIsATheme() {

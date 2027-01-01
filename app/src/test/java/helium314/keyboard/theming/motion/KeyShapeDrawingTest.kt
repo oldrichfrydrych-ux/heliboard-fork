@@ -90,7 +90,7 @@ class KeyShapeDrawingTest {
 
     private fun MainKeyboardView.touch(key: Key) {
         onKeyPressed(key, false)
-        onPrimaryKeyPressed(key)
+        onPrimaryKeyPressed(key, key.drawX, key.y)
     }
 
     private fun MainKeyboardView.lift(key: Key) {
@@ -196,7 +196,7 @@ class KeyShapeDrawingTest {
     @Test fun `a new keyboard in the middle of a press starts at rest`() {
         val view = keyboardWith(squarer)
         val before = view.paint()
-        view.onPrimaryKeyPressed(view.key(a))
+        view.key(a).let { view.onPrimaryKeyPressed(it, it.drawX, it.y) }
         idle(500)
         view.setKeyboard(view.keyboard!!)
         assertTrue(before.sameAs(view.paint()))
@@ -225,5 +225,50 @@ class KeyShapeDrawingTest {
         }
         assertTrue(pressed(theme(rest = null, pressed = null), true).sameAs(pressed(theme(rest = null, pressed = 24f), true)))
         assertTrue(pressed(theme(pressed = null), false).sameAs(pressed(theme(pressed = 24f), false)))
+    }
+
+    private fun lit(strength: Float?) = KbTheme(
+        shape = ShapeTokens(keyRadiusDp = 12f),
+        feedback = FeedbackTokens(lightStrength = strength),
+    )
+
+    /** How far apart the two pictures are at a place inside [key], given as shares of its size. */
+    private fun MainKeyboardView.change(key: Key, before: Bitmap, after: Bitmap, atX: Float, atY: Float): Int {
+        val x = (key.drawX + paddingLeft + key.drawWidth * atX).toInt()
+        val y = (key.y + paddingTop + key.height * atY).toInt()
+        val (p, q) = before.getPixel(x, y) to after.getPixel(x, y)
+        return listOf<(Int) -> Int>(Color::red, Color::green, Color::blue).sumOf { kotlin.math.abs(it(p) - it(q)) }
+    }
+
+    @Test fun `the light is where the finger is and only on its key`() {
+        fun pressed(strength: Float?): Bitmap {
+            val view = keyboardWith(lit(strength))
+            val key = view.key(space)
+            view.onPrimaryKeyPressed(key, key.drawX + key.drawWidth / 5, key.y + key.height / 2)
+            idle(500)
+            return view.paint()
+        }
+        val dark = pressed(null)
+        val light = pressed(0.5f)
+        val view = switcher.mainKeyboardView!!
+        val key = view.key(space)
+        assertTrue(view.change(key, dark, light, 0.2f, 0.5f) > 30, "no light under the finger")
+        assertEquals(0, view.change(key, dark, light, 0.85f, 0.5f), "the far end is lit too")
+        assertEquals(0, view.change(view.key('b'.code), dark, light, 0.3f, 0.9f), "the key above is lit")
+        view.lift(key)
+        idle(3000)
+        assertEquals(0f, view.keyMotion.runningCount.toFloat())
+    }
+
+    @Test fun `the light goes out without a trace`() {
+        val view = keyboardWith(lit(0.5f))
+        val before = view.paint()
+        val key = view.key(a)
+        view.touch(key)
+        idle(500)
+        assertFalse(before.sameAs(view.paint()))
+        view.lift(key)
+        idle(3000)
+        assertTrue(before.sameAs(view.paint()))
     }
 }

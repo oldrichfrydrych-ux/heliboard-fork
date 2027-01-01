@@ -33,8 +33,10 @@ public interface DrawingProxy {
      * also fires for every other shift key and for alt-code siblings. Not called during gesture
      * typing, where the trail is the feedback.
      * @param key the {@link Key} under the pointer.
+     * @param x where the pointer is, in the coordinates of the keyboard
+     * @param y where the pointer is, in the coordinates of the keyboard
      */
-    void onPrimaryKeyPressed(@NonNull Key key);
+    void onPrimaryKeyPressed(@NonNull Key key, int x, int y);
 
     /** The counterpart of {@link #onPrimaryKeyPressed}. */
     void onPrimaryKeyReleased(@NonNull Key key);

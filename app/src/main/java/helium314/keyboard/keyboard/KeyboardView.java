@@ -41,10 +41,10 @@ import helium314.keyboard.latin.suggestions.MoreSuggestions;
 import helium314.keyboard.latin.suggestions.MoreSuggestionsView;
 import helium314.keyboard.latin.utils.TypefaceUtils;
 import helium314.keyboard.theming.ThemeResolver;
+import helium314.keyboard.theming.motion.KeyEffects;
 import helium314.keyboard.theming.motion.KeyMotion;
 import helium314.keyboard.theming.motion.MotionSpec;
 import helium314.keyboard.theming.motion.MotionSprings;
-import helium314.keyboard.theming.motion.MovingKeyBackgrounds;
 
 import java.util.HashSet;
 
@@ -84,9 +84,9 @@ public class KeyboardView extends View {
      *  keyboard and an open accent panel would collide in a shared map. */
     private final KeyMotion mKeyMotion =
             new KeyMotion(MotionSprings.INSTANCE.getRealDriver(), this::invalidateKeyForMotion);
-    /** What keys in motion are drawn with when the theme changes their shape, null when it does not. */
+    /** What keys do under the finger beyond shrinking, null everywhere but on the main keyboard. */
     @Nullable
-    private final MovingKeyBackgrounds mMovingKeyBackgrounds;
+    private final KeyEffects mKeyEffects;
     /** Fraction of a key's size to widen its dirty rect by while a press spring runs, covering the
      *  release overshoot past full size. */
     private static final float MOTION_OVERSHOOT_RATIO = 0.02f;
@@ -145,8 +145,8 @@ public class KeyboardView extends View {
         else
             mActionKeyBackground = mColors.selectAndColorDrawable(keyboardViewAttr, ColorType.ACTION_KEY_BACKGROUND);
 
-        mMovingKeyBackgrounds = this instanceof MainKeyboardView
-                ? MovingKeyBackgrounds.Companion.of(context, mColors) : null;
+        mKeyEffects = this instanceof MainKeyboardView
+                ? new KeyEffects(context, mColors, this::invalidateKeyForMotion) : null;
 
         mSpacebarIconWidthRatio = keyboardViewAttr.getFloat(
                 R.styleable.KeyboardView_spacebarIconWidthRatio, 1.0f);
@@ -226,6 +226,7 @@ public class KeyboardView extends View {
         mKeyDrawParams.mTypeface = ThemeResolver.INSTANCE.labelTypeface(mKeyDrawParams.mTypeface, mLabelBold);
         mKeyMotion.clear(); // the old keyboard's keys are gone; nothing may still be springing
         mKeyMotion.setMotion(MotionSpec.INSTANCE.of(getContext()));
+        if (mKeyEffects != null) mKeyEffects.setMotion(mKeyMotion.getMotion());
     }
 
     /** The motion state of this view's keys, for subclasses that drive it from their own press
@@ -233,6 +234,11 @@ public class KeyboardView extends View {
     @NonNull
     protected KeyMotion getKeyMotion() {
         return mKeyMotion;
+    }
+
+    @Nullable
+    protected KeyEffects getKeyEffects() {
+        return mKeyEffects;
     }
 
     /**
@@ -423,11 +429,11 @@ public class KeyboardView extends View {
         params.mAnimAlpha = Constants.Color.ALPHA_OPAQUE;
 
         if (!key.isSpacer()) {
-            final Drawable background = mMovingKeyBackgrounds != null && motionScale != 1.0f
-                    ? mMovingKeyBackgrounds.select(key, motionScale)
-                    : key.selectBackgroundDrawable(
-                            mKeyBackground, mFunctionalKeyBackground, mSpacebarBackground, mActionKeyBackground);
+            Drawable background = key.selectBackgroundDrawable(
+                    mKeyBackground, mFunctionalKeyBackground, mSpacebarBackground, mActionKeyBackground);
+            if (mKeyEffects != null) background = mKeyEffects.background(key, motionScale, background);
             onDrawKeyBackground(key, canvas, background);
+            if (mKeyEffects != null) mKeyEffects.drawOver(canvas, key, motionScale, background);
         }
         onDrawKeyTopVisuals(key, canvas, paint, params);
 
@@ -732,6 +738,7 @@ public class KeyboardView extends View {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         mKeyMotion.clear();
+        if (mKeyEffects != null) mKeyEffects.clear();
         freeOffscreenBuffer();
     }
 

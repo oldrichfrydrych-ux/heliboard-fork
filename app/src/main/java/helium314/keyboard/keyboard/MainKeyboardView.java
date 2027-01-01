@@ -389,16 +389,18 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         }
     }
 
-    // Implements {@link DrawingProxy#onPrimaryKeyPressed(Key)}.
+    // Implements {@link DrawingProxy#onPrimaryKeyPressed(Key,int,int)}.
     @Override
-    public void onPrimaryKeyPressed(@NonNull final Key key) {
+    public void onPrimaryKeyPressed(@NonNull final Key key, final int x, final int y) {
         getKeyMotion().press(key);
+        getKeyEffects().press(key, x, y);
     }
 
     // Implements {@link DrawingProxy#onPrimaryKeyReleased(Key)}.
     @Override
     public void onPrimaryKeyReleased(@NonNull final Key key) {
         getKeyMotion().release(key);
+        getKeyEffects().release(key);
     }
 
     private void showKeyPreview(@NonNull final Key key) {

@@ -80,10 +80,15 @@ data class MotionTokens(
  *  [pressedRadiusDp] is the corner radius of a fully pressed key. Null means the shape does not
  *  change. It only takes effect beside [ShapeTokens.keyRadiusDp]: without it the resting radius
  *  lives in upstream's XML and is not known here. See
- *  [helium314.keyboard.theming.motion.KeyShape]. */
+ *  [helium314.keyboard.theming.motion.KeyShape].
+ *
+ *  [lightStrength], from 0 to 1, is how strong the light under the finger is where it is strongest.
+ *  Null means there is none. A strength that would make the letter unreadable is lowered when it is
+ *  drawn. See [helium314.keyboard.theming.motion.TouchLight]. */
 @Serializable
 data class FeedbackTokens(
     val pressedRadiusDp: Float? = null,
+    val lightStrength: Float? = null,
 )
 
 @Serializable

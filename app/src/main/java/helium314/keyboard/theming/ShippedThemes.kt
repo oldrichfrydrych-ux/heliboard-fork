@@ -229,7 +229,7 @@ object ShippedThemes {
                 text = 0xFF2A2325, hint = 0xFF665B5A, accent = 0xFF8E2A7E, gesture = 0xFF8E2A7E,
                 spacebar = 0xFFF3EFEB, spacebarText = 0xFF2A2325,
             ),
-            radiusDp = 14f, gapScale = 1.2f, labelBold = true,
+            radiusDp = 14f, light = 0.23f, gapScale = 1.2f, labelBold = true,
         )
         "Pebble Dark" -> expressive(
             colors(
@@ -237,7 +237,7 @@ object ShippedThemes {
                 text = 0xFFF0E9E6, hint = 0xFFB3A7A4, accent = 0xFFE58AD3, gesture = 0xFFE58AD3,
                 spacebar = 0xFF322C2D, spacebarText = 0xFFF0E9E6,
             ),
-            radiusDp = 14f, gapScale = 1.2f, labelBold = true,
+            radiusDp = 14f, light = 0.19f, gapScale = 1.2f, labelBold = true,
         )
         // Firefly -- No key tiles: black at night, lime by day.
         "Firefly" -> expressive(
@@ -246,7 +246,7 @@ object ShippedThemes {
                 text = 0xFF1C2006, hint = 0xFF4F5722, accent = 0xFF1C2006, gesture = 0xFF5E7000,
                 spacebar = 0xFFCBD98A, spacebarText = 0xFF1C2006,
             ),
-            radiusDp = 14f, labelScale = 1.06f,
+            radiusDp = 14f, light = 0.26f, labelScale = 1.06f,
         )
         "Firefly Dark" -> expressive(
             colors(
@@ -254,7 +254,7 @@ object ShippedThemes {
                 text = 0xFFF2F4E6, hint = 0xFF9DA38A, accent = 0xFFD4F04F, gesture = 0xFFD4F04F,
                 spacebar = 0xFF1A1D10, spacebarText = 0xFFF2F4E6,
             ),
-            radiusDp = 14f, labelScale = 1.06f,
+            radiusDp = 14f, light = 0.22f, labelScale = 1.06f,
         )
         // Forge -- Ink and ash; the fire is only in the gesture trail.
         "Forge" -> expressive(
@@ -263,7 +263,7 @@ object ShippedThemes {
                 text = 0xFF1A1B1F, hint = 0xFF5C5B57, accent = 0xFF1A1B1F, gesture = 0xFFB93A0C,
                 spacebar = 0xFFFFFFFF, spacebarText = 0xFF1A1B1F,
             ),
-            radiusDp = 13f, gapScale = 1.05f, labelBold = true,
+            radiusDp = 13f, light = 0.26f, gapScale = 1.05f, labelBold = true,
         )
         "Forge Dark" -> expressive(
             colors(
@@ -271,7 +271,7 @@ object ShippedThemes {
                 text = 0xFFE4E2E6, hint = 0xFFB4B3BB, accent = 0xFFECE7DC, gesture = 0xFFFF6A3D,
                 spacebar = 0xFF292A2F, spacebarText = 0xFFE4E2E6,
             ),
-            radiusDp = 13f, gapScale = 1.05f, labelBold = true,
+            radiusDp = 13f, light = 0.34f, gapScale = 1.05f, labelBold = true,
         )
         // Copper -- Copper on a powdery ground, with a lilac spacebar.
         "Copper" -> expressive(
@@ -280,7 +280,7 @@ object ShippedThemes {
                 text = 0xFF221A16, hint = 0xFF53433B, accent = 0xFF8B4A1E, gesture = 0xFF8B4A1E,
                 spacebar = 0xFFF3DAE8, spacebarText = 0xFF221A16,
             ),
-            radiusDp = 14f, gapScale = 1.15f,
+            radiusDp = 14f, light = 0.26f, gapScale = 1.15f,
         )
         "Copper Dark" -> expressive(
             colors(
@@ -288,7 +288,7 @@ object ShippedThemes {
                 text = 0xFFF1DEE4, hint = 0xFFD6C1C8, accent = 0xFFFFB68A, gesture = 0xFFFFB68A,
                 spacebar = 0xFF553F4D, spacebarText = 0xFFF1DEE4,
             ),
-            radiusDp = 14f, gapScale = 1.15f,
+            radiusDp = 14f, light = 0.11f, gapScale = 1.15f,
         )
         // Ledger -- Cool and calm, with the stricter motion.
         "Ledger" -> expressive(
@@ -328,10 +328,11 @@ object ShippedThemes {
     /**
      * A preset that is round by design: always drawn in the Rounded style with key borders, and a
      * pressed key turns into a pill. At rest no key may be rounder than about 16 dp, because a
-     * letter is a pill at 17 and the change under the finger could not be seen.
+     * letter is a pill at 17 and the change under the finger could not be seen. The [light] is eight
+     * tenths of the strongest that leaves the letter under it readable.
      */
     private fun expressive(
-        colors: List<ColorSetting>, radiusDp: Float, gapScale: Float? = null,
+        colors: List<ColorSetting>, radiusDp: Float, light: Float? = null, gapScale: Float? = null,
         labelScale: Float? = null, labelBold: Boolean? = null, profile: String = "expressive",
     ) = Preset(
         colors,
@@ -339,7 +340,7 @@ object ShippedThemes {
             shape = ShapeTokens(keyRadiusDp = radiusDp, keyGapScale = gapScale, roundedStyle = true),
             typography = TypographyTokens(labelScale = labelScale, labelBold = labelBold),
             motion = MotionTokens(profile = profile, durationMultiplier = 1.0f),
-            feedback = FeedbackTokens(pressedRadiusDp = PressedShape.ROUNDER.radiusDp),
+            feedback = FeedbackTokens(pressedRadiusDp = PressedShape.ROUNDER.radiusDp, lightStrength = light),
         ),
     )
 

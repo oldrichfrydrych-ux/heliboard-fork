@@ -299,6 +299,13 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 12.dp),
                 )
             }
+            TokenSlider(
+                label = stringResource(R.string.theming_touch_light),
+                value = theme.feedback.lightStrength ?: 0f,
+                range = 0f..0.5f,
+                enabled = radiusSupported, // the note right above says why not
+                format = { if (it < 0.01f) ctx.getString(R.string.theming_touch_light_off) else "%.0f %%".format(it * 100) },
+            ) { save(theme.copy(feedback = theme.feedback.copy(lightStrength = it.takeIf { it >= 0.01f }))) }
 
             PreferenceCategory(stringResource(R.string.theming_category_mode))
             ThemeSlots.Mode.entries.forEach { mode ->
