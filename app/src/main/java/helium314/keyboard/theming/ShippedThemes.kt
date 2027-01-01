@@ -16,16 +16,18 @@ import helium314.keyboard.keyboard.KeyboardTheme.Companion.COLOR_TEXT
 import helium314.keyboard.keyboard.ColorSetting
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.theming.motion.PressedShape
 
 /**
- * The twenty presets the fork ships, as ten light/dark pairs.
+ * The thirty presets the fork ships, as fifteen light/dark pairs.
  *
  * Mint, Caret and Depth are built from the five colours of the "Zkratka"
  * launcher icon (mint ground #DFF0EA, white key, sage ellipsis #8CC4B5, deep green #0B7A67,
  * caret amber #FFC56B). Each pair keeps those colours and only changes which one is the ground,
  * which the keys and which the accent, so the keyboard reads as the icon's own.
  *
- * The last eight -- Cobalt, Rouge, Dot and Sky -- are deliberately minimal: see [minimal].
+ * Cobalt, Rouge, Dot and Sky are deliberately minimal: see [minimal]. The last ten -- Pebble,
+ * Firefly, Forge, Copper and Ledger -- are the expressive ones: see [expressive].
  *
  * They are seeded as ordinary **user** colour themes rather than built-ins. A slot preference
  * accepts only a built-in name from `KeyboardTheme.getAvailableDefaultColors` or a user theme
@@ -45,6 +47,8 @@ object ShippedThemes {
         "Soft Lavender", "Soft Night", "Paper", "Graphite", "High Contrast Light", "AMOLED Black",
         "Mint", "Mint Dark", "Caret", "Caret Dark", "Depth", "Depth Dark",
         "Cobalt", "Cobalt Dark", "Rouge", "Rouge Dark", "Dot", "Dot Dark", "Sky", "Sky Dark",
+        "Pebble", "Pebble Dark", "Firefly", "Firefly Dark", "Forge", "Forge Dark",
+        "Copper", "Copper Dark", "Ledger", "Ledger Dark",
     )
 
     /**
@@ -216,6 +220,93 @@ object ShippedThemes {
         "Sky Dark" -> minimal(
             ground = 0xFF0D2A50, ink = 0xFFD6E6FF, hint = 0xFF8FAEDD, accent = 0xFFD6E6FF, spacebar = 0xFF1A3E6E,
         )
+        // Pebble, Firefly, Forge, Copper, Ledger -- the expressive pairs, all through [expressive]:
+        // clearly rounded, and rounder still under the finger.
+        // Pebble -- Warm stone and one saturated colour, a plum.
+        "Pebble" -> expressive(
+            colors(
+                background = 0xFFD9D3CD, keys = 0xFFF3EFEB, functional = 0xFFC7BFB7,
+                text = 0xFF2A2325, hint = 0xFF665B5A, accent = 0xFF8E2A7E, gesture = 0xFF8E2A7E,
+                spacebar = 0xFFF3EFEB, spacebarText = 0xFF2A2325,
+            ),
+            radiusDp = 14f, gapScale = 1.2f, labelBold = true,
+        )
+        "Pebble Dark" -> expressive(
+            colors(
+                background = 0xFF191617, keys = 0xFF322C2D, functional = 0xFF241F20,
+                text = 0xFFF0E9E6, hint = 0xFFB3A7A4, accent = 0xFFE58AD3, gesture = 0xFFE58AD3,
+                spacebar = 0xFF322C2D, spacebarText = 0xFFF0E9E6,
+            ),
+            radiusDp = 14f, gapScale = 1.2f, labelBold = true,
+        )
+        // Firefly -- No key tiles: black at night, lime by day.
+        "Firefly" -> expressive(
+            colors(
+                background = 0xFFDFEAA8, keys = 0xFFDFEAA8, functional = 0xFFDFEAA8,
+                text = 0xFF1C2006, hint = 0xFF4F5722, accent = 0xFF1C2006, gesture = 0xFF5E7000,
+                spacebar = 0xFFCBD98A, spacebarText = 0xFF1C2006,
+            ),
+            radiusDp = 14f, labelScale = 1.06f,
+        )
+        "Firefly Dark" -> expressive(
+            colors(
+                background = 0xFF000000, keys = 0xFF000000, functional = 0xFF000000,
+                text = 0xFFF2F4E6, hint = 0xFF9DA38A, accent = 0xFFD4F04F, gesture = 0xFFD4F04F,
+                spacebar = 0xFF1A1D10, spacebarText = 0xFFF2F4E6,
+            ),
+            radiusDp = 14f, labelScale = 1.06f,
+        )
+        // Forge -- Ink and ash; the fire is only in the gesture trail.
+        "Forge" -> expressive(
+            colors(
+                background = 0xFFE9E7E2, keys = 0xFFFFFFFF, functional = 0xFFDAD7D0,
+                text = 0xFF1A1B1F, hint = 0xFF5C5B57, accent = 0xFF1A1B1F, gesture = 0xFFB93A0C,
+                spacebar = 0xFFFFFFFF, spacebarText = 0xFF1A1B1F,
+            ),
+            radiusDp = 13f, gapScale = 1.05f, labelBold = true,
+        )
+        "Forge Dark" -> expressive(
+            colors(
+                background = 0xFF121316, keys = 0xFF292A2F, functional = 0xFF1F2024,
+                text = 0xFFE4E2E6, hint = 0xFFB4B3BB, accent = 0xFFECE7DC, gesture = 0xFFFF6A3D,
+                spacebar = 0xFF292A2F, spacebarText = 0xFFE4E2E6,
+            ),
+            radiusDp = 13f, gapScale = 1.05f, labelBold = true,
+        )
+        // Copper -- Copper on a powdery ground, with a lilac spacebar.
+        "Copper" -> expressive(
+            colors(
+                background = 0xFFF1DFD8, keys = 0xFFFFF8F6, functional = 0xFFE4CBC0,
+                text = 0xFF221A16, hint = 0xFF53433B, accent = 0xFF8B4A1E, gesture = 0xFF8B4A1E,
+                spacebar = 0xFFF3DAE8, spacebarText = 0xFF221A16,
+            ),
+            radiusDp = 14f, gapScale = 1.15f,
+        )
+        "Copper Dark" -> expressive(
+            colors(
+                background = 0xFF1A1216, keys = 0xFF32262C, functional = 0xFF261C21,
+                text = 0xFFF1DEE4, hint = 0xFFD6C1C8, accent = 0xFFFFB68A, gesture = 0xFFFFB68A,
+                spacebar = 0xFF553F4D, spacebarText = 0xFFF1DEE4,
+            ),
+            radiusDp = 14f, gapScale = 1.15f,
+        )
+        // Ledger -- Cool and calm, with the stricter motion.
+        "Ledger" -> expressive(
+            colors(
+                background = 0xFFDDE3E8, keys = 0xFFFFFFFF, functional = 0xFFCBD4DB,
+                text = 0xFF17212B, hint = 0xFF52616E, accent = 0xFF1F5A6E, gesture = 0xFF1F5A6E,
+                spacebar = 0xFFFFFFFF, spacebarText = 0xFF52616E,
+            ),
+            radiusDp = 13f, profile = "standard",
+        )
+        "Ledger Dark" -> expressive(
+            colors(
+                background = 0xFF10161B, keys = 0xFF222C34, functional = 0xFF182027,
+                text = 0xFFDDE5EB, hint = 0xFF98A8B4, accent = 0xFF7FB6C9, gesture = 0xFF7FB6C9,
+                spacebar = 0xFF222C34, spacebarText = 0xFF98A8B4,
+            ),
+            radiusDp = 13f, profile = "standard",
+        )
         else -> null
     }
 
@@ -232,6 +323,24 @@ object ShippedThemes {
             spacebar = spacebar, spacebarText = ink,
         ),
         KbTheme(shape = ShapeTokens(keyRadiusDp = 12f)),
+    )
+
+    /**
+     * A preset that is round by design: always drawn in the Rounded style with key borders, and a
+     * pressed key turns into a pill. At rest no key may be rounder than about 16 dp, because a
+     * letter is a pill at 17 and the change under the finger could not be seen.
+     */
+    private fun expressive(
+        colors: List<ColorSetting>, radiusDp: Float, gapScale: Float? = null,
+        labelScale: Float? = null, labelBold: Boolean? = null, profile: String = "expressive",
+    ) = Preset(
+        colors,
+        KbTheme(
+            shape = ShapeTokens(keyRadiusDp = radiusDp, keyGapScale = gapScale, roundedStyle = true),
+            typography = TypographyTokens(labelScale = labelScale, labelBold = labelBold),
+            motion = MotionTokens(profile = profile, durationMultiplier = 1.0f),
+            feedback = FeedbackTokens(pressedRadiusDp = PressedShape.ROUNDER.radiusDp),
+        ),
     )
 
     /**

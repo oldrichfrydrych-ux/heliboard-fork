@@ -86,6 +86,7 @@ object KbThemeFile {
         val bottomRowScale: Float? = null,
         val bottomPaddingScale: Float? = null,
         val sidePaddingScale: Float? = null,
+        val roundedStyle: Boolean? = null,
     )
 
     @Serializable
@@ -220,6 +221,7 @@ object KbThemeFile {
                     bottomRowScale = bundle.shape.bottomRowScale,
                     bottomPaddingScale = bundle.shape.bottomPaddingScale,
                     sidePaddingScale = bundle.shape.sidePaddingScale,
+                    roundedStyle = bundle.shape.roundedStyle,
                 ),
                 typography = Typography(
                     labelScale = bundle.typography.labelScale,
@@ -312,6 +314,7 @@ object KbThemeFile {
             bottomRowScale = doc.shape.bottomRowScale.inRange(PLAUSIBLE_SCALE),
             bottomPaddingScale = doc.shape.bottomPaddingScale.inRange(PLAUSIBLE_SCALE),
             sidePaddingScale = doc.shape.sidePaddingScale.inRange(PLAUSIBLE_SCALE),
+            roundedStyle = doc.shape.roundedStyle,
         ),
         typography = TypographyTokens(
             labelScale = doc.typography.labelScale.inRange(PLAUSIBLE_SCALE),

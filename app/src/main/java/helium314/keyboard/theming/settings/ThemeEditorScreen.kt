@@ -49,6 +49,7 @@ import helium314.keyboard.settings.filePicker
 import helium314.keyboard.settings.preferences.PreferenceCategory
 import helium314.keyboard.theming.KbTheme
 import helium314.keyboard.theming.KbThemeFile
+import helium314.keyboard.theming.RoundedStyle
 import helium314.keyboard.theming.ShippedThemes
 import helium314.keyboard.theming.ThemeContrast
 import helium314.keyboard.theming.ThemeDrawables
@@ -120,8 +121,8 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
         colorsOf?.let { ThemeContrast.ratio(it.label.toArgb(), it.key.toArgb()) } ?: ThemeContrast.MIN_RATIO
     }
 
-    val style = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)!!
-    val borders = prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
+    val style = RoundedStyle.style(ctx, themeName, prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)!!)
+    val borders = RoundedStyle.borders(ctx, themeName, prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS))
 
     // A slot can hold one of upstream's built-in colour themes -- and does by default, since
     // PREF_THEME_COLORS starts as "light". Those cannot be edited here: their colours are derived

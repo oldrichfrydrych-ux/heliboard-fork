@@ -26,6 +26,7 @@ import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.theming.KbTheme
+import helium314.keyboard.theming.RoundedStyle
 
 /**
  * A small keyboard drawn from a theme, so the editor can show the effect of each token and the
@@ -135,7 +136,7 @@ data class ThemePreviewColors(
  */
 fun themePreviewColors(context: Context, themeName: String, night: Boolean): ThemePreviewColors? {
     val prefs = context.prefs()
-    val style = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)!!
+    val style = RoundedStyle.style(context, themeName, prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)!!)
     val colors = runCatching {
         KeyboardTheme.getThemeColors(themeName, style, context, prefs, night)
     }.getOrNull() ?: return null

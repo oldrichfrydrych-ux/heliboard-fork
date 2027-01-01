@@ -16,6 +16,10 @@ import kotlinx.serialization.Serializable
  * built-in default, while an explicitly set preference always wins over both. Keeping the
  * distinction between "unset" and "set to the default value" is the only reason a hand-tuned
  * landscape key gap survives a theme switch.
+ *
+ * [ShapeTokens.roundedStyle] is the one exception: true draws the theme in the Rounded style with key
+ * borders even where the settings say otherwise, because without them its keys have no shape to
+ * round. The settings are not written, so they hold again for the next theme. See [RoundedStyle].
  */
 @Serializable
 data class ShapeTokens(
@@ -25,6 +29,7 @@ data class ShapeTokens(
     val bottomRowScale: Float? = null,
     val bottomPaddingScale: Float? = null,
     val sidePaddingScale: Float? = null,
+    val roundedStyle: Boolean? = null,
 )
 
 /** [labelBold] derives the bold weight of whatever typeface the key label would otherwise be drawn
