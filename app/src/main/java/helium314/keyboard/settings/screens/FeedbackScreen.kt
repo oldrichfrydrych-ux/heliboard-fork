@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import helium314.keyboard.haptics.DistinctHaptics
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Defaults
@@ -34,6 +35,7 @@ fun feedbackItems(
 ): List<Any?> = listOf(
     if (hasVibrator) Settings.PREF_VIBRATE_ON else null,
     if (hasVibrator && vibrateOn) Settings.PREF_VIBRATION_DURATION_SETTINGS else null,
+    if (hasVibrator && vibrateOn) DistinctHaptics.PREF_DISTINCT_HAPTICS else null,
     if (hasVibrator && vibrateOn) Settings.PREF_VIBRATE_IN_DND_MODE else null,
     Settings.PREF_SOUND_ON,
     if (soundOn) Settings.PREF_KEYPRESS_SOUND_VOLUME else null,

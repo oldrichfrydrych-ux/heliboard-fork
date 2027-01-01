@@ -186,4 +186,6 @@
     <string name="theming_pressed_shape_needs_radius">Set the key corner radius first</string>
     <string name="theming_touch_light">Light under the finger</string>
     <string name="theming_touch_light_off">Off</string>
+    <string name="tactus_distinct_haptics">Distinct vibrations</string>
+    <string name="tactus_distinct_haptics_summary">Enter, delete, Shift and swipes feel different from letters</string>
 </resources>

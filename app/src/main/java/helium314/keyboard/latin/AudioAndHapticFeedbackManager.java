@@ -71,6 +71,10 @@ public final class AudioAndHapticFeedbackManager {
         mVibrator.vibrate(milliseconds);
     }
 
+    public boolean mayVibrate() {
+        return mSettingsValues != null && mSettingsValues.mVibrateOn && (!mDoNotDisturb || mSettingsValues.mVibrateInDndMode);
+    }
+
     private boolean reevaluateIfSoundIsOn() {
         if (mSettingsValues == null || !mSettingsValues.mSoundOn || mAudioManager == null || mDoNotDisturb) {
             return false;
@@ -99,7 +103,7 @@ public final class AudioAndHapticFeedbackManager {
     }
 
     public void performHapticFeedback(final View viewToPerformHapticFeedbackOn, final HapticEvent hapticEvent) {
-        if (!mSettingsValues.mVibrateOn || (mDoNotDisturb && !mSettingsValues.mVibrateInDndMode)) {
+        if (!mayVibrate()) {
             return;
         }
         if (hapticEvent == HapticEvent.NO_HAPTICS) {
