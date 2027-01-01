@@ -30,10 +30,10 @@ Návrh je doporučení, ne rozhodnutí. Odpověď se zapíše sem a do návrhu d
 
 | Č. | Otázka | Návrh | Odpověď |
 |---|---|---|---|
-| R1 | Specifikace pohybu z 27. 11. drží v motivu jen `profile` a `durationMultiplier` a skupina Feedback byla 25. 11. vypuštěna. Smí přibýt nová skupina tokenů? | Ano, `feedback` v `KbTheme` se dvěma nepovinnými tokeny (změna tvaru, světlo). Nemají starou předvolbu, takže pravidlo přednosti neporuší. Přepínače popupu, vibrací a zvuku se nepřidávají, důvod z 25. 11. trvá. | |
-| R2 | Rozlišené vibrace: vlastnost motivu, nebo jedno nastavení? | Jedno nastavení zapnuto / vypnuto vedle stávajících vibrací. Stávající přepínač vždy zapisuje hodnotu, motiv by ho nikdy nepřebil. | |
-| R3 | Smí kvůli tvarům Enteru přibýt `androidx.graphics:graphics-shapes`? | V první verzi ne. Začít proměnou zaoblení, o knihovně rozhodnout podle výsledku. | |
-| R4 | Kolik nových motivů a co se stávajícími dvaceti? | Tři až pět párů světlý/tmavý, stávající nemazat ani neměnit. | |
+| R1 | Specifikace pohybu z 27. 11. drží v motivu jen `profile` a `durationMultiplier` a skupina Feedback byla 25. 11. vypuštěna. Smí přibýt nová skupina tokenů? | Ano, `feedback` v `KbTheme` se dvěma nepovinnými tokeny (změna tvaru, světlo). Nemají starou předvolbu, takže pravidlo přednosti neporuší. Přepínače popupu, vibrací a zvuku se nepřidávají, důvod z 25. 11. trvá. | **Ano, obojí** (1. 1. 2027): změna tvaru i světlo. |
+| R2 | Rozlišené vibrace: vlastnost motivu, nebo jedno nastavení? | Jedno nastavení zapnuto / vypnuto vedle stávajících vibrací. Stávající přepínač vždy zapisuje hodnotu, motiv by ho nikdy nepřebil. | **Jeden přepínač** (1. 1. 2027), stejný pro všechny motivy. |
+| R3 | Smí kvůli tvarům Enteru přibýt `androidx.graphics:graphics-shapes`? | V první verzi ne. Začít proměnou zaoblení, o knihovně rozhodnout podle výsledku. | **Ano, hned** (1. 1. 2027), proti návrhu: složitější tvary už v první verzi E5. |
+| R4 | Kolik nových motivů a co se stávajícími dvaceti? | Tři až pět párů světlý/tmavý, stávající nemazat ani neměnit. | **Nové přidat, staré protřídit** (1. 1. 2027): 3 až 5 párů a k tomu návrh, které staré vyřadit. Bez Oldova souhlasu se nic nesmaže. |
 
 Otázky, které vyplynuly až z kódu. Ptát se na ně až před fází, které se týkají:
 
@@ -42,7 +42,7 @@ Otázky, které vyplynuly až z kódu. Ptát se na ně až před fází, které 
 | U1 | E1 | Jak si Olda na telefonu přepne mezi „zhranatí“ a „zakulatí“? | Ovládání v editoru motivu, v kategorii Motion, vedle profilu. Bez něj by šel token nastavit jen souborem `.kbtheme`. |
 | U2 | E2 | Tah začíná obyčejným dotykem, takže klávesa pod prvním písmenem tahu se na okamžik rozsvítí dřív, než klávesnice pozná tah. Stačí, když hned zhasne? | Ano. Čekat s rozsvícením na rozpoznání tahu by zpozdilo odezvu u každého písmene. |
 | U3 | E3 | Mezerník umí při tahu i přepínat jazyk nebo touchpad. Má se natahovat i tehdy? | Ne, jen když vodorovný tah posouvá kurzor (`MOVE_CURSOR`, výchozí volba). |
-| U4 | E5 | Pilulka pro akci změní Enter i ve stávajících motivech. R4 přitom říká, že se stávající motivy nemění. | Brát to jako chování klávesnice, ne změnu motivů: barvy a tokeny zůstanou. Když to Olda nechce, přibude token a zapne se jen v nových motivech. |
+| U4 | E5 | Pilulka pro akci změní Enter i ve stávajících motivech. Olda přitom v R4 souhlasil jen s protříděním starých motivů, ne se změnou jejich vzhledu. | Brát to jako chování klávesnice, ne změnu motivů: barvy a tokeny zůstanou. Když to Olda nechce, přibude token a zapne se jen v nových motivech. |
 
 ## 3. Pravidla
 
@@ -274,14 +274,16 @@ Klávesa se dnes pod prstem jen zmenší. Má při tom i změnit zaoblení.
 **Úkoly**
 
 1. Rozlišit dva stavy: nový řádek, nebo akce (odeslat, hledat, přejít, hotovo, další). Čistá funkce s testem.
-2. Nový řádek má zaoblení motivu, akce plnou pilulku (U4).
+2. Nový řádek má zaoblení motivu, akce plnou pilulku, pokud pro ni návrh neurčí složitější tvar (U4).
 3. Mezi poli se tvar promění pružinou `SPATIAL_DEFAULT`.
 4. Nabídka dlouhého stisku, ikona ani barva se nemění.
-5. Složitější tvary (zoubkovaný kruh pro odeslání) ne, dokud Olda neodpoví na R3.
+5. Složitější tvary (třeba zoubkovaný kruh pro odeslání) už v první verzi, přes `androidx.graphics:graphics-shapes`
+   (R3). V návrhu říct, která akce má který tvar, a nechat schválit. Před přidáním ověřit v dokumentaci verzi,
+   nejnižší podporovaný Android a to, že knihovna nepřidá žádné oprávnění.
 
 **Hotovo, když**
 
-- V poli s odesláním je Enter pilulka, v poznámce s novým řádkem má tvar ostatních kláves a přechod je plynulý.
+- V poli s odesláním má Enter schválený tvar akce, v poznámce s novým řádkem má tvar ostatních kláves a přechod je plynulý.
 - Styly bez podpory zaoblení se nezmění.
 
 ## 10. E6 · Návrh motivů
@@ -305,6 +307,10 @@ Návrhářský úkol. Nejdřív návrh k výběru, stavba až po Oldově schvál
   (`KbThemeFile.colorsOf`). Motiv, který má některou z nich vlastní, se vrátí jiný: dnes sedmnáct z dvaceti
   dodaných, beze změny jen Graphite, High Contrast Light a AMOLED Black. Úkol 9 tak neprojde, dokud se čtyři
   barvy nepřidají do souboru jako nepovinné.
+
+- Vyřazení z `names` motiv z telefonu nesmaže, je tam uložený jako uživatelský. Smazat ho jen ručně nestačí:
+  dokud je v `names`, `seedIfNeeded` ho při příštím otevření výběru založí znovu. Vyřazovaný motiv může být
+  nastavený na den, noc nebo pro aplikaci; návrh musí říct, co se pak stane.
 
 **Co znamená „v expresivním duchu“**
 
@@ -360,7 +366,8 @@ světlý). Bílá ikona by na tmavém přízvuku Fortisu měla jen 2,85 : 1 a na
 4. U každého motivu říct, čím se liší od stávajících dvaceti.
 5. Počkat na výběr. Olda může škrtat, měnit barvy a chtít další kolo.
 6. Po schválení: jména do `names`, hodnoty do `presetOf`, opravit komentář s počtem a testy, které počet hlídají.
-7. Stávající motivy neměnit ani nemazat. Motiv, který si Olda upravil, se při aktualizaci nepřepíše.
+7. Navrhnout, které stávající motivy vyřadit, u každého s důvodem (R4). Vyřadit jen ty, které Olda výslovně
+   schválí, ostatní neměnit. Motiv, který si Olda upravil, se při aktualizaci nepřepíše ani nesmaže.
 8. Rozšířit `ShippedThemesTest` o nové motivy. Ikonu Enteru hlídá `ReadableKeysTest`; ověřit, že nové motivy bere.
 9. Ověřit vývoz a dovoz `.kbtheme` každého nového motivu beze změny.
 
@@ -368,7 +375,7 @@ světlý). Bílá ikona by na tmavém přízvuku Fortisu měla jen 2,85 : 1 a na
 
 - Návrh s náhledy je schválený a rozhodnutí jsou v něm zapsaná.
 - Nové motivy jsou ve výběru s náhledem, jdou přiřadit dni, noci i aplikaci a projdou testem kontrastu.
-- Stávající motivy a Oldovy úpravy zůstaly, jak byly.
+- Vyřazené jsou jen motivy, které Olda schválil. Ostatní a Oldovy úpravy zůstaly, jak byly.
 - Olda si na telefonu přepnul každý nový motiv ve světlé i tmavé verzi.
 
 ## 11. Co sem nepatří
