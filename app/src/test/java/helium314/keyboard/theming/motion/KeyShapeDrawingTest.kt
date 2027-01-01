@@ -68,10 +68,13 @@ class KeyShapeDrawingTest {
             putString(Settings.PREF_THEME_COLORS_NIGHT, "shape test")
         }
         ThemeStore.put(latinIME, "shape test", theme)
-        val info = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT; packageName = "chat" }
+        val info = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT; packageName = "chat"
+            imeOptions = EditorInfo.IME_ACTION_NONE // or Enter has a shape of its own, see EnterShape
+        }
         Settings.getInstance().loadSettings(latinIME, Locale.ENGLISH, InputAttributes(info, false, latinIME.packageName))
         switcher.onCreateInputView(latinIME, true)
-        switcher.reloadMainKeyboard()
+        switcher.loadKeyboard(info, Settings.getValues(), 0, null, null)
         idle(1000)
         val view = switcher.mainKeyboardView!!
         view.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)

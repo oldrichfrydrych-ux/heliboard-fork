@@ -226,7 +226,7 @@ public class KeyboardView extends View {
         mKeyDrawParams.mTypeface = ThemeResolver.INSTANCE.labelTypeface(mKeyDrawParams.mTypeface, mLabelBold);
         mKeyMotion.clear(); // the old keyboard's keys are gone; nothing may still be springing
         mKeyMotion.setMotion(MotionSpec.INSTANCE.of(getContext()));
-        if (mKeyEffects != null) mKeyEffects.setMotion(mKeyMotion.getMotion());
+        if (mKeyEffects != null) mKeyEffects.setKeyboard(keyboard, mKeyMotion.getMotion(), isShown());
     }
 
     /** The motion state of this view's keys, for subclasses that drive it from their own press
@@ -464,6 +464,7 @@ public class KeyboardView extends View {
             bgX = -padding.left;
         }
         background.setBounds(0, 0, bgWidth, bgHeight);
+        if (mKeyEffects != null) mKeyEffects.place(key, background);
         canvas.translate(bgX, bgY);
         background.draw(canvas);
         canvas.translate(-bgX, -bgY);

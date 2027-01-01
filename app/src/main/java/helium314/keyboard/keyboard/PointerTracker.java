@@ -995,6 +995,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 sListener.onMoveDeletePointer(steps);
             }
         }
+        // from mDownCoordinates, because mStartX moves along with every step
+        if (mInHorizontalSwipe && mCurrentKey != null)
+            sDrawingProxy.onKeySwiped(mCurrentKey, x - CoordinateUtils.x(mDownCoordinates));
     }
 
     private void onMoveEventInternal(final int x, final int y, final long eventTime) {

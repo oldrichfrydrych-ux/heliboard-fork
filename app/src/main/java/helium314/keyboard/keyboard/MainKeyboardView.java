@@ -403,6 +403,12 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         getKeyEffects().release(key);
     }
 
+    // Implements {@link DrawingProxy#onKeySwiped(Key,int)}.
+    @Override
+    public void onKeySwiped(@NonNull final Key key, final int distance) {
+        getKeyEffects().swipe(key, distance);
+    }
+
     private void showKeyPreview(@NonNull final Key key) {
         locatePreviewPlacerView();
         getLocationInWindow(mOriginCoords);

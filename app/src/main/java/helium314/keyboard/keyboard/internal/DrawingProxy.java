@@ -42,6 +42,12 @@ public interface DrawingProxy {
     void onPrimaryKeyReleased(@NonNull Key key);
 
     /**
+     * Called while the pointer slides sideways over the spacebar or delete.
+     * @param distance from where the pointer came down, negative to the left
+     */
+    void onKeySwiped(@NonNull Key key, int distance);
+
+    /**
      * Start showing popup keys keyboard of a key that is being long pressed.
      * @param key the {@link Key} that is being long pressed and showing popup keys keyboard.
      * @param tracker the {@link PointerTracker} that detects this long pressing.
