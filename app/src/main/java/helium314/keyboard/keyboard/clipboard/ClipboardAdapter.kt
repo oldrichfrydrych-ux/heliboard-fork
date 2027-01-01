@@ -2,6 +2,8 @@
 
 package helium314.keyboard.keyboard.clipboard
 
+import helium314.keyboard.panel.Spoken
+import androidx.core.view.ViewCompat
 import android.annotation.SuppressLint
 import android.graphics.Typeface
 import android.util.TypedValue
@@ -98,6 +100,12 @@ class ClipboardAdapter(
                 isHapticFeedbackEnabled = false
             }
             Settings.getValues().mColors.setBackground(view, ColorType.KEY_BACKGROUND)
+            // Tactus: removing is a swipe, which a screen reader takes for itself
+            Spoken.tap(view, view.context.getString(android.R.string.paste))
+            ViewCompat.addAccessibilityAction(view, view.context.getString(R.string.delete)) { row, _ ->
+                removeEntry(row.tag as Long)
+                true
+            }
             pinnedIconView = view.findViewById<ImageView>(R.id.clipboard_entry_pinned_icon).apply {
                 visibility = View.GONE
                 setImageResource(pinnedIconResId)
@@ -129,6 +137,8 @@ class ClipboardAdapter(
         fun setContent(historyEntry: ClipboardHistoryEntry?) {
             if (historyEntry == null) return
             itemView.tag = historyEntry.id
+            Spoken.hold(itemView, itemView.context.getString(
+                if (historyEntry.isPinned) R.string.tactus_spoken_unpin else R.string.tactus_spoken_pin))
             if (historyEntry.filename != null) {
                 historyEntry.setImageAndDescription(contentImageView, contentTextView)
             } else {

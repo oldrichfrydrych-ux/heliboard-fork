@@ -69,10 +69,11 @@ fun SwitchPreference(
     Preference(
         name = name,
         onClick = { switched(!value) },
-        modifier = modifier,
+        modifier = modifier.switchRow(value),
         description = description
     ) {
         Switch(
+            modifier = Modifier.saidByRow(),
             checked = value,
             onCheckedChange = { switched(it) },
         )

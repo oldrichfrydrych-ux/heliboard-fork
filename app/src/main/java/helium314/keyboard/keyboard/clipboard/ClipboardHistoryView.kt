@@ -2,6 +2,7 @@
 
 package helium314.keyboard.keyboard.clipboard
 
+import androidx.core.view.ViewCompat
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
@@ -159,6 +160,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     ) {
         clipboardHistoryManager = historyManager
         initialize()
+        ViewCompat.setAccessibilityPaneTitle(this, context.getString(R.string.clipboard)) // Tactus
         undoBar.start()
         setupToolbarKeys()
         historyManager.prepareClipboardHistory()

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.theming.settings
 
+import helium314.keyboard.latin.utils.getStringResourceOrName
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -150,7 +154,7 @@ fun ThemeEditorScreen(onClickBack: () -> Unit) {
                 )
             }
             Text(
-                stringResource(R.string.theming_editing_theme, themeName),
+                stringResource(R.string.theming_editing_theme, themeName.getStringResourceOrName("theme_name_", ctx)),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 12.dp),
             )
@@ -448,9 +452,12 @@ private fun TokenSwitch(
     onChange: (Boolean) -> Unit,
 ) {
     Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange).heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(label, Modifier.weight(1f))
-            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
         }
         if (note != null) {
             Text(

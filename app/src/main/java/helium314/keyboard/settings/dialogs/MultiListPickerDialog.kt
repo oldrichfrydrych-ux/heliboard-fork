@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.dialogs
 
+import helium314.keyboard.settings.preferences.switchRow
+import helium314.keyboard.settings.preferences.saidByRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -60,6 +62,7 @@ fun <T: Any> MultiListPickerDialog(
                                 .clickable {
                                     selected = if (item in selected) selected - item else selected + item
                                 }
+                                .switchRow(item in selected)
                                 .padding(horizontal = 16.dp)
                                 .heightIn(min = 40.dp)
                         ) {
@@ -68,6 +71,7 @@ fun <T: Any> MultiListPickerDialog(
                                 modifier = Modifier.weight(1f),
                             )
                             Switch(
+                                modifier = Modifier.saidByRow(),
                                 checked = item in selected,
                                 onCheckedChange = {
                                     selected = if (it) selected + item else selected - item

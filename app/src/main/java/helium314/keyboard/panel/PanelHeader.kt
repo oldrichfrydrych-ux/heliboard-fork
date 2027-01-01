@@ -90,6 +90,7 @@ class PanelHeader(context: Context, onBack: () -> Unit) : LinearLayout(context) 
             setPadding(12.dpToPx(resources), 0, 12.dpToPx(resources), 0)
             layoutParams = LayoutParams(WRAP_CONTENT, MATCH_PARENT)
             onTap(this, onClick)
+            Spoken.asButton(this)
         }
 
         fun iconButton(context: Context, icon: Drawable?, name: String, onClick: () -> Unit): View = ImageView(context).apply {
@@ -101,6 +102,7 @@ class PanelHeader(context: Context, onBack: () -> Unit) : LinearLayout(context) 
             contentDescription = name
             layoutParams = LayoutParams(FINGER.dpToPx(resources), MATCH_PARENT)
             onTap(this, onClick)
+            Spoken.asButton(this)
         }
 
         /** The feedback of a key, which follows the keyboard's settings and not the system's. */

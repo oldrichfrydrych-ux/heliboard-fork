@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.expander.panel
 
+import androidx.core.view.ViewCompat
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Typeface
@@ -106,6 +107,7 @@ class SnippetsPanelView @JvmOverloads constructor(
         folder = appFolder ?: keptFolder
         showsAll = false
         findViews()
+        ViewCompat.setAccessibilityPaneTitle(this, context.getString(R.string.snippets))
         showHeader()
 
         // Everything below is rebuilt per open rather than once per view, because the keyboard's

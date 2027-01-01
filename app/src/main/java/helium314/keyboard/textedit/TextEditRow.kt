@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.textedit
 
+import helium314.keyboard.panel.Spoken
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -196,6 +197,7 @@ object TextEditRow {
     private fun onTap(view: View, action: () -> Unit) {
         view.isHapticFeedbackEnabled = false
         view.isSoundEffectsEnabled = false
+        Spoken.asButton(view)
         view.setOnClickListener {
             AudioAndHapticFeedbackManager.getInstance()
                 .performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, it, HapticEvent.KEY_PRESS)

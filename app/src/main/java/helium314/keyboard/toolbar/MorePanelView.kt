@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.toolbar
 
+import helium314.keyboard.panel.Spoken
+import androidx.core.view.ViewCompat
 import android.content.Context
 import android.content.SharedPreferences
 import android.text.TextUtils
@@ -75,6 +77,7 @@ class MorePanelView @JvmOverloads constructor(
 
     fun start(listener: KeyboardActionListener) {
         this.listener = listener
+        ViewCompat.setAccessibilityPaneTitle(this, context.getString(R.string.tactus_more))
         header?.remove()
         header = PanelHeader(context) { close() }.apply {
             setContent(PanelHeader.title(context, context.getString(R.string.tactus_more)))
@@ -141,6 +144,8 @@ class MorePanelView @JvmOverloads constructor(
         }, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         PanelHeader.onTap(this) { use(key) }
         setOnLongClickListener { moveToStrip(key); true }
+        Spoken.asButton(this, if (key in ON_OR_OFF) ({ activated }) else null)
+        Spoken.hold(this, context.getString(R.string.tactus_spoken_move))
     }
 
     private fun use(key: ToolbarKey) {
@@ -184,6 +189,11 @@ class MorePanelView @JvmOverloads constructor(
             ToolbarKey.UNDO, ToolbarKey.REDO, ToolbarKey.LEFT, ToolbarKey.RIGHT, ToolbarKey.UP, ToolbarKey.DOWN,
             ToolbarKey.WORD_LEFT, ToolbarKey.WORD_RIGHT, ToolbarKey.PAGE_UP, ToolbarKey.PAGE_DOWN,
             ToolbarKey.FULL_LEFT, ToolbarKey.FULL_RIGHT, ToolbarKey.PAGE_START, ToolbarKey.PAGE_END,
+        )
+
+        /** Keys that stay on or off, which only their colour shows. */
+        val ON_OR_OFF = setOf(
+            ToolbarKey.INCOGNITO, ToolbarKey.AUTOCORRECT, ToolbarKey.ONE_HANDED, ToolbarKey.SPLIT, ToolbarKey.BACKGROUND_GATHERING,
         )
 
         /** One or two words: the names in the settings are too long to stand under an icon. */

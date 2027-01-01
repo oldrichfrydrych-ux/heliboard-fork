@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.theming.settings
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +81,7 @@ fun ThemePreview(
 
     Column(
         modifier = modifier
+            .clearAndSetSemantics { } // a picture: a screen reader would read out every key
             .background(colors.background)
             .padding(vertical = 6.dp * scale),
         horizontalAlignment = Alignment.CenterHorizontally,

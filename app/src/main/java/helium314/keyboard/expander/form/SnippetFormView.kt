@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.expander.form
 
+import helium314.keyboard.panel.Spoken
 import android.content.res.Resources
 import android.graphics.Typeface
 import android.text.TextUtils
@@ -63,7 +64,7 @@ object SnippetFormView {
             )
         }
 
-        val prompt = label(latinIME, colors)
+        val prompt = label(latinIME, colors).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         val answers = LinearLayout(latinIME).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -125,7 +126,7 @@ object SnippetFormView {
     ) {
         val form = SnippetFormController.current() ?: return
         val field = form.fields.getOrNull(form.activeIndex) ?: return
-        prompt.text = when {
+        val question = when {
             form.needsNumber -> latinIME.getString(R.string.snippet_form_number, field.label)
             field.kind == FormField.Kind.INPUT && field.label.isEmpty() ->
                 // Review Focus 5: an `{input:}` with no label still has to say what it wants.
@@ -135,6 +136,8 @@ object SnippetFormView {
             field.group != null -> field.group
             else -> latinIME.getString(R.string.snippet_form_unlabelled)
         }
+        // Set again it would be read out again, at every letter of the answer.
+        if (!TextUtils.equals(prompt.text, question)) prompt.text = question
         answers.removeAllViews()
         when (field.kind) {
             FormField.Kind.INPUT -> {
@@ -183,6 +186,7 @@ object SnippetFormView {
     ) = TextView(latinIME).apply {
         KeyboardTypeface.applyToTextView(this)
         this.text = text
+        if (text.isEmpty()) contentDescription = latinIME.getString(R.string.tactus_spoken_leave_out)
         setTextColor(colors.get(ColorType.KEY_TEXT))
         asChip(this, colors, onTap)
     }
@@ -197,6 +201,7 @@ object SnippetFormView {
         setBackgroundResource(R.drawable.clipboard_suggestion_background)
         colors.setBackground(this, ColorType.CLIPBOARD_SUGGESTION_BACKGROUND)
         setOnClickListener { tapped(it, onTap) }
+        Spoken.asButton(this)
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
         ).apply { marginEnd = padY }
@@ -219,6 +224,7 @@ object SnippetFormView {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
         )
         setOnClickListener { tapped(it, onTap) }
+        Spoken.asButton(this)
     }
 
     /** The least width of what is tapped. The height is all that the strip has. */

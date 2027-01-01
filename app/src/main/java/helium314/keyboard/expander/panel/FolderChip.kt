@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.expander.panel
 
+import helium314.keyboard.panel.Spoken
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
@@ -59,5 +60,6 @@ internal object FolderChip {
         }
         setPadding(px(SIDE_PADDING), 0, px(SIDE_PADDING), 0) // after the background, which brings its own
         setOnClickListener { onClick() }
+        Spoken.asButton(this)
     }
 }

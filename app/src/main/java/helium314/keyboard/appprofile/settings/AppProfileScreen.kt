@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.appprofile.settings
 
+import helium314.keyboard.settings.preferences.switchRow
+import helium314.keyboard.settings.preferences.saidByRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -211,7 +213,8 @@ private fun ForceSuggestionsRow(packageName: String) {
         name = stringResource(R.string.app_profile_force_suggestions),
         description = stringResource(R.string.app_profile_force_suggestions_summary),
         onClick = { set(!forced) },
-    ) { Switch(checked = forced, onCheckedChange = { set(it) }) }
+        modifier = Modifier.switchRow(forced),
+    ) { Switch(checked = forced, onCheckedChange = { set(it) }, modifier = Modifier.saidByRow()) }
 }
 
 /** The keyboard records this itself, so it can only be forgotten here, not chosen. */

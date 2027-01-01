@@ -7,7 +7,7 @@
     <string name="tactus_settings_title">Nastavení Tactus keyboard</string>
     <string name="tactus_spell_checker_settings">Nastavení kontroly pravopisu Tactus keyboard</string>
 
-    <string name="expander_backup_note">Zkratky zůstávají v tomto telefonu. Výjimkou je šifrovaná záloha Androidu a zálohy, které si uděláte sami.</string>
+    <string name="expander_backup_note">Úryvky zůstávají v tomto telefonu. Výjimkou je šifrovaná záloha Androidu a zálohy, které si uděláte sami.</string>
 
     <string name="setup_languages_title">Vaše jazyky</string>
     <string name="setup_languages_no_dictionary">Pro jazyk %s zatím chybí slovník, takže klávesnice navrhne jen slova, která jste už napsali. Stáhněte ho v prohlížeči a stažený soubor pak přidejte tady.</string>
@@ -172,4 +172,118 @@
     <string name="expander_empty">Úryvek změní krátkou zkratku v delší text: napíšete ;sp a vloží se „S pozdravem“.</string>
     <string name="expander_collision_warning">Dva úryvky se liší jen velikostí písmen. Na té u zkratek nezáleží, takže se jeden z nich nikdy nepoužije.</string>
     <string name="expander_placeholder_help">Do textu jde psát i ručně: {date}, {date:vzor}, {date+7d} (i -, a w/m/y), {time}, {time:vzor}, {clipboard}, {cursor}, {selection} (z panelu úryvků), {snippet:zkratka} a {input:název} a {choice:jedna|dvě}, které se před vložením zeptají. {input=výchozí:název} a {input last:název} jsou předvyplněné, {choice jméno:jedna|dvě} dá všem volbám s tím jménem stejnou odpověď a {calc:název*2} z odpovědí počítá.</string>
+
+    <!-- Texty ze strings.xml, které česky chyběly. -->
+    <string name="swipe_engine">Rozpoznávání gest</string>
+    <string name="swipe_engine_summary">Čím se tah po písmenech mění na slovo</string>
+    <string name="swipe_engine_auto">Automaticky</string>
+    <string name="swipe_engine_native">Jen přidaná knihovna</string>
+    <string name="swipe_engine_builtin">Jen vestavěné</string>
+    <string name="swipe_engine_native_missing">Jen přidaná knihovna (není nainstalovaná)</string>
+    <string name="swipe_index_channel">Příprava psaní gesty</string>
+    <string name="swipe_index_preparing">Připravuje se psaní gesty</string>
+    <string name="swipe_index_ready">Psaní gesty je připravené</string>
+    <string name="swipe_index_none">Není z čeho připravit, chybí slovníky</string>
+    <string name="swipe_index_failed">Psaní gesty se nepovedlo připravit</string>
+    <string name="settings_screen_expander">Úryvky</string>
+    <string name="theming_slot_light">Denní motiv</string>
+    <string name="theming_slot_dark">Noční motiv</string>
+    <string name="theming_editing_theme">Upravuje se: %s</string>
+    <string name="theming_builtin_not_editable">Je tu vybraný vestavěný barevný motiv a jeho tvar upravit nejde. Nejdřív vyberte nebo vytvořte vlastní motiv v části Vzhled → Barvy.</string>
+    <string name="theming_contrast_warning">Kontrast písmen na klávesách je jen %s:1, minimum je 4,5:1</string>
+    <string name="theming_category_shape">Tvar</string>
+    <string name="theming_category_typography">Písmo</string>
+    <string name="theming_category_mode">Denní a noční režim</string>
+    <string name="theming_category_presets">Dodané motivy</string>
+    <string name="theming_key_radius">Zaoblení kláves</string>
+    <string name="theming_key_radius_unsupported">Jen pro styl Material nebo Zaoblený s okraji kláves</string>
+    <string name="theming_key_gap">Mezera mezi klávesami</string>
+    <string name="theming_keyboard_height">Výška klávesnice</string>
+    <string name="theming_label_size">Velikost písmen</string>
+    <string name="theming_hint_size">Velikost nápověd</string>
+    <string name="theming_hint_centered">Nápovědy uprostřed</string>
+    <string name="theming_hint_centered_note">Znak s háčkem nebo čárkou bude nad písmenem, ne v pravém horním rohu.</string>
+    <string name="theming_label_bold">Tučná písmena</string>
+    <string name="theming_label_bold_note">Písmena na klávesách budou tučná, písmo zůstane stejné.</string>
+    <string name="theming_category_motion">Pohyb</string>
+    <string name="theming_motion_profile">Styl pohybu</string>
+    <string name="theming_motion_expressive">Výrazný</string>
+    <string name="theming_motion_standard">Běžný</string>
+    <string name="theming_motion_none">Žádný</string>
+    <string name="theming_motion_speed">Rychlost</string>
+    <string name="theming_mode_follow_system">Podle systému</string>
+    <string name="theming_mode_always_light">Vždy denní</string>
+    <string name="theming_mode_always_dark">Vždy noční</string>
+    <string name="theming_mode_schedule">Podle času</string>
+    <string name="theming_schedule_from">Noční motiv od</string>
+    <string name="theming_schedule_to">Noční motiv do</string>
+    <string name="theming_schedule_active_night">Teď platí noční motiv.</string>
+    <string name="theming_schedule_active_day">Teď platí denní motiv.</string>
+    <string name="theming_schedule_empty">Oba časy jsou stejné, takže se noční motiv nikdy nepoužije.</string>
+    <string name="theming_category_share">Sdílení</string>
+    <string name="theming_export">Zkopírovat motiv</string>
+    <string name="theming_export_note">Zkopíruje celý motiv jako .kbtheme: barvy, tvar, písmo i pohyb. Zpátky ho vložíte tlačítkem Načíst v části Barvy, tady nebo na jiném telefonu.</string>
+    <string name="theming_export_copied">Motiv je zkopírovaný</string>
+    <string name="theming_export_file">Uložit do souboru</string>
+    <string name="theming_export_saved">Motiv je uložený</string>
+    <string name="theming_export_failed">Soubor se nepovedlo zapsat</string>
+    <string name="theming_import_wrong_version">soubor má verzi %1$d, tahle aplikace čte verzi %2$d</string>
+    <string name="theming_import_no_theme">v souboru není žádný motiv</string>
+    <string name="theming_import_bad_colour">některá barva v souboru nemá tvar #RRGGBB ani #AARRGGBB</string>
+    <string name="theming_reset_presets">Obnovit dodané motivy</string>
+    <string name="theming_reset_presets_note">Vrátí všem dodaným motivům původní hodnoty, i těm, které jste upravili nebo smazali.</string>
+    <string name="expander_menu_disable">Úryvky: zapnuté</string>
+    <string name="expander_menu_enable">Úryvky: vypnuté</string>
+    <string name="expander_unreadable_warning">Úryvky se nepovedlo přečíst, proto tu žádné nejsou. Dokud se to nevyřeší, nejde nic přidat ani změnit, aby se uložený text nepřepsal. Jeho kopie zůstala uschovaná.</string>
+    <string name="snippets">Úryvky</string>
+    <string name="auto_backup_title">Automatická záloha</string>
+    <string name="auto_backup_off">Vypnuto. Klepnutím vyberte složku</string>
+    <string name="auto_backup_waiting">Složka je vybraná, zatím se nic nezapsalo</string>
+    <string name="auto_backup_last">Poslední záloha: %1$s</string>
+    <string name="auto_backup_failed">Zálohu se nepovedlo zapsat: %1$s</string>
+    <string name="auto_backup_contents">Nastavení, úryvky, motivy, rozložení, písma a slovníky, které jste přidali. Nikdy naučená slova ani historie schránky.</string>
+    <string name="typing_stats_title">Statistika psaní</string>
+    <string name="typing_stats_explanation">Jen počty, které zůstávají v tomto telefonu a nejsou v žádné záloze. Slova ani texty se neukládají. V polích pro heslo a v režimu inkognito se nepočítá nic. Dny starší než 90 dní se mažou.</string>
+    <string name="typing_stats_window_7">7 dní</string>
+    <string name="typing_stats_window_30">30 dní</string>
+    <string name="typing_stats_window_90">90 dní</string>
+    <string name="typing_stats_swipes">Slova gestem</string>
+    <string name="typing_stats_swipes_undone">Gesta hned vrácená</string>
+    <string name="typing_stats_words_typed">Napsaná slova</string>
+    <string name="typing_stats_autocorrects_reverted">Vrácené automatické opravy</string>
+    <string name="typing_stats_snippets_expanded">Vložené úryvky</string>
+    <string name="typing_stats_snippets_reverted">Vrácené úryvky</string>
+    <string name="typing_stats_empty">Zatím není co ukázat.</string>
+    <string name="typing_stats_delete">Smazat celou statistiku</string>
+    <string name="typing_stats_delete_question">Smazat všechny počty uložené v tomto telefonu? Nejde to vrátit.</string>
+    <string name="snippets_panel_folder_all">Vše</string>
+    <string name="expander_export">Exportovat úryvky</string>
+    <string name="expander_import">Importovat úryvky</string>
+    <string name="expander_import_espanso">Importovat z espanso</string>
+    <plurals name="expander_import_added"><item quantity="one">Přidán %d úryvek.</item><item quantity="few">Přidány %d úryvky.</item><item quantity="many">Přidáno %d úryvku.</item><item quantity="other">Přidáno %d úryvků.</item></plurals>
+    <string name="expander_import_none">Nic se neimportovalo. Soubor se nepovedlo přečíst.</string>
+    <string name="expander_import_too_new">Soubor zapsala novější verze (formát %d) a tahle ho neumí přečíst.</string>
+    <string name="expander_import_skipped">Přeskočeno (%d):</string>
+    <string name="expander_import_skipped_duplicate">%1$s: úryvek s touto zkratkou už existuje (%2$s)</string>
+    <string name="expander_import_skipped_blank">%s: chybí zkratka nebo text</string>
+    <string name="expander_import_skipped_triggers">%s: jedna položka má víc zkratek</string>
+    <string name="expander_import_skipped_not_text">%s: není to prostý text (proměnné, formulář, obrázek nebo formátování)</string>
+    <string name="expander_import_skipped_unreadable">%s: nejde přečíst</string>
+    <plurals name="expander_import_demoted"><item quantity="one">%d importovaný úryvek se teď spouští po mezeře: jeho zkratka by se sama nespustila.</item><item quantity="few">%d importované úryvky se teď spouštějí po mezeře: jejich zkratka by se sama nespustila.</item><item quantity="many">%d importovaného úryvku se teď spouští po mezeře: jeho zkratka by se sama nespustila.</item><item quantity="other">%d importovaných úryvků se teď spouští po mezeře: jejich zkratka by se sama nespustila.</item></plurals>
+    <plurals name="expander_import_variables"><item quantity="one">%d importovaný úryvek používá proměnné espanso, které tu nic nedělají.</item><item quantity="few">%d importované úryvky používají proměnné espanso, které tu nic nedělají.</item><item quantity="many">%d importovaného úryvku používá proměnné espanso, které tu nic nedělají.</item><item quantity="other">%d importovaných úryvků používá proměnné espanso, které tu nic nedělají.</item></plurals>
+    <string name="expander_export_failed">Soubor se nepovedlo zapsat.</string>
+    <string name="snippet_form_done">Hotovo</string>
+    <string name="snippet_form_next">Další</string>
+    <string name="snippet_form_cancel">Zrušit</string>
+    <string name="snippet_form_unlabelled">Napište text</string>
+    <string name="clipboard_entry_to_snippet">Uložit jako úryvek</string>
+
+    <!-- Říká jen čtečka obrazovky, nikde se neukazují. -->
+    <string name="tactus_spoken_move">Přesunout na lištu</string>
+    <string name="tactus_spoken_pin">Připnout</string>
+    <string name="tactus_spoken_unpin">Odepnout</string>
+    <string name="tactus_spoken_edit">Upravit %s</string>
+    <string name="tactus_spoken_up">Posunout výš</string>
+    <string name="tactus_spoken_down">Posunout níž</string>
+    <string name="tactus_spoken_leave_out">Vynechat</string>
 </resources>

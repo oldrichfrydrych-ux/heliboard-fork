@@ -75,7 +75,7 @@ class SnippetsPanelRowsTest {
 
     @Test fun `the pencil opens that snippet and nothing is inserted`() {
         open()
-        val pencil = all(list).first { it.contentDescription == latinIME.getString(R.string.expander_edit_snippet) }
+        val pencil = all(list).first { it.contentDescription == latinIME.getString(R.string.tactus_spoken_edit, "Name 1") }
         val dp = latinIME.resources.displayMetrics.density
         assertTrue(pencil.width >= 48 * dp && pencil.height >= 48 * dp, "${pencil.width / dp} x ${pencil.height / dp} dp")
         pencil.performClick()

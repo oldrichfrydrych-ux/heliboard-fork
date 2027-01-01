@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.utils
 
+import helium314.keyboard.toolbar.MorePanelView
+import helium314.keyboard.panel.Spoken
 import android.content.Context
 import android.content.SharedPreferences
 import android.view.View
@@ -35,6 +37,7 @@ fun createToolbarKey(context: Context, key: ToolbarKey): ImageButton {
     button.tag = key
     button.contentDescription = key.name.lowercase().getStringResourceOrName("", context)
     setToolbarButtonActivatedState(button)
+    if (key in MorePanelView.ON_OR_OFF) Spoken.asButton(button) { button.isActivated } // Tactus
     button.setImageDrawable(KeyboardIconsSet.instance.getNewDrawable(key.name, context))
     return button
 }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.preferences
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +50,7 @@ fun PreferenceCategory(
 ) {
     Text(
         text = title,
-        modifier = modifier.padding(start = 28.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+        modifier = modifier.semantics { heading() }.padding(start = 28.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
         color = MaterialTheme.colorScheme.secondary,
         style = MaterialTheme.typography.titleSmall
     )

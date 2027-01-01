@@ -163,4 +163,13 @@
     <plurals name="tactus_chip_weeks"><item quantity="one">%d week</item><item quantity="other">%d weeks</item></plurals>
     <plurals name="tactus_chip_months"><item quantity="one">%d month</item><item quantity="other">%d months</item></plurals>
     <plurals name="tactus_chip_years"><item quantity="one">%d year</item><item quantity="other">%d years</item></plurals>
+
+    <!-- Said by a screen reader, never shown. -->
+    <string name="tactus_spoken_move">Move to the toolbar</string>
+    <string name="tactus_spoken_pin">Pin</string>
+    <string name="tactus_spoken_unpin">Unpin</string>
+    <string name="tactus_spoken_edit">Edit %s</string>
+    <string name="tactus_spoken_up">Move up</string>
+    <string name="tactus_spoken_down">Move down</string>
+    <string name="tactus_spoken_leave_out">Leave out</string>
 </resources>

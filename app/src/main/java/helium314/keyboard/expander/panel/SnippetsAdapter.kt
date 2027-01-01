@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.expander.panel
 
+import helium314.keyboard.panel.Spoken
 import android.annotation.SuppressLint
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -68,6 +69,8 @@ class SnippetsAdapter(
             setTextColor(dimColor)
         }
 
+        private val pencil = view.findViewById<ImageView>(R.id.snippet_entry_edit)
+
         init {
             val pressed = ColorStateList.valueOf(ColorUtils.setAlphaComponent(itemTextColor, 0x33))
             view.background = RippleDrawable(pressed, null, Color.WHITE.toDrawable())
@@ -79,8 +82,10 @@ class SnippetsAdapter(
             }
             view.findViewById<View>(R.id.snippet_entry_line)
                 .setBackgroundColor(ColorUtils.setAlphaComponent(itemTextColor, 0x26))
-            view.findViewById<ImageView>(R.id.snippet_entry_edit).apply {
+            Spoken.tap(view, view.context.getString(R.string.tactus_insert_confirm))
+            pencil.apply {
                 isActivated = true
+                Spoken.asButton(this)
                 Settings.getValues().mColors.setColor(this, ColorType.TOOL_BAR_KEY)
                 PanelHeader.onTap(this) { onEdit(rows[bindingAdapterPosition].snippet) }
             }
@@ -96,6 +101,8 @@ class SnippetsAdapter(
             if (snippet.name.isNotEmpty()) title.append("  ").append(snippet.trigger)
             triggerView.text = title
             previewView.text = row.preview
+            pencil.contentDescription = itemView.context.getString(
+                R.string.tactus_spoken_edit, snippet.name.ifEmpty { snippet.trigger })
             previewView.visibility = if (row.preview.isEmpty()) View.GONE else View.VISIBLE
         }
     }
