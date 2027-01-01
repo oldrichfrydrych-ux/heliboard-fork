@@ -82,6 +82,15 @@ Hotovo, když je zadání v repozitáři a Olda odpověděl aspoň na R1. Do dal
 - Test kontrastu ikony Enteru proti přízvuku už existuje (`ReadableKeysTest`, 3 : 1, všechny motivy).
 - Komentář u `MotionTokens` v `ThemeTokens.kt` tvrdí, že tokeny nikdo nečte. Už neplatí, oprav ho v E1.
 
+**Druhá kontrola, 1. 1. 2027** (čtením kódu na `d8de2b07`, nic se nesestavovalo). Zbytek namátkou ověřených
+tvrzení seděl, opraveno nebo doplněno bylo:
+
+- E1: u deseti motivů splývají klávesy s písmeny s pozadím, tvar je tam vidět jen po dobu stisku.
+- E3: tah má ještě čtvrtý konec, opakované mazání při držení.
+- E4: `PointerTracker` zná i `NO_HAPTICS`; Enter se Shiftem má jiný kód; konec tahu se hlásí i bez slova.
+- E5: `getActionKeyLabel` určuje jen ikonu, ne to, co Enter udělá.
+- E6: soubor `.kbtheme` nese jen šest barev z deseti.
+
 ## 5. E1 · Změna tvaru při stisku
 
 Klávesa se dnes pod prstem jen zmenší. Má při tom i změnit zaoblení.
@@ -104,6 +113,12 @@ Klávesa se dnes pod prstem jen zmenší. Má při tom i změnit zaoblení.
   nebo poloměr po nakreslení vrátit. Zapomenuté vrácení zakulatí celou klávesnici; napiš na to test.
 - Bez `keyRadiusDp` není klidový poloměr v kódu znám (je v XML: 5, 10 nebo 500 dp). Token proto platí jen
   spolu s `keyRadiusDp`. Všech dvacet dodaných motivů ho má.
+
+**Pozor**
+
+- U osmi minimálních motivů, High Contrast Light a AMOLED Black mají klávesy s písmeny barvu pozadí. Tvar je na
+  nich vidět jen pod prstem, kdy se klávesa přebarví. Po puštění barva hned zmizí a návrat tvaru s ní. Na
+  zkoušku na telefonu proto vybrat motiv s viditelnými klávesami, třeba Soft Night nebo Mint.
 
 **Úkoly**
 
@@ -175,7 +190,10 @@ Klávesa se dnes pod prstem jen zmenší. Má při tom i změnit zaoblení.
 - Držená klávesa je zmenšená na 0,88, takže má na každé straně volných přesně 6 % šířky. Natažení se stropem
   6 % se tedy vejde do jejího obdélníku a sousedy nepřekryje. Přes okraj jde jen překmit při návratu.
 - Natáhnout se má pozadí, ne popisek. Na mezerníku je název jazyka a zdeformovaný by rušil.
-- Tah končí třemi cestami (puštění, zrušení, panel dlouhého stisku). Natažení musí skončit ve všech.
+- Tah končí čtyřmi cestami: puštění, zrušení, panel dlouhého stisku a opakované mazání při držení
+  (`onKeyRepeat`). Natažení musí skončit ve všech. První tři volají `setReleasedKeyGraphics`, čtvrtá ne.
+  Poslední dvě přijdou jen před prvním krokem tahu, ten jejich časovače ruší. Když natažení začne až prvním
+  krokem, zbývají dvě.
 
 **Úkoly**
 
@@ -198,7 +216,8 @@ Klávesa se dnes pod prstem jen zmenší. Má při tom i změnit zaoblení.
 
 - `event/HapticEvent.kt` (soubor HeliBoardu): `KEY_PRESS` (`KEYBOARD_TAP`), `KEY_LONG_PRESS`, `KEY_REPEAT`,
   `GESTURE_MOVE` (`CLOCK_TICK`). Puštění klávesy a začátek a konec gesta jsou zakomentované.
-- `PointerTracker` vybírá jen `KEY_PRESS` a `KEY_REPEAT`. Kód klávesy ale jde dál až do
+- `PointerTracker` vybírá `KEY_PRESS` a `KEY_REPEAT`, a `NO_HAPTICS` u dlouhého stisku bez panelu.
+  Kód klávesy ale jde dál až do
   `LatinIME.hapticAndAudioFeedback(code, …)`, takže roli lze určit tam bez zásahu do `PointerTracker`.
 - Vlastní délka platí pro `KEY_PRESS` a `KEY_LONG_PRESS` a systémovou konstantu přebíjí.
 - O vibraci rozhoduje přepínač vibrací a režim Nerušit v `AudioAndHapticFeedbackManager`. `minSdk` je 24.
@@ -208,7 +227,10 @@ Klávesa se dnes pod prstem jen zmenší. Má při tom i změnit zaoblení.
 - `performAudioFeedback` hraje zvuk jen pro `HapticEvent.KEY_PRESS`. Kdyby Enter nebo mezerník dostaly vlastní
   hodnotu v `HapticEvent`, **přestaly by znít**. Roli proto veď vedle události, ne místo ní.
 - Konec tahu se zapsaným slovem není zvednutí prstu. Slovo je známé až po dekódování
-  (`onTailBatchInputResultShown`). V návrhu řekni, kde vibrace bude, a změř, jestli nepůsobí opožděně.
+  (`onTailBatchInputResultShown`). V návrhu řekni, kde vibrace bude, a změř, jestli nepůsobí opožděně. Volá se
+  i s prázdným výsledkem, kdy se nic nezapsalo; to je potřeba odlišit.
+- Enter nemá jeden kód: se Shiftem ve víceřádkovém poli je to `SHIFT_ENTER`, při hledání emoji
+  `INLINE_EMOJI_SEARCH_DONE`. Role musí pokrýt i ty.
 - `GESTURE_START`, `GESTURE_END` a `CONFIRM` jsou až od Androidu 11 (API 30). Dostupnost každé konstanty ověř
   v dokumentaci, ne z paměti.
 
@@ -234,7 +256,8 @@ Klávesa se dnes pod prstem jen zmenší. Má při tom i změnit zaoblení.
 
 - Enter má vlastní pozadí (`ACTION_KEY_BACKGROUND`). Ve stylu Rounded je pilulka, s `keyRadiusDp` má poloměr
   jako ostatní klávesy.
-- Co Enter udělá, rozhoduje `KeyLabel.getActionKeyLabel` podle `imeAction`, `isMultiLine` a `internalAction`.
+- Ikonu Enteru určuje `KeyLabel.getActionKeyLabel` podle `imeAction`, `isMultiLine` a `internalAction`. Co Enter
+  udělá, rozhoduje `InputLogic.handleNonFunctionalEvent`: nový řádek jen při `IME_ACTION_NONE`, jinak akce.
 - Dlouhý stisk od 29. 12. nabízí Úkol a Událost.
 
 **Pozor**
@@ -243,6 +266,8 @@ Klávesa se dnes pod prstem jen zmenší. Má při tom i změnit zaoblení.
   mít stav mimo `KeyMotion`, jinak se tvar vždy změní skokem.
 - `setKeyboard` běží i při každém Shiftu. Ve víceřádkovém poli se Shiftem Enter píše nový řádek, takže by se
   tvar měnil při každém stisku Shiftu. Rozhodni v návrhu, jestli to má být vidět, nebo ne.
+- Když aplikace akci neurčí (`IME_ACTION_UNSPECIFIED`), ikona ukazuje nový řádek, ale Enter pošle akci. Tvar
+  podle ikony a tvar podle skutečnosti se tu liší. V návrhu rozhodni, čím se řídit.
 - První zobrazení klávesnice se neanimuje, není z čeho přecházet.
 - Klidový tvar Enteru je výchozí bod pro E1, ne `keyRadiusDp`.
 
@@ -273,6 +298,13 @@ Návrhářský úkol. Nejdřív návrh k výběru, stavba až po Oldově schvál
 - `seedIfNeeded` zakládá motivy jako uživatelské a existující nepřepisuje. `resetAll` je vrátí.
 - `ShippedThemesTest` drží popisek a nápovědu na 4,5 : 1 a má jména vypsaná napevno, včetně testu
   `thereAreTwentyPresetsInLightDarkPairs`. Barvu ikony Enteru volí `Readable.onAccent` podle přízvuku sama.
+
+**Pozor**
+
+- `.kbtheme` nese jen šest barev z deseti. Mezerník, jeho text, text návrhů a stopu tahu dovoz odvodí
+  (`KbThemeFile.colorsOf`). Motiv, který má některou z nich vlastní, se vrátí jiný: dnes sedmnáct z dvaceti
+  dodaných, beze změny jen Graphite, High Contrast Light a AMOLED Black. Úkol 9 tak neprojde, dokud se čtyři
+  barvy nepřidají do souboru jako nepovinné.
 
 **Co znamená „v expresivním duchu“**
 
