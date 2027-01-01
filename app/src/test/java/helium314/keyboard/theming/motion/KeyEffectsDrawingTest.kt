@@ -164,6 +164,23 @@ class KeyEffectsDrawingTest {
         assertEquals(0f, view.stretch.offsetOf(space))
     }
 
+    /** Moving the cursor to the start of a sentence turns Shift on, which is another keyboard. The key
+     *  is at its full size then, and has no room to stretch into. */
+    @Test fun `a key that is no longer shrunk does not reach over its neighbour`() {
+        val view = keyboardFor(EditorInfo.IME_ACTION_NONE)
+        val space = view.keyboard!!.getKey(Constants.CODE_SPACE)!!
+        val y = space.y + view.paddingTop + space.height / 2
+        val x = space.drawX + view.paddingLeft + space.drawWidth / 4
+        view.touch(MotionEvent.ACTION_DOWN, x, y, 0)
+        idle(300)
+        for (i in 1..5) view.touch(MotionEvent.ACTION_MOVE, x + i * space.drawWidth / 20, y, 300L + i * 10)
+        assertTrue(view.stretch.offsetOf(space) > 1f)
+        view.setKeyboard(view.keyboard!!)
+        for (i in 6..10) view.touch(MotionEvent.ACTION_MOVE, x + i * space.drawWidth / 20, y, 300L + i * 10)
+        assertEquals(0f, view.stretch.offsetOf(space))
+        view.touch(MotionEvent.ACTION_UP, x + space.drawWidth / 2, y, 500)
+    }
+
     @Test fun `a letter does not stretch`() {
         val view = keyboardFor(EditorInfo.IME_ACTION_NONE)
         val key = view.keyboard!!.getKey('g'.code) ?: view.keyboard!!.getKey('G'.code)!!

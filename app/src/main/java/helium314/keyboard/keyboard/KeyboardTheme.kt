@@ -121,7 +121,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         @JvmStatic
         fun getKeyboardTheme(context: Context): KeyboardTheme {
             val prefs = context.prefs()
-            val name = ThemeResolver.activeThemeName(context) // the theme may bring a style of its own
+            // the theme may bring a style of its own, and the keys must have the one the colours have
+            val name = SettingsActivity.forceTheme ?: ThemeResolver.activeThemeName(context)
             val style = RoundedStyle.style(context, name, prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)!!)
             val borders = RoundedStyle.borders(context, name, prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS))
             val matchingId = when (style) {

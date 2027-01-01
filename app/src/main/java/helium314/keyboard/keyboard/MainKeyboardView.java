@@ -406,7 +406,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     // Implements {@link DrawingProxy#onKeySwiped(Key,int)}.
     @Override
     public void onKeySwiped(@NonNull final Key key, final int distance) {
-        getKeyEffects().swipe(key, distance);
+        // A new keyboard lets go of the pressed key, and one of full size has no room to stretch into.
+        if (getKeyMotion().scaleOf(key) < 1.0f) getKeyEffects().swipe(key, distance);
     }
 
     private void showKeyPreview(@NonNull final Key key) {

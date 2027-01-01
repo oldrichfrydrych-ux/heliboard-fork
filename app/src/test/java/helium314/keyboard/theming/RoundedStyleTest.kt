@@ -8,6 +8,7 @@ import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.settings.SettingsActivity
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -60,6 +61,24 @@ class RoundedStyleTest {
         val colors = KeyboardTheme.getColorsForCurrentTheme(context)
         assertEquals(KeyboardTheme.STYLE_MATERIAL, colors.themeStyle)
         assertFalse(colors.hasKeyBorders)
+    }
+
+    /** The colour editor shows a theme that is not the chosen one, and the keyboard opens over it. */
+    @Test fun `the keys and the colours agree on a theme that is only being edited`() {
+        choose("Mint", KeyboardTheme.STYLE_MATERIAL, false)
+        val plain = KeyboardTheme.getKeyboardTheme(context)
+        SettingsActivity.forceTheme = "Pebble"
+        try {
+            assertTrue(KeyboardTheme.getColorsForCurrentTheme(context).hasKeyBorders)
+            val edited = KeyboardTheme.getKeyboardTheme(context)
+            assertNotEquals(plain, edited)
+            choose("Pebble", KeyboardTheme.STYLE_MATERIAL, false)
+            assertEquals(edited, KeyboardTheme.getKeyboardTheme(context))
+            SettingsActivity.forceTheme = "Mint"
+            assertEquals(plain, KeyboardTheme.getKeyboardTheme(context))
+        } finally {
+            SettingsActivity.forceTheme = null
+        }
     }
 
     /** The picker draws themes that are not the chosen one. */

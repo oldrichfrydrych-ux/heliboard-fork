@@ -158,8 +158,11 @@ class TouchLight(
     }
 
     private fun strengthOver(ground: ColorType, @ColorInt background: Int, @ColorInt light: Int): Float {
-        val onIt = if (ground == ColorType.ACTION_KEY_BACKGROUND) listOf(ColorType.ACTION_KEY_ICON to 3.0)
-            else listOf(ColorType.KEY_TEXT to ThemeContrast.MIN_RATIO, ColorType.KEY_HINT_TEXT to 3.0)
+        val onIt = when (ground) {
+            ColorType.ACTION_KEY_BACKGROUND -> listOf(ColorType.ACTION_KEY_ICON to 3.0)
+            ColorType.SPACE_BAR_BACKGROUND -> listOf(ColorType.SPACE_BAR_TEXT to ThemeContrast.MIN_RATIO)
+            else -> listOf(ColorType.KEY_TEXT to ThemeContrast.MIN_RATIO, ColorType.KEY_HINT_TEXT to 3.0)
+        }
         return onIt.minOf { (type, least) -> readable(strength, light, background, colors.get(type), least) }
     }
 
