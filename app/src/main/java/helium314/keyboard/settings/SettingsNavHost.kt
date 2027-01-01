@@ -75,8 +75,9 @@ private const val RECEDED_ALPHA = 0.6f
 fun SettingsNavHost(
     onClickBack: () -> Unit,
     startDestination: String? = null,
-    /** Tactus (F8): a clipboard entry to open the new-snippet dialog with. */
-    newSnippetText: String? = null,
+    /** Tactus: opens straight on what the keyboard asked for, with no main screen behind it: the
+     *  user came from the keyboard, so Back belongs out of the settings and not further into them. */
+    request: SettingsRequest? = null,
 ) {
     val navController = rememberNavController()
     val dir = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
@@ -122,7 +123,7 @@ fun SettingsNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = startDestination ?: SettingsDestination.Settings,
+        startDestination = startDestination ?: request?.destination ?: SettingsDestination.Settings,
         // Tactus: the Material forward/backward pattern rather than four flat slides, so that
         // going back reveals the screen you came from instead of sliding a blank one in beside it.
         // The screen you leave recedes to 92% and dims; coming back it grows and brightens again,
@@ -227,7 +228,7 @@ fun SettingsNavHost(
             DictionaryScreen(onClickBack = ::goBack)
         }
         screen(SettingsDestination.Expander) {
-            ExpanderScreen(onClickBack = ::goBack, newSnippetText = newSnippetText)
+            ExpanderScreen(onClickBack = ::goBack, request = request)
         }
         screen(SettingsDestination.Theming) {
             ThemeEditorScreen(onClickBack = ::goBack)

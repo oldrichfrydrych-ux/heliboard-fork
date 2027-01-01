@@ -40,7 +40,10 @@ class VoiceKeyTest {
     private val root: View
 
     init {
-        latinIME.prefs().edit { clear() }
+        latinIME.prefs().edit {
+            clear()
+            putString(Settings.PREF_TOOLBAR_KEYS, "VOICE:true|UNDO:true") // it is behind More by default
+        }
         root = KeyboardSwitcher.getInstance().onCreateInputView(latinIME, true)
         root.findViewById<SuggestionStripView>(R.id.suggestion_strip_view).setListener(latinIME, root)
         // attached, because View.post waits for that

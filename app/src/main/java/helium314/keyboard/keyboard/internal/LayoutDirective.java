@@ -35,6 +35,7 @@ public sealed interface LayoutDirective {
         EMOJI(KeyboardState.Mode.EMOJI),
         CLIPBOARD(KeyboardState.Mode.CLIPBOARD),
         SNIPPETS(KeyboardState.Mode.SNIPPETS),
+        MORE(KeyboardState.Mode.MORE),
         NUMPAD(KeyboardState.Mode.NUMPAD),
         DPAD(KeyboardState.Mode.DPAD),
     ;

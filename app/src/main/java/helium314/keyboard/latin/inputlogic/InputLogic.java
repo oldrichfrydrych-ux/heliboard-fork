@@ -94,6 +94,8 @@ import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 
 import kotlin.jvm.functions.Function1;
+import kotlin.jvm.functions.Function2;
+import kotlin.ranges.IntRange;
 
 /**
  * This class manages the input logic.
@@ -963,7 +965,7 @@ public final class InputLogic {
                 // {@link KeyboardSwitcher#onEvent(Event)}, or {@link #onPressKey(int,int,boolean)} and {@link #onReleaseKey(int,boolean)}.
                 // We need to switch to the shortcut IME. This is handled by LatinIME since the
                 // input logic has no business with IME switching.
-            case KeyCode.EMOJI, KeyCode.SNIPPETS, KeyCode.TOGGLE_ONE_HANDED_MODE, KeyCode.SWITCH_ONE_HANDED_MODE, KeyCode.TOGGLE_FLOATING_WINDOW,
+            case KeyCode.EMOJI, KeyCode.SNIPPETS, KeyCode.TOOLBAR_MORE, KeyCode.TOGGLE_ONE_HANDED_MODE, KeyCode.SWITCH_ONE_HANDED_MODE, KeyCode.TOGGLE_FLOATING_WINDOW,
                  KeyCode.KEY_REPEAT: // can be configured on main layout using !code/-11000, and we shouldn't crash on this in debug mode
                  // SNIPPETS, like EMOJI, is a panel the KeyboardState opens; there is nothing for
                  // the input logic to do with it, and falling through to default() throws in a
@@ -1956,6 +1958,11 @@ public final class InputLogic {
         TextEditing.onEdited(selectionStart, before, replacement.text); // T8: so that Undo takes it back
     }
 
+    /** T8: selects the word or the sentence at the cursor. */
+    public void selectAtCursor(final Function2<String, Integer, IntRange> unit) {
+        TextEditing.select(mConnection, unit);
+    }
+
     /** T8: puts what {@code change} makes of the selection in its place; null is the next change of case. */
     public void editSelectedText(@Nullable final Function1<String, String> change) {
         if (change == null) {
@@ -2351,8 +2358,11 @@ public final class InputLogic {
         final int inputType = ei.inputType;
         // Warning: this depends on mSpaceState, which may not be the most current value. If
         // mSpaceState gets updated later, whoever called this may need to be told about it.
+        final int wanted = AutoCapsOverride.widen(inputType, settingsValues.mAutoCap, settingsValues.mAutoCapOverride);
+        final String answer = SnippetFormController.answerBeingTyped(); // F7
+        if (answer != null) return TextUtils.getCapsMode(answer, answer.length(), wanted);
         return mConnection.getCursorCapsMode(
-                AutoCapsOverride.widen(inputType, settingsValues.mAutoCap, settingsValues.mAutoCapOverride),
+                wanted,
                 settingsValues.mSpacingAndPunctuations,
                 SpaceState.PHANTOM == mSpaceState);
     }

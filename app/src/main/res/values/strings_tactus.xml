@@ -65,4 +65,102 @@
 
     <!-- A long press of Enter sends the text of the field to another app -->
     <string name="send_text_too_long">The text is too long to send</string>
+
+    <!-- The toolbar and the panel behind More. The names stand under icons, so they are short. -->
+    <string name="tactus_more">More</string>
+    <string name="tactus_more_edit">Edit toolbar</string>
+    <string name="tactus_more_hold">Hold a key to move it to the toolbar.</string>
+    <string name="tactus_more_moved">On the toolbar: %s</string>
+    <string name="tactus_panel_back">Back to the keyboard</string>
+    <string name="tactus_key_voice">Dictate</string>
+    <string name="tactus_key_snippets">Snippets</string>
+    <string name="tactus_key_numpad">Number pad</string>
+    <string name="tactus_key_dpad">Arrows</string>
+    <string name="tactus_key_undo">Undo</string>
+    <string name="tactus_key_redo">Redo</string>
+    <string name="tactus_key_select_all">Select all</string>
+    <string name="tactus_key_select_word">Select word</string>
+    <string name="tactus_key_edit_text">Edit text</string>
+    <string name="tactus_key_one_handed">One hand</string>
+    <string name="tactus_key_floating">Floating</string>
+    <string name="tactus_key_split">Split</string>
+    <string name="tactus_key_incognito">Incognito</string>
+    <string name="tactus_key_autocorrect">Autocorrect</string>
+    <string name="tactus_key_search_clipboard">Search</string>
+    <string name="tactus_key_left">Left</string>
+    <string name="tactus_key_right">Right</string>
+    <string name="tactus_key_up">Up</string>
+    <string name="tactus_key_down">Down</string>
+    <string name="tactus_key_word_left">Word back</string>
+    <string name="tactus_key_word_right">Word forward</string>
+    <string name="tactus_key_page_up">Page up</string>
+    <string name="tactus_key_page_down">Page down</string>
+    <string name="tactus_key_line_start">Line start</string>
+    <string name="tactus_key_line_end">Line end</string>
+    <string name="tactus_key_text_start">To the start</string>
+    <string name="tactus_key_text_end">To the end</string>
+    <string name="tactus_key_gathering">Gathering</string>
+
+    <!-- The clipboard. -->
+    <string name="tactus_clip_now">just now</string>
+    <string name="tactus_clip_pinned">Pinned</string>
+    <string name="tactus_clip_removed">Item deleted</string>
+    <plurals name="tactus_clips_removed">
+        <item quantity="one">%d item deleted</item>
+        <item quantity="other">%d items deleted</item>
+    </plurals>
+    <string name="tactus_clip_put_back">Undo</string>
+    <string name="tactus_retention_hour">1 hour</string>
+    <string name="tactus_retention_day">1 day</string>
+    <string name="tactus_retention_week">1 week</string>
+
+    <!-- The snippets panel and the row of text edits. -->
+    <!-- %s is what has been typed. A tap shows all the snippets again. -->
+    <string name="tactus_snippets_filter">Matching “%s”. Show all</string>
+    <string name="tactus_snippets_none">No snippets yet. Tap + to add one.</string>
+    <string name="tactus_edit_word">Word</string>
+    <string name="tactus_edit_sentence">Sentence</string>
+    <string name="tactus_edit_all">All</string>
+
+    <!-- The snippet editor. -->
+    <string name="tactus_editor_new">New snippet</string>
+    <string name="tactus_editor_trigger">Abbreviation</string>
+    <string name="tactus_editor_text">Text</string>
+    <string name="tactus_editor_insert">Put into the text</string>
+    <string name="tactus_editor_preview">Preview</string>
+    <string name="tactus_editor_rest">Name, folder, apps and when it expands</string>
+    <string name="tactus_editor_more">Show</string>
+    <string name="tactus_editor_less">Hide</string>
+    <string name="tactus_editor_discard">Discard</string>
+    <string name="tactus_editor_discard_question">Discard the changes?</string>
+    <!-- %s is the name of the snippet -->
+    <string name="tactus_editor_delete_question">Delete “%s”? This can\'t be undone.</string>
+    <string name="tactus_insert_confirm">Insert</string>
+    <string name="tactus_insert_date">Date and time</string>
+    <string name="tactus_insert_date_days">Days from today</string>
+    <string name="tactus_insert_date_days_help">For example 7, or -1 for yesterday</string>
+    <string name="tactus_insert_question">Ask for</string>
+    <string name="tactus_insert_question_label">What to ask for, e.g. Name</string>
+    <string name="tactus_insert_question_default">Filled in at the start (optional)</string>
+    <string name="tactus_insert_question_last">Remember the last answer</string>
+    <string name="tactus_insert_choice">Choice of options</string>
+    <string name="tactus_insert_choice_options">Options, one per line</string>
+    <string name="tactus_insert_sum">Calculation</string>
+    <string name="tactus_insert_sum_text">What to work out</string>
+    <string name="tactus_insert_sum_help">For example a question times a number</string>
+    <string name="tactus_insert_sum_no_labels">To count with an answer, put “Ask for” into the text first.</string>
+    <!-- What placeholders are called inside a snippet's text -->
+    <string name="tactus_chip_question">Question</string>
+    <string name="tactus_chip_choice">Choice: %s</string>
+    <string name="tactus_chip_sum">Calculation: %s</string>
+    <string name="tactus_chip_date">Today\'s date</string>
+    <string name="tactus_chip_time">Time</string>
+    <string name="tactus_chip_clipboard">Clipboard content</string>
+    <string name="tactus_chip_cursor">Cursor position</string>
+    <string name="tactus_chip_selection">Selected text</string>
+    <string name="tactus_chip_snippet">Snippet %s</string>
+    <plurals name="tactus_chip_days"><item quantity="one">%d day</item><item quantity="other">%d days</item></plurals>
+    <plurals name="tactus_chip_weeks"><item quantity="one">%d week</item><item quantity="other">%d weeks</item></plurals>
+    <plurals name="tactus_chip_months"><item quantity="one">%d month</item><item quantity="other">%d months</item></plurals>
+    <plurals name="tactus_chip_years"><item quantity="one">%d year</item><item quantity="other">%d years</item></plurals>
 </resources>

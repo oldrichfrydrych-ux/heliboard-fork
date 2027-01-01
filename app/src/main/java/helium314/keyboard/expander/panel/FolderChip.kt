@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.widget.TextView
@@ -28,7 +29,6 @@ internal object FolderChip {
         label: String,
         selected: Boolean,
         textColor: Int,
-        textSizePx: Float,
         typeface: Typeface?,
         onClick: () -> Unit,
     ): TextView = TextView(context).apply {
@@ -37,10 +37,9 @@ internal object FolderChip {
         text = label
         minHeight = px(MIN_SIZE)
         minWidth = px(MIN_SIZE)
-        setPadding(px(SIDE_PADDING), 0, px(SIDE_PADDING), 0)
         gravity = Gravity.CENTER
         maxLines = 1
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, textSizePx)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         typeface?.let { this.typeface = it }
         // Also what a screen reader announces, which fading the others never was.
         isSelected = selected
@@ -48,14 +47,17 @@ internal object FolderChip {
             // Filled with the text colour, which every theme already keeps readable against the
             // keyboard, so the chip stands out on all of them.
             val fill = ColorUtils.setAlphaComponent(textColor, 0xFF)
-            background = GradientDrawable().apply {
+            val pill = GradientDrawable().apply {
                 cornerRadius = px(MIN_SIZE) / 2f
                 color = ColorStateList.valueOf(fill)
             }
+            // Drawn smaller than it can be tapped, or it would fill the strip from edge to edge.
+            background = InsetDrawable(pill, px(2f), px(5f), px(2f), px(5f))
             setTextColor(Readable.blackOrWhite(fill))
         } else {
             setTextColor(textColor)
         }
+        setPadding(px(SIDE_PADDING), 0, px(SIDE_PADDING), 0) // after the background, which brings its own
         setOnClickListener { onClick() }
     }
 }

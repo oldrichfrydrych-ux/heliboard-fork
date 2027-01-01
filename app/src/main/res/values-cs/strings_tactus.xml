@@ -57,4 +57,119 @@
     <string name="tactus_backup_choose_folder">Vybrat složku pro zálohy</string>
 
     <string name="send_text_too_long">Text je na odeslání moc dlouhý</string>
+
+    <!-- The toolbar and the panel behind More. The names stand under icons, so they are short. -->
+    <string name="tactus_more">Další</string>
+    <string name="tactus_more_edit">Upravit lištu</string>
+    <string name="tactus_more_hold">Podržením se tlačítko přesune na lištu.</string>
+    <string name="tactus_more_moved">Na liště: %s</string>
+    <string name="tactus_panel_back">Zpět na klávesnici</string>
+    <string name="tactus_key_voice">Diktování</string>
+    <string name="tactus_key_snippets">Úryvky</string>
+    <string name="tactus_key_numpad">Číselník</string>
+    <string name="tactus_key_dpad">Šipky</string>
+    <string name="tactus_key_undo">Zpět</string>
+    <string name="tactus_key_redo">Znovu</string>
+    <string name="tactus_key_select_all">Vybrat vše</string>
+    <string name="tactus_key_select_word">Vybrat slovo</string>
+    <string name="tactus_key_edit_text">Úprava textu</string>
+    <string name="tactus_key_one_handed">Jedna ruka</string>
+    <string name="tactus_key_floating">Plovoucí</string>
+    <string name="tactus_key_split">Rozdělit</string>
+    <string name="tactus_key_incognito">Anonymně</string>
+    <string name="tactus_key_autocorrect">Opravy</string>
+    <string name="tactus_key_search_clipboard">Hledat</string>
+    <string name="tactus_key_left">Doleva</string>
+    <string name="tactus_key_right">Doprava</string>
+    <string name="tactus_key_up">Nahoru</string>
+    <string name="tactus_key_down">Dolů</string>
+    <string name="tactus_key_word_left">O slovo zpět</string>
+    <string name="tactus_key_word_right">O slovo dál</string>
+    <string name="tactus_key_page_up">O stránku výš</string>
+    <string name="tactus_key_page_down">O stránku níž</string>
+    <string name="tactus_key_line_start">Začátek řádku</string>
+    <string name="tactus_key_line_end">Konec řádku</string>
+    <string name="tactus_key_text_start">Na začátek</string>
+    <string name="tactus_key_text_end">Na konec</string>
+    <string name="tactus_key_gathering">Sběr gest</string>
+
+    <!-- Schránka. -->
+    <string name="tactus_clip_now">právě teď</string>
+    <string name="tactus_clip_pinned">Připnuté</string>
+    <string name="tactus_clip_removed">Položka smazána</string>
+    <plurals name="tactus_clips_removed">
+        <item quantity="one">Smazána %d položka</item>
+        <item quantity="few">Smazány %d položky</item>
+        <item quantity="many">Smazáno %d položky</item>
+        <item quantity="other">Smazáno %d položek</item>
+    </plurals>
+    <string name="tactus_clip_put_back">Vrátit</string>
+    <string name="tactus_retention_hour">1 hodina</string>
+    <string name="tactus_retention_day">1 den</string>
+    <string name="tactus_retention_week">1 týden</string>
+
+    <!-- Panel úryvků a řádek s úpravami textu. -->
+    <!-- %s je to, co je napsané. Klepnutí zase ukáže všechny úryvky. -->
+    <string name="tactus_snippets_filter">Odpovídá „%s“. Zobrazit vše</string>
+    <string name="tactus_snippets_none">Zatím tu nejsou žádné úryvky. Přidáte je tlačítkem +.</string>
+    <string name="tactus_edit_word">Slovo</string>
+    <string name="tactus_edit_sentence">Věta</string>
+    <string name="tactus_edit_all">Vše</string>
+
+    <!-- Editor úryvku. -->
+    <string name="tactus_editor_new">Nový úryvek</string>
+    <string name="tactus_editor_trigger">Zkratka</string>
+    <string name="tactus_editor_text">Text</string>
+    <string name="tactus_editor_insert">Vložit do textu</string>
+    <string name="tactus_editor_preview">Náhled</string>
+    <string name="tactus_editor_rest">Název, složka, aplikace a spouštění</string>
+    <string name="tactus_editor_more">Zobrazit</string>
+    <string name="tactus_editor_less">Skrýt</string>
+    <string name="tactus_editor_discard">Zahodit</string>
+    <string name="tactus_editor_discard_question">Zahodit změny?</string>
+    <string name="tactus_editor_delete_question">Smazat „%s“? Nejde to vrátit.</string>
+    <string name="tactus_insert_confirm">Vložit</string>
+    <string name="tactus_insert_date">Datum a čas</string>
+    <string name="tactus_insert_date_days">Kolik dní ode dneška</string>
+    <string name="tactus_insert_date_days_help">Třeba 7, nebo -1 pro včerejšek</string>
+    <string name="tactus_insert_question">Zeptat se</string>
+    <string name="tactus_insert_question_label">Na co se zeptat, třeba Jméno</string>
+    <string name="tactus_insert_question_default">Předvyplnit (nepovinné)</string>
+    <string name="tactus_insert_question_last">Pamatovat si poslední odpověď</string>
+    <string name="tactus_insert_choice">Výběr z možností</string>
+    <string name="tactus_insert_choice_options">Možnosti, každá na svém řádku</string>
+    <string name="tactus_insert_sum">Výpočet</string>
+    <string name="tactus_insert_sum_text">Co spočítat</string>
+    <string name="tactus_insert_sum_help">Třeba odpověď krát číslo</string>
+    <string name="tactus_insert_sum_no_labels">Aby šlo počítat s odpovědí, vložte do textu nejdřív „Zeptat se“.</string>
+    <string name="tactus_chip_question">Otázka</string>
+    <string name="tactus_chip_choice">Výběr: %s</string>
+    <string name="tactus_chip_sum">Výpočet: %s</string>
+    <string name="tactus_chip_date">Dnešní datum</string>
+    <string name="tactus_chip_time">Čas</string>
+    <string name="tactus_chip_clipboard">Obsah schránky</string>
+    <string name="tactus_chip_cursor">Místo kurzoru</string>
+    <string name="tactus_chip_selection">Označený text</string>
+    <string name="tactus_chip_snippet">Úryvek %s</string>
+    <plurals name="tactus_chip_days"><item quantity="one">%d den</item><item quantity="few">%d dny</item><item quantity="many">%d dne</item><item quantity="other">%d dní</item></plurals>
+    <plurals name="tactus_chip_weeks"><item quantity="one">%d týden</item><item quantity="few">%d týdny</item><item quantity="many">%d týdne</item><item quantity="other">%d týdnů</item></plurals>
+    <plurals name="tactus_chip_months"><item quantity="one">%d měsíc</item><item quantity="few">%d měsíce</item><item quantity="many">%d měsíce</item><item quantity="other">%d měsíců</item></plurals>
+    <plurals name="tactus_chip_years"><item quantity="one">%d rok</item><item quantity="few">%d roky</item><item quantity="many">%d roku</item><item quantity="other">%d let</item></plurals>
+
+    <!-- Texty úryvků, které česky chyběly. -->
+    <string name="expander_add_snippet">Přidat úryvek</string>
+    <string name="expander_edit_snippet">Upravit úryvek</string>
+    <string name="expander_name_hint">Název (nepovinný)</string>
+    <string name="expander_folder_hint">Složka (nepovinná)</string>
+    <string name="expander_mode">Spouštění</string>
+    <string name="expander_mode_delimiter">Po mezeře nebo interpunkci</string>
+    <string name="expander_mode_immediate">Hned po napsání</string>
+    <string name="expander_mode_immediate_note">Backspace hned po rozepsání vrátí zkratku.</string>
+    <string name="expander_mode_immediate_separator_error">Zkratka, která se spouští hned, nemůže končit mezerou ani interpunkcí. Nikdy by se nespustila.</string>
+    <string name="expander_mode_immediate_extended_error">Touto zkratkou začíná jiná, takže by se nikdy nespustila. Nechte ji spouštět po mezeře, nebo změňte tu druhou.</string>
+    <string name="expander_trigger_extends_immediate_error">Zkratka „%1$s“ se spouští hned a tahle jí začíná, takže by se „%1$s“ přestala spouštět.</string>
+    <string name="expander_duplicate_trigger_error">Tuto zkratku už má jiný úryvek: „%s“. Upravte ten, nebo zvolte jinou zkratku.</string>
+    <string name="expander_empty">Úryvek změní krátkou zkratku v delší text: napíšete ;sp a vloží se „S pozdravem“.</string>
+    <string name="expander_collision_warning">Dva úryvky se liší jen velikostí písmen. Na té u zkratek nezáleží, takže se jeden z nich nikdy nepoužije.</string>
+    <string name="expander_placeholder_help">Do textu jde psát i ručně: {date}, {date:vzor}, {date+7d} (i -, a w/m/y), {time}, {time:vzor}, {clipboard}, {cursor}, {selection} (z panelu úryvků), {snippet:zkratka} a {input:název} a {choice:jedna|dvě}, které se před vložením zeptají. {input=výchozí:název} a {input last:název} jsou předvyplněné, {choice jméno:jedna|dvě} dá všem volbám s tím jménem stejnou odpověď a {calc:název*2} z odpovědí počítá.</string>
 </resources>

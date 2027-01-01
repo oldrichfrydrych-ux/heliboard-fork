@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <item type="id" name="panel_header"/>
+    <item type="id" name="snippets_folders"/>
+    <item type="id" name="undo_bar"/>
+</resources>

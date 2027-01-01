@@ -2,31 +2,39 @@
 package helium314.keyboard.expander.panel
 
 import android.annotation.SuppressLint
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
-import android.util.TypedValue
+import android.graphics.drawable.RippleDrawable
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.drawable.toDrawable
 import androidx.recyclerview.widget.RecyclerView
 import helium314.keyboard.expander.Snippet
-import helium314.keyboard.keyboard.clipboard.ClipboardLayoutParams
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.panel.PanelHeader
 
 /**
- * The rows of the snippets panel: a trigger and the one-line preview of what it inserts.
+ * The rows of the snippets panel: what a snippet is called, one line of what it inserts, and a
+ * pencil that opens it in the editor.
  *
- * Reuses [ClipboardLayoutParams] for item margins so rows sit on the same grid as the clipboard
- * panel's, and takes its colours and typeface from the keyboard's own draw params, so a theme
- * applies without this class knowing anything about themes.
+ * Flat rows with a line between them, so that four fit where two cards did.
  */
 @SuppressLint("ClickableViewAccessibility") // onClick does the work; onTouch only feeds back
 class SnippetsAdapter(
-    private val layoutParams: ClipboardLayoutParams,
     private val onTapped: (Snippet) -> Unit,
+    private val onEdit: (Snippet) -> Unit,
     private val onPressed: () -> Unit,
 ) : RecyclerView.Adapter<SnippetsAdapter.ViewHolder>() {
 
@@ -37,10 +45,8 @@ class SnippetsAdapter(
             notifyDataSetChanged()
         }
 
-    var itemBackgroundId = 0
     var itemTypeFace: Typeface? = null
     var itemTextColor = 0
-    var itemTextSize = 0f
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val view = LayoutInflater.from(parent.context).inflate(R.layout.snippet_entry_key, parent, false)
@@ -51,54 +57,46 @@ class SnippetsAdapter(
 
     override fun getItemCount() = rows.size
 
-    inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view), View.OnClickListener,
-        View.OnTouchListener {
-        private val triggerView: TextView
-        private val previewView: TextView
+    inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val dimColor = ColorUtils.setAlphaComponent(itemTextColor, 0xB3)
+        private val triggerView = view.findViewById<TextView>(R.id.snippet_entry_trigger).apply {
+            typeface = itemTypeFace
+            setTextColor(dimColor)
+        }
+        private val previewView = view.findViewById<TextView>(R.id.snippet_entry_preview).apply {
+            typeface = itemTypeFace
+            setTextColor(dimColor)
+        }
 
-        // onClick does the work; onTouch only feeds back
         init {
-            view.apply {
-                setOnClickListener(this@ViewHolder)
-                setOnTouchListener(this@ViewHolder)
-                setBackgroundResource(itemBackgroundId)
-                isHapticFeedbackEnabled = false
+            val pressed = ColorStateList.valueOf(ColorUtils.setAlphaComponent(itemTextColor, 0x33))
+            view.background = RippleDrawable(pressed, null, Color.WHITE.toDrawable())
+            view.isHapticFeedbackEnabled = false
+            view.setOnClickListener { onTapped(rows[bindingAdapterPosition].snippet) }
+            view.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) onPressed()
+                false // the click listener still gets it
             }
-            Settings.getValues().mColors.setBackground(view, ColorType.KEY_BACKGROUND)
-            triggerView = view.findViewById<TextView>(R.id.snippet_entry_trigger).apply {
-                typeface = itemTypeFace
-                setTextColor(itemTextColor)
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, itemTextSize)
+            view.findViewById<View>(R.id.snippet_entry_line)
+                .setBackgroundColor(ColorUtils.setAlphaComponent(itemTextColor, 0x26))
+            view.findViewById<ImageView>(R.id.snippet_entry_edit).apply {
+                isActivated = true
+                Settings.getValues().mColors.setColor(this, ColorType.TOOL_BAR_KEY)
+                PanelHeader.onTap(this) { onEdit(rows[bindingAdapterPosition].snippet) }
             }
-            previewView = view.findViewById<TextView>(R.id.snippet_entry_preview).apply {
-                typeface = itemTypeFace
-                setTextColor(itemTextColor)
-                // smaller than the trigger: the trigger is what you are looking for, the preview
-                // only confirms you found it
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, itemTextSize * 0.8f)
-            }
-            layoutParams.setItemProperties(view)
         }
 
         fun setContent(row: PanelRow) {
-            itemView.tag = row.snippet
-            // The name is shown beside the trigger, never instead of it: the trigger is what has to
-            // be typed, and hiding it behind a friendly label would make the panel useless for
-            // learning one's own snippets.
-            triggerView.text =
-                if (row.snippet.name.isEmpty()) row.snippet.trigger
-                else "${row.snippet.name}  ${row.snippet.trigger}"
+            // The name stands beside the trigger, never instead of it: the trigger is what has to
+            // be typed, and hiding it would make the panel useless for learning one's own snippets.
+            val snippet = row.snippet
+            val title = SpannableStringBuilder(snippet.name.ifEmpty { snippet.trigger })
+            title.setSpan(StyleSpan(Typeface.BOLD), 0, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            title.setSpan(ForegroundColorSpan(itemTextColor), 0, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (snippet.name.isNotEmpty()) title.append("  ").append(snippet.trigger)
+            triggerView.text = title
             previewView.text = row.preview
             previewView.visibility = if (row.preview.isEmpty()) View.GONE else View.VISIBLE
-        }
-
-        override fun onClick(view: View) {
-            onTapped(view.tag as Snippet)
-        }
-
-        override fun onTouch(view: View, event: MotionEvent): Boolean {
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) onPressed()
-            return false // the click listener still gets it
         }
     }
 }

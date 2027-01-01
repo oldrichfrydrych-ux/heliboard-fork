@@ -4,6 +4,7 @@ package helium314.keyboard.expander.panel
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
@@ -24,11 +25,11 @@ class FolderChipTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
     private fun chip(selected: Boolean, color: Int = Color.WHITE): TextView =
-        FolderChip.create(context, "Work", selected, color, 42f, null) { }
+        FolderChip.create(context, "Work", selected, color, null) { }
 
     @Test fun itIsAtLeast48DpEachWay() {
         val dp = context.resources.displayMetrics.density
-        val chip = FolderChip.create(context, "a", false, Color.WHITE, 12f, null) { }
+        val chip = FolderChip.create(context, "a", false, Color.WHITE, null) { }
         chip.measure(0, 0)
         assertTrue(chip.measuredHeight >= 48 * dp, "${chip.measuredHeight / dp} dp high")
         assertTrue(chip.measuredWidth >= 48 * dp, "${chip.measuredWidth / dp} dp wide")
@@ -48,7 +49,7 @@ class FolderChipTest {
     @Test fun theChosenOneIsReadableWhateverTheTheme() {
         for (color in listOf(Color.WHITE, Color.BLACK, Color.GRAY, Color.RED, Color.CYAN, 0xFF6750A4.toInt())) {
             val chip = chip(selected = true, color = color)
-            val fill = (chip.background as GradientDrawable).color!!.defaultColor
+            val fill = ((chip.background as InsetDrawable).drawable as GradientDrawable).color!!.defaultColor
             assertEquals(color, fill)
             val contrast = ColorUtils.calculateContrast(chip.currentTextColor, fill)
             assertTrue(contrast >= 4.5, "contrast $contrast on ${Integer.toHexString(color)}")

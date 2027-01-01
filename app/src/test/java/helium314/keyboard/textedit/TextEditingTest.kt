@@ -138,6 +138,13 @@ class TextEditingTest {
         assertTrue(TextEditing.isOpen)
     }
 
+    @Test fun `looking behind More does not cost the undo`() {
+        field("a kůň b", "kůň")
+        logic.editSelectedText(::withoutAccents)
+        press(KeyCode.TOOLBAR_MORE)
+        assertTrue(TextEditing.canUndo)
+    }
+
     @Test fun `pasting leaves the formatting behind`() {
         val clipboard = latinIME.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newHtmlText("", Html.fromHtml("<b>tučně</b>", 0), "<b>tučně</b>"))

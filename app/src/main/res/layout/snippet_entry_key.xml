@@ -9,24 +9,55 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingVertical="6dp"
-        android:paddingHorizontal="10dp"
         android:hapticFeedbackEnabled="false"
         android:soundEffectsEnabled="false">
 
-    <TextView
-        android:id="@+id/snippet_entry_trigger"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textStyle="bold"/>
+        android:gravity="center_vertical"
+        android:minHeight="52dp"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="4dp">
 
-    <TextView
-        android:id="@+id/snippet_entry_preview"
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/snippet_entry_trigger"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textSize="15sp"/>
+
+            <TextView
+                android:id="@+id/snippet_entry_preview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textSize="13sp"/>
+
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/snippet_entry_edit"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/expander_edit_snippet"
+            android:scaleType="center"
+            android:src="@drawable/ic_edit"/>
+
+    </LinearLayout>
+
+    <View
+        android:id="@+id/snippet_entry_line"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"/>
+        android:layout_height="1dp"/>
 
 </LinearLayout>

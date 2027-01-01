@@ -11,18 +11,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.expander.Snippet
+import helium314.keyboard.expander.editor.SnippetPreview
 import helium314.keyboard.latin.R
 
 /** One snippet in the list in the settings. */
 @Composable
-fun SnippetRow(snippet: Snippet, onClick: () -> Unit) {
+fun SnippetRow(snippet: Snippet, all: List<Snippet>, onClick: () -> Unit) {
+    val context = LocalContext.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -41,7 +45,7 @@ fun SnippetRow(snippet: Snippet, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                snippet.expansion,
+                remember(snippet, all) { SnippetPreview.text(context, snippet.expansion, all) },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

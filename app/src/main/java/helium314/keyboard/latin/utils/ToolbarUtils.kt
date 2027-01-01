@@ -22,6 +22,7 @@ import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ToolbarKey.*
 import helium314.keyboard.textedit.addEditTextKeyOnce
+import helium314.keyboard.toolbar.ToolbarPlaces
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -138,8 +139,8 @@ enum class ToolbarMode {
 val toolbarKeyStrings = entries.associateWithTo(EnumMap(ToolbarKey::class.java)) { it.toString().lowercase(Locale.US) }
 
 val defaultToolbarPref by lazy {
-    val default = listOf(SETTINGS, VOICE, CLIPBOARD, SNIPPETS, UNDO, REDO, SELECT_WORD, EDIT_TEXT, COPY, PASTE, LEFT, RIGHT)
-    val others = entries.filterNot { it in default || it == CLOSE_HISTORY }
+    val default = ToolbarPlaces.DEFAULT
+    val others = (listOf(ONE_HANDED, INCOGNITO) + entries).distinct().filterNot { it in default || it == CLOSE_HISTORY }
     default.joinToString(Separators.ENTRY) { it.name + Separators.KV + true } + Separators.ENTRY +
             others.joinToString(Separators.ENTRY) { it.name + Separators.KV + false }
 }
@@ -149,7 +150,7 @@ val defaultPinnedToolbarPref = entries.filterNot { it == CLOSE_HISTORY }.joinToS
 }
 
 val defaultClipboardToolbarPref by lazy {
-    val default = listOf(CLEAR_CLIPBOARD, UP, DOWN, LEFT, RIGHT, UNDO, CUT, COPY, PASTE, SELECT_WORD, SEARCH_CLIPBOARD, CLOSE_HISTORY)
+    val default = listOf(CLEAR_CLIPBOARD, SEARCH_CLIPBOARD) // the way back and the title are always there
     val others = entries.filterNot { it in default }
     default.joinToString(Separators.ENTRY) { it.name + Separators.KV + true } + Separators.ENTRY +
             others.joinToString(Separators.ENTRY) { it.name + Separators.KV + false }
@@ -158,10 +159,10 @@ val defaultClipboardToolbarPref by lazy {
 /** add missing keys, typically because a new key has been added */
 fun upgradeToolbarPrefs(prefs: SharedPreferences) {
     prefs.getString(Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, null)?.let {
-        prefs.edit { putString(Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, addSearchKeyOnce(it)) }
+        prefs.edit { putString(Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, ToolbarPlaces.newClipboardOrderOnce(addSearchKeyOnce(it))) }
     }
     prefs.getString(Settings.PREF_TOOLBAR_KEYS, null)?.let {
-        prefs.edit { putString(Settings.PREF_TOOLBAR_KEYS, addEditTextKeyOnce(it)) }
+        prefs.edit { putString(Settings.PREF_TOOLBAR_KEYS, ToolbarPlaces.newOrderOnce(addEditTextKeyOnce(it))) }
     }
     upgradeToolbarPref(prefs, Settings.PREF_TOOLBAR_KEYS, defaultToolbarPref)
     upgradeToolbarPref(prefs, Settings.PREF_PINNED_TOOLBAR_KEYS, defaultPinnedToolbarPref)

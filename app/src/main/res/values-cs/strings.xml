@@ -612,7 +612,6 @@
     <string name="text_edit_task">Úkol</string>
     <string name="text_edit_event">Událost</string>
     <string name="text_edit_close">Zavřít úpravy textu</string>
-    <string name="text_edit_select_first">Nejdřív označ text</string>
     <string name="text_edit_too_long">Označený text je moc dlouhý</string>
     <string name="text_edit_password">V poli pro heslo to nejde</string>
     <string name="theming_per_app_note">Co klávesnice dělá jinak podle aplikace. Všude jinde platí obvyklé nastavení.</string>

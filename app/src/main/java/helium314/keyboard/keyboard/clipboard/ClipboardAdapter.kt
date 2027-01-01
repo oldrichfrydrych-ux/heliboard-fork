@@ -13,6 +13,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import helium314.keyboard.clipboard.ClipAge
 import helium314.keyboard.clipboard.ClipPartButtons
 import helium314.keyboard.expander.ClipToSnippet
 import helium314.keyboard.latin.ClipboardHistoryEntry
@@ -83,6 +84,7 @@ class ClipboardAdapter(
 
         private val pinnedIconView: ImageView
         private val contentTextView: TextView
+        private val ageView: TextView
         private val contentImageView: ImageView
         private val toSnippetView: ImageView
         private val partsView: LinearLayout = view.findViewById(R.id.clipboard_entry_parts)
@@ -105,6 +107,10 @@ class ClipboardAdapter(
                 setTextColor(itemTextColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, itemTextSize)
             }
+            ageView = view.findViewById<TextView>(R.id.clipboard_entry_age).apply {
+                typeface = itemTypeFace
+                setTextColor(itemTextColor)
+            }
             contentImageView = view.findViewById(R.id.clipboard_entry_image_content)
             clipboardLayoutParams.setItemProperties(view)
             val colors = Settings.getValues().mColors
@@ -114,7 +120,7 @@ class ClipboardAdapter(
             // snippet dialog instead of also pasting the entry. It is why the icon gives no key
             // haptic either -- the row's OnTouchListener is what plays that.
             toSnippetView = view.findViewById<ImageView>(R.id.clipboard_entry_to_snippet).apply {
-                setImageResource(R.drawable.ic_plus)
+                setImageResource(R.drawable.ic_snippets)
                 setOnClickListener { keyEventListener.onSnippetFromClip(itemView.tag as Long) }
             }
             colors.setColor(toSnippetView, ColorType.KEY_ICON)
@@ -128,6 +134,7 @@ class ClipboardAdapter(
             } else {
                 contentTextView.text = historyEntry.text?.take(1000) // truncate displayed text for performance reasons
             }
+            ageView.text = ClipAge.of(itemView.context, historyEntry.timeStamp, historyEntry.isPinned)
             pinnedIconView.visibility = if (historyEntry.isPinned) View.VISIBLE else View.GONE
             // Tactus (F8): asked per bound row, so switching the expander off and reopening the
             // panel hides it on rows whose holders are recycled.

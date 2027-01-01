@@ -29,6 +29,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         style="?attr/suggestionStripViewStyle"
+        android:fillViewport="true"
         android:scrollbarThumbHorizontal="@color/toolbar_scrollbar" >
         <LinearLayout
             android:id="@+id/clipboard_strip"

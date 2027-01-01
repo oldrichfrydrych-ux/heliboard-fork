@@ -281,7 +281,8 @@ object TextExpanderController {
         // Reading the text before the cursor directly looks equivalent and is not: with a
         // selection that is the text before the selection *start*, so a tap over a mid-word
         // selection deleted the rest of the word, silently.
-        val query = panelQuery(connection)
+        // A word the snippet has nothing to do with was not a search for it, and stays.
+        val query = panelQuery(connection).takeIf(snippet::matches).orEmpty()
         // The one path where a selection can exist, which is why `{selection}` is reachable from
         // the panel only: typing a trigger means nothing is selected, and the chip needs a
         // non-empty query, which a selection rules out.

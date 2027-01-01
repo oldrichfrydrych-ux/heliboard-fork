@@ -254,7 +254,6 @@
     <string name="text_edit_task">Task</string>
     <string name="text_edit_event">Event</string>
     <string name="text_edit_close">Close text edits</string>
-    <string name="text_edit_select_first">Select some text first</string>
     <string name="text_edit_too_long">Too much text selected</string>
     <string name="text_edit_password">Not available in a password field</string>
     <!-- One app's page in the settings: what the keyboard does differently in that app. -->

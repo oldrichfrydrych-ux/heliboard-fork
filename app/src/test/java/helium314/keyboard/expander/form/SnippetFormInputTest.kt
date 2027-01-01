@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.expander.form
 
+import android.text.InputType
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.view.View
@@ -13,6 +14,7 @@ import helium314.keyboard.expander.Snippet
 import helium314.keyboard.expander.TriggerMode
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.settings.Settings
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -47,6 +49,20 @@ class SnippetFormInputTest : SnippetFormHarness() {
         input('2')
         assertEquals("", text)
         assertEquals(listOf("42"), SnippetFormController.current()!!.answers)
+    }
+
+    /** The field stays empty while the answer is typed, so going by the field gives "PETR". */
+    @Test fun `only the first letter of an answer is a capital`() {
+        ShadowInputMethodService.currentInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        setText("")
+        SnippetFormController.open("{input:Jméno}", 0, 0, FormTrigger("", "", "", false))
+        fun caps() = latinIME.inputLogic.getCurrentAutoCapsState(Settings.getValues()) != 0
+        assertTrue(caps())
+        input('P')
+        assertFalse(caps())
+        functionalKeyPress(KeyCode.DELETE)
+        assertTrue(caps())
+        ShadowInputMethodService.currentInputType = InputType.TYPE_CLASS_TEXT
     }
 
     @Test fun `a keystroke with no form open reaches the field as usual`() {

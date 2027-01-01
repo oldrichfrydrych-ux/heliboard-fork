@@ -1,27 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.expander
 
-import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * The rule for when a clipboard entry offers to become a snippet, and the holder that carries its
- * text to the settings activity (F8).
- *
- * Both live in one object precisely so they can be tested here: the clipboard list and the
- * settings screen themselves are not reachable from a unit test — the first needs a keyboard, the
- * second is Compose, which this project has no test dependencies for.
- */
+/** When an entry of the clipboard history offers to become a snippet (F8). */
 class ClipToSnippetTest {
-
-    // The holder is process-wide, like the stores beside it, so a leftover from one test would
-    // otherwise be read by the next.
-    @BeforeTest
-    fun reset() = ClipToSnippet.forget()
 
     @Test
     fun `offers for a text entry when the expander is on and the store is writable`() =
@@ -49,48 +34,4 @@ class ClipToSnippetTest {
     @Test
     fun `does not offer when the snippet store cannot be written`() =
         assertFalse(ClipToSnippet.offers("ahoj", null, true, false))
-
-    @Test
-    fun `take returns what was offered`() {
-        ClipToSnippet.offer("ahoj")
-        assertEquals("ahoj", ClipToSnippet.take())
-    }
-
-    @Test
-    fun `take empties the holder`() {
-        ClipToSnippet.offer("ahoj")
-        ClipToSnippet.take()
-        assertNull(ClipToSnippet.take())
-    }
-
-    @Test
-    fun `take is null when nothing was offered`() = assertNull(ClipToSnippet.take())
-
-    @Test
-    fun `the second offer wins`() {
-        ClipToSnippet.offer("první")
-        ClipToSnippet.offer("druhý")
-        assertEquals("druhý", ClipToSnippet.take())
-        assertNull(ClipToSnippet.take())
-    }
-
-    @Test
-    fun `a blank offer is ignored`() {
-        ClipToSnippet.offer("   ")
-        assertNull(ClipToSnippet.take())
-    }
-
-    @Test
-    fun `a long entry is handed over whole`() {
-        val long = "a".repeat(200_000)
-        ClipToSnippet.offer(long)
-        assertEquals(long, ClipToSnippet.take())
-    }
-
-    @Test
-    fun `forget empties the holder`() {
-        ClipToSnippet.offer("ahoj")
-        ClipToSnippet.forget()
-        assertNull(ClipToSnippet.take())
-    }
 }

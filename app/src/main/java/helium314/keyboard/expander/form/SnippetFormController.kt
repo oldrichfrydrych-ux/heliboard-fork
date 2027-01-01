@@ -116,6 +116,16 @@ object SnippetFormController {
     }
 
     /**
+     * The answer being typed, or null when no form is open. Capitals go by it: the field does not
+     * change while the form is open, so going by the field would ask for them all along.
+     */
+    @JvmStatic
+    fun answerBeingTyped(): String? = form?.let {
+        // a filled-in answer is replaced by the next letter
+        if (it.isPrefilled) "" else it.answers.getOrElse(it.activeIndex) { "" }
+    }
+
+    /**
      * Offers a backspace to the form.
      *
      * @return whether the form took it, which is true whenever one is open even if the active field

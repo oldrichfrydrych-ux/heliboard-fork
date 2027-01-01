@@ -10,6 +10,8 @@ import android.os.SystemClock
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.core.database.getStringOrNull
+import helium314.keyboard.clipboard.ClipRetention
+import helium314.keyboard.clipboard.RemovedClips
 import helium314.keyboard.latin.ClipboardHistoryEntry
 import helium314.keyboard.latin.common.FileUtils
 import helium314.keyboard.latin.settings.Defaults
@@ -176,15 +178,21 @@ class ClipboardDao private constructor(private val db: Database) {
 
     // RecyclerView initiates this, so we don't call listener (or we'll get an IndexOutOfRangeException from RecyclerView)
     fun deleteClip(id: Long): Boolean {
-        delete(listOf(get(id) ?: return false))
+        remove(listOf(get(id) ?: return false))
         return true
     }
 
-    private fun delete(entries: List<ClipboardHistoryEntry>) = synchronized(this) {
+    /** Tactus: as [delete], but it can be put back for a while. */
+    private fun remove(entries: List<ClipboardHistoryEntry>) {
+        delete(entries, keepFiles = true)
+        RemovedClips.hold(this, entries)
+    }
+
+    private fun delete(entries: List<ClipboardHistoryEntry>, keepFiles: Boolean = false) = synchronized(this) {
         if (entries.isEmpty()) return@synchronized
         cache.removeAll(entries)
         db.writableDatabase.delete(TABLE, "$COLUMN_ID IN (${entries.joinToString(",") { it.id.toString() }})", null)
-        entries.forEach { if (it.filename != null) File(clipFilesDir, it.filename).delete() }
+        if (!keepFiles) entries.forEach { if (it.filename != null) File(clipFilesDir, it.filename).delete() }
     }
 
     fun clearOldClips(now: Boolean = false) {
@@ -195,7 +203,7 @@ class ClipboardDao private constructor(private val db: Database) {
 
         lastClearOldClips = SystemClock.elapsedRealtime()
         val retentionTime = Settings.getValues()?.mClipboardHistoryRetentionTime ?: 121L
-        if (retentionTime > 120) return
+        if (retentionTime == ClipRetention.FOREVER.toLong()) return
         val minTime = System.currentTimeMillis() - retentionTime * 60 * 1000L
         val toRemove = cache.filter { it.timeStamp < minTime && !it.isPinned }
         delete(toRemove)
@@ -209,7 +217,7 @@ class ClipboardDao private constructor(private val db: Database) {
         }
         if (indicesToRemove.isEmpty())
             return // nothing to remove
-        delete(cache.filter { !it.isPinned })
+        remove(cache.filter { !it.isPinned })
         // One by one and from the end: a pinned clip may sit between them, and the rows still to be
         // reported must keep their positions.
         indicesToRemove.asReversed().forEach { listener?.onClipsRemoved(it, 1) }

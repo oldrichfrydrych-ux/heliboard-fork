@@ -11,6 +11,7 @@ import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -49,6 +50,7 @@ class ClipSearchActivity : ComponentActivity(), OnKeyEventListener {
     private lateinit var query: EditText
     private lateinit var empty: TextView
     private lateinit var filter: ClipFilter
+    private var undoBar: UndoBar? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,8 +73,14 @@ class ClipSearchActivity : ComponentActivity(), OnKeyEventListener {
         setUpList()
         setUpField()
         reload()
-        KeyboardSwitcher.getInstance().resetKeyboardStateToAlphabet()
+        KeyboardSwitcher.getInstance().resetKeyboardStateToAlphabet() // also closes the panel, and its offer to put clips back
+        undoBar = UndoBar(findViewById<View>(R.id.clip_search_list).parent as FrameLayout) { reload() }.apply { start() }
         query.requestFocus()
+    }
+
+    override fun onDestroy() {
+        undoBar?.stop()
+        super.onDestroy()
     }
 
     @SuppressLint("CustomViewStyleable")

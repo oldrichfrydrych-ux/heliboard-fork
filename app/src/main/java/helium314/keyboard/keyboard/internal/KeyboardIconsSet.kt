@@ -126,9 +126,8 @@ class KeyboardIconsSet private constructor() {
             ToolbarKey.entries.forEach {
                 put(it.name.lowercase(Locale.US), when (it) {
                     ToolbarKey.VOICE -> R.drawable.sym_keyboard_voice_holo
-                    ToolbarKey.CLIPBOARD -> R.drawable.sym_keyboard_clipboard_holo
-                    // reuses the expander's own edit icon; a dedicated one is a follow-up
-                    ToolbarKey.SNIPPETS -> R.drawable.ic_edit
+                    ToolbarKey.CLIPBOARD -> R.drawable.ic_clipboard_lines
+                    ToolbarKey.SNIPPETS -> R.drawable.ic_snippets
                     ToolbarKey.NUMPAD -> R.drawable.sym_keyboard_numpad_key_holo
                     ToolbarKey.DPAD -> R.drawable.ic_dpad
                     ToolbarKey.UNDO -> R.drawable.ic_undo
@@ -194,8 +193,8 @@ class KeyboardIconsSet private constructor() {
             ToolbarKey.entries.forEach {
                 put(it.name.lowercase(Locale.US), when (it) {
                     ToolbarKey.VOICE -> R.drawable.sym_keyboard_voice_lxx
-                    ToolbarKey.CLIPBOARD -> R.drawable.sym_keyboard_clipboard_lxx
-                    ToolbarKey.SNIPPETS -> R.drawable.ic_edit // no per-set variant yet
+                    ToolbarKey.CLIPBOARD -> R.drawable.ic_clipboard_lines
+                    ToolbarKey.SNIPPETS -> R.drawable.ic_snippets
                     ToolbarKey.NUMPAD -> R.drawable.sym_keyboard_numpad_key_lxx
                     ToolbarKey.DPAD -> R.drawable.ic_dpad
                     ToolbarKey.UNDO -> R.drawable.ic_undo
@@ -261,8 +260,8 @@ class KeyboardIconsSet private constructor() {
             ToolbarKey.entries.forEach {
                 put(it.name.lowercase(Locale.US), when (it) {
                     ToolbarKey.VOICE -> R.drawable.sym_keyboard_voice_rounded
-                    ToolbarKey.CLIPBOARD -> R.drawable.sym_keyboard_clipboard_rounded
-                    ToolbarKey.SNIPPETS -> R.drawable.ic_edit // no per-set variant yet
+                    ToolbarKey.CLIPBOARD -> R.drawable.ic_clipboard_lines
+                    ToolbarKey.SNIPPETS -> R.drawable.ic_snippets
                     ToolbarKey.NUMPAD -> R.drawable.sym_keyboard_numpad_key_lxx
                     ToolbarKey.DPAD -> R.drawable.ic_dpad_rounded
                     ToolbarKey.UNDO -> R.drawable.ic_undo_rounded

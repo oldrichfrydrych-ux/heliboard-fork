@@ -5,27 +5,17 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.exclude
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,21 +24,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import helium314.keyboard.expander.ExpanderEngine
-import helium314.keyboard.expander.ImmediateRefusal
 import helium314.keyboard.expander.Snippet
-import helium314.keyboard.expander.TriggerMode
 import helium314.keyboard.expander.SnippetStore
-import helium314.keyboard.expander.settings.SnippetAppsField
-import helium314.keyboard.expander.settings.SnippetFormProblems
+import helium314.keyboard.expander.editor.SnippetEditor
 import helium314.keyboard.expander.settings.SnippetRow
 import helium314.keyboard.expander.settings.SnippetsNotBackedUp
 import helium314.keyboard.expander.settings.UnreadableSnippets
@@ -65,10 +50,10 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.IntentUtils
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.settings.SearchScreen
+import helium314.keyboard.settings.SettingsRequest
 import helium314.keyboard.settings.filePicker
 import helium314.keyboard.settings.layoutIntent
 import helium314.keyboard.settings.dialogs.InfoDialog
-import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.latin.utils.previewDark
 import java.text.SimpleDateFormat
@@ -79,12 +64,13 @@ import java.util.Locale
 fun ExpanderScreen(
     onClickBack: () -> Unit,
     /**
-     * Tactus (F8): a clipboard entry the user asked to turn into a snippet. Not null means the add
-     * dialog opens at once with this in its expansion field; the trigger is left empty, because a
-     * trigger is short and personal and a guessed one is harder to notice than a blank field.
+     * The snippet the keyboard asked for, whose editor opens at once. With a new one the trigger is
+     * left empty, because it is short and personal, and a guessed one is harder to notice than a
+     * blank field.
      */
-    newSnippetText: String? = null,
+    request: SettingsRequest? = null,
 ) {
+    val newSnippetText = (request as? SettingsRequest.NewSnippet)?.text
     val ctx = LocalContext.current
     // Resources, not ctx.getString, for anything read inside a picker callback: lint rejects
     // LocalContext.current.getString as not configuration-aware (LocalContextGetResourceValueCall),
@@ -100,7 +86,7 @@ fun ExpanderScreen(
     // change, a resize -- or a half-written snippet is thrown away without a word. The open
     // snippet is held by its trigger rather than as a value, because a trigger is a String and
     // needs no Saver, and because looking it up again is the right answer if it has gone.
-    var selectedTrigger: String? by rememberSaveable { mutableStateOf(null) }
+    var selectedTrigger: String? by rememberSaveable { mutableStateOf((request as? SettingsRequest.EditSnippet)?.trigger) }
     val selected = selectedTrigger?.let { t -> snippets.firstOrNull { it.trigger == t } }
     // Saveable, so cancelling the dialog and then rotating does not bring it back, and so a
     // rotation while it is open does not close it -- by then [newSnippetText] is long null, the
@@ -193,215 +179,76 @@ fun ExpanderScreen(
         }
     }
 
-    SearchScreen(
-        onClickBack = onClickBack,
-        title = { Text(stringResource(R.string.settings_screen_expander)) },
-        menu = menuItems,
-        filteredItems = { term ->
-            snippets.filter { it.matches(term) }
-        },
-        header = {
-            Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                // An empty list means one of two very different things, and the user cannot tell them
-                // apart: no snippets, or snippets that would not parse. In the second case the store
-                // refuses every write to keep the stored text intact, so it is said, and there is a
-                // way out.
-                if (unreadable)
-                    UnreadableSnippets(onReport = { report = it }, onStartedAgain = { refresh() })
-                // A store written before triggers ignored case can hold ;adr and ;Adr. Neither is
-                // deleted — that would be destroying the user's data to tidy up after a rule change —
-                // so it is said out loud instead, and the user decides which to keep.
-                if (collisions)
+    // The editor covers the list, which stays where it was but must not be read out from under it.
+    val isEditing = selected != null || showAdd
+    // Under an editor that opens at once there is no list yet: composed together, the list would be
+    // the one to answer the back gesture, and what is being written would be gone.
+    var hasList by remember { mutableStateOf(!isEditing) }
+    if (!isEditing) hasList = true
+    if (hasList) Box(if (isEditing) Modifier.fillMaxSize().clearAndSetSemantics { } else Modifier.fillMaxSize()) {
+        SearchScreen(
+            onClickBack = onClickBack,
+            title = { Text(stringResource(R.string.settings_screen_expander)) },
+            menu = menuItems,
+            filteredItems = { term ->
+                snippets.filter { it.matches(term) }
+            },
+            header = {
+                Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+                    // An empty list means one of two very different things, and the user cannot tell them
+                    // apart: no snippets, or snippets that would not parse. In the second case the store
+                    // refuses every write to keep the stored text intact, so it is said, and there is a
+                    // way out.
+                    if (unreadable)
+                        UnreadableSnippets(onReport = { report = it }, onStartedAgain = { refresh() })
+                    // A store written before triggers ignored case can hold ;adr and ;Adr. Neither is
+                    // deleted — that would be destroying the user's data to tidy up after a rule change —
+                    // so it is said out loud instead, and the user decides which to keep.
+                    if (collisions)
+                        Text(
+                            stringResource(R.string.expander_collision_warning),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    // Not while the store is unreadable: the warning above says so, and "add one" would
+                    // be wrong.
+                    if (snippets.isEmpty() && !unreadable)
+                        Text(
+                            stringResource(R.string.expander_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    if (snippets.isNotEmpty()) SnippetsNotBackedUp()
                     Text(
-                        stringResource(R.string.expander_collision_warning),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                // Not while the store is unreadable: the warning above says so, and "add one" would
-                // be wrong.
-                if (snippets.isEmpty() && !unreadable)
-                    Text(
-                        stringResource(R.string.expander_empty),
-                        style = MaterialTheme.typography.bodyMedium,
+                        stringResource(R.string.expander_backup_note),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                if (snippets.isNotEmpty()) SnippetsNotBackedUp()
-                Text(
-                    stringResource(R.string.expander_backup_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                }
+            },
+            itemContent = { snippet ->
+                SnippetRow(snippet, snippets) { selectedTrigger = snippet.trigger }
             }
-        },
-        itemContent = { snippet ->
-            SnippetRow(snippet) { selectedTrigger = snippet.trigger }
+        )
+        // No Add button while the store cannot be read: the save would be refused, and a button that
+        // does nothing is worse than no button.
+        if (!unreadable) {
+            ExtendedFloatingActionButton(
+                onClick = { showAdd = true },
+                text = { Text(stringResource(R.string.expander_add_snippet)) },
+                icon = { Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.expander_add_snippet)) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(all = 12.dp)
+                    .then(Modifier.safeDrawingPadding())
+            )
         }
-    )
+    }
     report?.let { message ->
         InfoDialog(message) { report = null }
     }
-    if (selected != null) {
-        EditSnippetDialog(selected, onDismiss = { selectedTrigger = null; refresh() })
-    }
-    if (showAdd) {
-        EditSnippetDialog(
-            Snippet("", pendingText ?: ""),
-            isNew = true,
-            onDismiss = { showAdd = false; pendingText = null; refresh() },
-        )
-    }
-    // No Add button while the store cannot be read: the save would be refused, and a button that
-    // does nothing is worse than no button.
-    if (!unreadable) {
-        ExtendedFloatingActionButton(
-            onClick = { showAdd = true },
-            text = { Text(stringResource(R.string.expander_add_snippet)) },
-            icon = { Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.expander_add_snippet)) },
-            modifier = Modifier.wrapContentSize(Alignment.BottomEnd).padding(all = 12.dp)
-                .then(Modifier.safeDrawingPadding())
-        )
-    }
-}
-
-@Composable
-private fun EditSnippetDialog(snippet: Snippet, isNew: Boolean = false, onDismiss: () -> Unit) {
-    val ctx = LocalContext.current
-    // Saveable, not plain remembered: these hold what the user has typed, and an activity rebuild
-    // used to drop all three. `mode` is an enum, which is Serializable and so goes in a Bundle as
-    // it is. The name and the folder are saved for the same reason -- they are typed text too, and
-    // leaving them on plain `remember` would reintroduce the bug for the two newest fields.
-    var trigger by rememberSaveable { mutableStateOf(snippet.trigger) }
-    var expansion by rememberSaveable { mutableStateOf(snippet.expansion) }
-    var mode by rememberSaveable { mutableStateOf(snippet.mode) }
-    var name by rememberSaveable { mutableStateOf(snippet.name) }
-    var folder by rememberSaveable { mutableStateOf(snippet.folder) }
-    var apps by rememberSaveable { mutableStateOf(snippet.apps) }
-
-    // the snippet being edited is not its own obstacle
-    val others = remember { SnippetStore.getAll(ctx).filterNot { !isNew && it == snippet } }
-    val trimmed = trigger.trim()
-
-    // Why this trigger could never fire immediately, if it could not. The rules live in
-    // ExpanderEngine so that they are tested with every other matching rule; this only renders
-    // the answer.
-    val refusal = if (mode == TriggerMode.IMMEDIATE) ExpanderEngine.immediateRefusalFor(trimmed, others) else null
-
-    // The other direction: a trigger that *extends* an existing immediate one would stop that one
-    // firing, so it is refused too. Otherwise the conflict arrives by the back door — set one
-    // immediate today, add the longer one tomorrow, and the first quietly dies.
-    val extendedImmediate = others.firstOrNull {
-        it.mode == TriggerMode.IMMEDIATE && trimmed.length > it.trigger.length &&
-            trimmed.startsWith(it.trigger, ignoreCase = true)
-    }
-
-    // Saving onto a trigger someone else holds used to delete that someone, silently: the store
-    // replaces on collision by design, and nothing asked first.
-    val duplicate = ExpanderEngine.duplicateTriggerIn(trimmed, others)
-
-    val error = when {
-        duplicate != null ->
-            stringResource(R.string.expander_duplicate_trigger_error, duplicate.expansion)
-        refusal == ImmediateRefusal.ENDS_WITH_SEPARATOR ->
-            stringResource(R.string.expander_mode_immediate_separator_error)
-        refusal == ImmediateRefusal.EXTENDED_BY_ANOTHER ->
-            stringResource(R.string.expander_mode_immediate_extended_error)
-        extendedImmediate != null ->
-            stringResource(R.string.expander_trigger_extends_immediate_error, extendedImmediate.trigger)
-        else -> null
-    }
-
-    fun save() {
-        SnippetStore.upsert(
-            ctx,
-            original = if (isNew) null else snippet,
-            Snippet(trimmed, expansion, mode, name = name.trim(), folder = folder.trim(), apps = apps),
-        )
-    }
-
-    // The trigger is the one field a new snippet always needs typed, and F8 exists to save taps:
-    // arriving at a dialog that is already filled in and still having to tap into the empty field
-    // would give one of them straight back. Only for a new snippet -- an edit opens with every
-    // field already filled, and nothing there is more obviously next than anything else.
-    val triggerFocus = remember { FocusRequester() }
-    if (isNew) LaunchedEffect(Unit) { triggerFocus.requestFocus() }
-
-    ThreeButtonAlertDialog(
-        onDismissRequest = onDismiss,
-        onConfirmed = { save() },
-        checkOk = { trigger.isNotBlank() && expansion.isNotBlank() && error == null },
-        confirmButtonText = stringResource(R.string.save),
-        neutralButtonText = if (isNew) null else stringResource(R.string.delete),
-        onNeutral = { SnippetStore.delete(ctx, snippet); onDismiss() },
-        title = { Text(stringResource(if (isNew) R.string.expander_add_snippet else R.string.expander_edit_snippet)) },
-        // A dialog window is not resized for the keyboard, so its space is taken off here; the fields then
-        // scroll in what is left and the buttons stay above the keyboard.
-        modifier = Modifier.windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.systemBars)),
-        scrollContent = true,
-        content = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextField(
-                    value = trigger,
-                    onValueChange = { trigger = it },
-                    modifier = Modifier.fillMaxWidth().focusRequester(triggerFocus),
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.expander_trigger_hint)) },
-                )
-                TextField(
-                    value = expansion,
-                    onValueChange = { expansion = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.expander_expansion_hint)) },
-                    keyboardActions = KeyboardActions { if (trigger.isNotBlank() && expansion.isNotBlank() && error == null) { save(); onDismiss() } }
-                )
-                // Both optional, and both only ever shown in the panel: a snippet with neither
-                // behaves exactly as it did before this feature.
-                TextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.expander_name_hint)) },
-                )
-                TextField(
-                    value = folder,
-                    onValueChange = { folder = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.expander_folder_hint)) },
-                )
-                SnippetAppsField(apps) { apps = it }
-                Text(
-                    stringResource(R.string.expander_placeholder_help),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                SnippetFormProblems(expansion)
-
-                Text(stringResource(R.string.expander_mode), style = MaterialTheme.typography.bodyMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = mode == TriggerMode.ON_DELIMITER,
-                        onClick = { mode = TriggerMode.ON_DELIMITER },
-                        label = { Text(stringResource(R.string.expander_mode_delimiter)) },
-                    )
-                    FilterChip(
-                        selected = mode == TriggerMode.IMMEDIATE,
-                        onClick = { mode = TriggerMode.IMMEDIATE },
-                        label = { Text(stringResource(R.string.expander_mode_immediate)) },
-                    )
-                }
-                if (error != null) {
-                    Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                } else if (mode == TriggerMode.IMMEDIATE) {
-                    Text(
-                        stringResource(R.string.expander_mode_immediate_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    )
+    if (selected != null)
+        SnippetEditor(selected, isNew = false) { selectedTrigger = null; refresh() }
+    if (showAdd)
+        SnippetEditor(Snippet("", pendingText ?: ""), isNew = true) { showAdd = false; pendingText = null; refresh() }
 }
 
 @Preview
