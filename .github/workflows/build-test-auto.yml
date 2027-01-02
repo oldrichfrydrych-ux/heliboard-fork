@@ -24,6 +24,10 @@ on:
       - 'gradlew'
       - 'gradlew.bat'
       - '.github/workflows/build-test-auto.yml'
+      # What the launch check consists of. A merge waits for this job, so a pull request that
+      # changes only these could never be merged without it.
+      - '.github/workflows/smoke-test.yml'
+      - 'tools/smoke-test.sh'
   workflow_dispatch:
 
 jobs:
