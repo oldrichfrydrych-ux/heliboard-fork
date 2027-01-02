@@ -46,6 +46,7 @@ ime="$package/helium314.keyboard.latin.LatinIME"
 
 fail() {
     echo "FAILED: $*" >&2
+    echo "The selected keyboard: $(dev shell settings get secure default_input_method)" >&2 || true
     dev logcat -b crash -d >&2 || true
     exit 1
 }
@@ -82,6 +83,7 @@ keyboard_shown() {
 }
 # Fails while Android has not yet noticed what was installed, which on a busy machine takes a moment.
 keyboard_enabled() { dev shell ime enable "$ime" >/dev/null 2>&1; }
+keyboard_selected() { dev shell settings get secure default_input_method | grep -qF "$package/"; }
 settings_shown() {
     dev shell dumpsys activity activities | grep -E "ResumedActivity" | grep -qF "$package/"
 }
@@ -106,6 +108,9 @@ wait_for "the keyboard is open" 60 keyboard_shown
 
 # Android starts it like this after a restart: the keyboard first, with nothing having been opened.
 dev shell am force-stop "$package"
+# Android puts another keyboard in the place of one that was stopped by force, on a busy machine only
+# after a moment. Selected before that, this one would be replaced again.
+for _ in $(seq 20); do keyboard_selected || break; sleep 1; done
 dev shell ime enable "$ime" >/dev/null
 dev shell ime set "$ime" >/dev/null
 open_field
