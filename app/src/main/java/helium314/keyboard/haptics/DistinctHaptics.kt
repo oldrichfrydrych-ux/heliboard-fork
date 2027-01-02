@@ -49,7 +49,7 @@ object DistinctHaptics {
      *  should follow. */
     @JvmStatic
     fun performForKey(view: View?, code: Int, event: HapticEvent): Boolean =
-        (event == HapticEvent.KEY_PRESS || event == HapticEvent.KEY_REPEAT) && perform(view, roleOf(code))
+        event == HapticEvent.KEY_PRESS && perform(view, roleOf(code)) // a repeat is a tick for every key
 
     @JvmStatic
     fun performForSwipeStart(view: View?) {
@@ -64,9 +64,10 @@ object DistinctHaptics {
 
     private fun perform(view: View?, role: HapticRole): Boolean {
         val constant = constantOf(role) ?: return false
-        if (view == null || !AudioAndHapticFeedbackManager.getInstance().mayVibrate()) return false
+        val manager = AudioAndHapticFeedbackManager.getInstance()
+        if (view == null || !manager.mayVibrate()) return false
         if (!view.context.prefs().getBoolean(PREF_DISTINCT_HAPTICS, DEFAULT)) return false
-        view.performHapticFeedback(constant, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING)
+        manager.performConstant(view, constant)
         return true
     }
 }

@@ -280,8 +280,16 @@ fun onLongClickToolbarKey(view: View, onCodeInput: (Int, Boolean) -> Unit) {
     AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, view, HapticEvent.KEY_LONG_PRESS)
     val longClickCode = getCodeForToolbarKeyLongClick(view.tag as ToolbarKey)
     if (longClickCode == KeyCode.KEY_REPEAT) {
-        onClickToolbarKey(view) { onCodeInput(it, false) }
-        repeatToolbarKey(view) { onClickToolbarKey(view) { onCodeInput(it, true) } }
+        // Tactus: the hold was felt just now, and what follows are ticks, no more than ten a second
+        val code = getCodeForToolbarKey(view.tag as ToolbarKey)
+        if (code == KeyCode.UNSPECIFIED) return
+        onCodeInput(code, false)
+        var repeats = 0
+        repeatToolbarKey(view) {
+            if (++repeats % 2 == 0)
+                AudioAndHapticFeedbackManager.getInstance().performHapticFeedback(view, HapticEvent.KEY_REPEAT)
+            onCodeInput(code, true)
+        }
     } else if (longClickCode != KeyCode.UNSPECIFIED) {
         onCodeInput(longClickCode, false)
     }

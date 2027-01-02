@@ -13,6 +13,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.View;
 
 import helium314.keyboard.event.HapticEvent;
+import helium314.keyboard.haptics.TimedVibration;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.settings.SettingsValues;
@@ -68,7 +69,7 @@ public final class AudioAndHapticFeedbackManager {
         if (mVibrator == null || milliseconds <= 0) {
             return;
         }
-        mVibrator.vibrate(milliseconds);
+        TimedVibration.vibrate(mVibrator, milliseconds);
     }
 
     public boolean mayVibrate() {
@@ -114,11 +115,18 @@ public final class AudioAndHapticFeedbackManager {
             vibrate(mSettingsValues.mKeypressVibrationDuration);
             return;
         }
+        if (hapticEvent == HapticEvent.KEY_LONG_PRESS && mSettingsValues.mKeypressVibrationDuration == 0) {
+            return; // the user chose to feel nothing
+        }
         // Go ahead with the system default
-        if (viewToPerformHapticFeedbackOn != null) {
-            viewToPerformHapticFeedbackOn.performHapticFeedback(
-                    hapticEvent.feedbackConstant,
-                    HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+        performConstant(viewToPerformHapticFeedbackOn, hapticEvent.feedbackConstant);
+    }
+
+    /** The one place that asks Android for feedback. The phone's own setting is respected. A view's
+     *  is not: it is off so that Android adds no feedback by itself, and this is ours. */
+    public void performConstant(final View view, final int feedbackConstant) {
+        if (view != null && mayVibrate()) {
+            view.performHapticFeedback(feedbackConstant, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
         }
     }
 

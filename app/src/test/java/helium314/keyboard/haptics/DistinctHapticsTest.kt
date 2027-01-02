@@ -4,7 +4,6 @@ package helium314.keyboard.haptics
 import android.media.AudioManager
 import android.text.InputType
 import android.view.HapticFeedbackConstants
-import android.view.View
 import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
 import helium314.keyboard.ShadowInputMethodService
@@ -26,28 +25,13 @@ import org.mockito.Mockito.`when`
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.Implementation
-import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
-import org.robolectric.shadows.ShadowView
 import org.robolectric.util.ReflectionHelpers
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-
-/** Robolectric records only the call without flags, and the keyboard uses the one with them. */
-@Implements(View::class)
-class ShadowHaptics : ShadowView() {
-    var felt = -1
-
-    @Implementation
-    fun performHapticFeedback(feedbackConstant: Int, flags: Int): Boolean {
-        felt = feedbackConstant
-        return true
-    }
-}
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [ShadowInputMethodService::class, ShadowHaptics::class])
