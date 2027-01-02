@@ -80,6 +80,8 @@ keyboard_shown() {
     [ $# -eq 4 ] && dev shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
     return 1
 }
+# Fails while Android has not yet noticed what was installed, which on a busy machine takes a moment.
+keyboard_enabled() { dev shell ime enable "$ime" >/dev/null 2>&1; }
 settings_shown() {
     dev shell dumpsys activity activities | grep -E "ResumedActivity" | grep -qF "$package/"
 }
@@ -94,7 +96,7 @@ dev logcat -b all -c || true
 dev shell settings put secure show_ime_with_hard_keyboard 1
 # A slow emulator says "System UI isn't responding" over everything. What this app does is in the logs.
 dev shell settings put global hide_error_dialogs 1
-dev shell ime enable "$ime" >/dev/null
+wait_for "Android knows the keyboard" 60 keyboard_enabled
 dev shell ime set "$ime" >/dev/null
 
 dev shell am start -W -n "$package/helium314.keyboard.settings.SettingsActivity" >/dev/null
