@@ -40,6 +40,18 @@ Zadání říká „kdy se vibruje, se nemění“ a zároveň chce vibraci na z
 a jen se zapnutým přepínačem. Jak se konstanty na telefonu liší, ukáže až zkouška; když Enter od písmene poslepu
 rozeznat nepůjde, mapování se změní.
 
+**Změna 2. 1. 2027, po auditu haptiky.** Přepínač vypnutý už neznamená přesně dřívější chování, protože se opravily
+vibrace společné pro celou klávesnici. Obojí vede přes jedno místo, `AudioAndHapticFeedbackManager.performConstant`:
+
+- Opakování při držení je `CLOCK_TICK` u každé klávesy i tlačítka lišty, nejvýš desetkrát za sekundu a bez zvuku.
+  Role se proto určuje jen u stisku.
+- Dlouhý stisk je vždy `LONG_PRESS`, i když si člověk nastavil vlastní délku stisku. Délka 0 mlčí i tady.
+- Vypnutá odezva na dotyk v telefonu platí i pro klávesnici. Vypnutá odezva jednotlivého pohledu ne, ta jen brání
+  tomu, aby Android přidal vlastní.
+- Vlastní délka se Androidu hlásí jako odezva na dotyk (`haptics/TimedVibration.kt`).
+- Nerušit se pozná i bez změny režimu zvonění, připnutí položky schránky a změna jazyka tahem po mezerníku jsou cítit
+  a touchpad zavibruje ve chvíli, kdy se ukáže.
+
 ## E5 · Tvar Enteru
 
 | Akce | Tvar |

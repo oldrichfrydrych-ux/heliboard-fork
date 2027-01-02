@@ -300,6 +300,7 @@
     <string name="theming_pressed_shape_needs_radius">Nejdřív nastavte Zaoblení kláves</string>
     <string name="theming_touch_light">Světlo pod prstem</string>
     <string name="theming_touch_light_off">Vypnuto</string>
+    <string name="tactus_vibrate_follows_phone">Jen když je v nastavení telefonu zapnutá odezva na dotyk</string>
     <string name="tactus_distinct_haptics">Rozlišené vibrace</string>
     <string name="tactus_distinct_haptics_summary">Enter, mazání, Shift a tahy vibrují jinak než písmena</string>
 </resources>

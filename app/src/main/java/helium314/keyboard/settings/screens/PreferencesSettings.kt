@@ -64,7 +64,7 @@ fun createPreferencesSettings(context: Context) = listOf(
     Setting(context, Settings.PREF_POPUP_ON, R.string.popup_on_keypress) {
         SwitchPreference(it, Defaults.PREF_POPUP_ON) { KeyboardSwitcher.getInstance().reloadKeyboard() }
     },
-    Setting(context, Settings.PREF_VIBRATE_ON, R.string.vibrate_on_keypress) {
+    Setting(context, Settings.PREF_VIBRATE_ON, R.string.vibrate_on_keypress, R.string.tactus_vibrate_follows_phone) {
         SwitchPreference(it, Defaults.PREF_VIBRATE_ON)
     },
     Setting(context, DistinctHaptics.PREF_DISTINCT_HAPTICS, R.string.tactus_distinct_haptics, R.string.tactus_distinct_haptics_summary) {
