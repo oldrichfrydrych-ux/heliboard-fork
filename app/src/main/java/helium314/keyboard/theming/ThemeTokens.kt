@@ -16,6 +16,10 @@ import kotlinx.serialization.Serializable
  * built-in default, while an explicitly set preference always wins over both. Keeping the
  * distinction between "unset" and "set to the default value" is the only reason a hand-tuned
  * landscape key gap survives a theme switch.
+ *
+ * [ShapeTokens.roundedStyle] is the one exception: true draws the theme in the Rounded style with key
+ * borders even where the settings say otherwise, because without them its keys have no shape to
+ * round. The settings are not written, so they hold again for the next theme. See [RoundedStyle].
  */
 @Serializable
 data class ShapeTokens(
@@ -25,6 +29,7 @@ data class ShapeTokens(
     val bottomRowScale: Float? = null,
     val bottomPaddingScale: Float? = null,
     val sidePaddingScale: Float? = null,
+    val roundedStyle: Boolean? = null,
 )
 
 /** [labelBold] derives the bold weight of whatever typeface the key label would otherwise be drawn
@@ -61,14 +66,29 @@ data class BackgroundTokens(
     val gradientTo: Int? = null,
 )
 
-/** Stored and serialised, but nothing reads it yet. It is in the schema from the start so that
- *  `.kbtheme` files written now stay valid once the separate motion work lands and no schema
- *  bump is needed. Deliberately absent from the editor until then: a control that does nothing
- *  is worse than no control. */
+/** How much the keyboard moves. Read through [ThemeResolver.motion] and resolved by
+ *  [helium314.keyboard.theming.motion.MotionSpec], which also applies the system's own animation
+ *  setting. Set in the theme editor. */
 @Serializable
 data class MotionTokens(
     val profile: String? = null,
     val durationMultiplier: Float? = null,
+)
+
+/** What a key does under the finger beyond shrinking.
+ *
+ *  [pressedRadiusDp] is the corner radius of a fully pressed key. Null means the shape does not
+ *  change. It only takes effect beside [ShapeTokens.keyRadiusDp]: without it the resting radius
+ *  lives in upstream's XML and is not known here. See
+ *  [helium314.keyboard.theming.motion.KeyShape].
+ *
+ *  [lightStrength], from 0 to 1, is how strong the light under the finger is where it is strongest.
+ *  Null means there is none. A strength that would make the letter unreadable is lowered when it is
+ *  drawn. See [helium314.keyboard.theming.motion.TouchLight]. */
+@Serializable
+data class FeedbackTokens(
+    val pressedRadiusDp: Float? = null,
+    val lightStrength: Float? = null,
 )
 
 @Serializable
@@ -77,4 +97,5 @@ data class KbTheme(
     val typography: TypographyTokens = TypographyTokens(),
     val background: BackgroundTokens = BackgroundTokens(),
     val motion: MotionTokens = MotionTokens(),
+    val feedback: FeedbackTokens = FeedbackTokens(),
 )

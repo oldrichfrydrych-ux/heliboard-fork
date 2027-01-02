@@ -16,6 +16,7 @@ import helium314.keyboard.latin.common.Colors;
 import helium314.keyboard.latin.common.CoordinateUtils;
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.utils.ViewLayoutUtils;
+import helium314.keyboard.theming.KeyBubble;
 import helium314.keyboard.theming.motion.Motion;
 import helium314.keyboard.theming.motion.MotionSprings;
 import helium314.keyboard.theming.motion.SpringRole;
@@ -68,6 +69,7 @@ public final class KeyPreviewChoreographer {
         final Context context = placerView.getContext();
         keyPreviewView = new KeyPreviewView(context, null /* attrs */);
         keyPreviewView.setBackgroundResource(mParams.mPreviewBackgroundResId);
+        KeyBubble.roundFor(keyPreviewView);
         placerView.addView(keyPreviewView, ViewLayoutUtils.newLayoutParam(placerView, 0, 0));
         return keyPreviewView;
     }

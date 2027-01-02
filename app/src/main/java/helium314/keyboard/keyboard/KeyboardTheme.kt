@@ -28,6 +28,8 @@ import helium314.keyboard.latin.utils.isGoodContrast
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.theming.Readable
+import helium314.keyboard.theming.RoundedStyle
+import helium314.keyboard.theming.ThemeResolver
 import helium314.keyboard.theming.ThemeSlots
 import helium314.keyboard.theming.perapp.AppThemes
 import helium314.keyboard.theming.ThemeStore
@@ -119,8 +121,10 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         @JvmStatic
         fun getKeyboardTheme(context: Context): KeyboardTheme {
             val prefs = context.prefs()
-            val style = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)
-            val borders = prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
+            // the theme may bring a style of its own, and the keys must have the one the colours have
+            val name = SettingsActivity.forceTheme ?: ThemeResolver.activeThemeName(context)
+            val style = RoundedStyle.style(context, name, prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)!!)
+            val borders = RoundedStyle.borders(context, name, prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS))
             val matchingId = when (style) {
                 STYLE_HOLO -> THEME_ID_HOLO_BASE
                 STYLE_ROUNDED -> if (borders) THEME_ID_ROUNDED_BASE_BORDER else THEME_ID_ROUNDED_BASE
@@ -150,14 +154,14 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                 prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
             val themeStyle = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)
 
-            return getThemeColors(themeName!!, themeStyle!!, context, prefs, isNight)
+            return getThemeColors(themeName!!, RoundedStyle.style(context, themeName, themeStyle!!), context, prefs, isNight)
         }
 
         // not private: the theme picker renders a thumbnail per theme name, and this is the only
         // place that resolves a name to what the keyboard actually draws -- including the derived
         // built-ins and Material You, which readUserColors knows nothing about
         fun getThemeColors(themeName: String, themeStyle: String, context: Context, prefs: SharedPreferences, isNight: Boolean): Colors {
-            val hasBorders = prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
+            val hasBorders = RoundedStyle.borders(context, themeName, prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS))
             val backgroundImage = Settings.readUserBackgroundImage(context, isNight)
             return when (themeName) {
                 THEME_DYNAMIC -> {

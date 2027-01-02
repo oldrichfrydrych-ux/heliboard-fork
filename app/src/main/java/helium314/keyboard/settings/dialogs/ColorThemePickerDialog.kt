@@ -214,7 +214,7 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp), // room for the names, or they break inside a word
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clickable {
@@ -238,7 +238,7 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
         ThemeThumbnail(item, isNight)
         Text(
             text = item.getStringResourceOrName("theme_name_", ctx),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f),
         )
         if (isUser) {

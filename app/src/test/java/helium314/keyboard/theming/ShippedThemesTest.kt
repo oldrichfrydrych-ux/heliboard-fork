@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.theming.motion.PressedShape
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.BeforeTest
@@ -40,12 +41,14 @@ class ShippedThemesTest {
             KeyboardTheme.readUserColors(context.prefs(), name), context, colorName, false
         )
 
-    @Test fun thereAreTwentyPresetsInLightDarkPairs() {
+    @Test fun thereAreThirtyPresetsInLightDarkPairs() {
         assertEquals(
             listOf(
                 "Soft Lavender", "Soft Night", "Paper", "Graphite", "High Contrast Light", "AMOLED Black",
                 "Mint", "Mint Dark", "Caret", "Caret Dark", "Depth", "Depth Dark",
                 "Cobalt", "Cobalt Dark", "Rouge", "Rouge Dark", "Dot", "Dot Dark", "Sky", "Sky Dark",
+                "Pebble", "Pebble Dark", "Firefly", "Firefly Dark", "Forge", "Forge Dark",
+                "Copper", "Copper Dark", "Ledger", "Ledger Dark",
             ),
             ShippedThemes.names
         )
@@ -94,6 +97,43 @@ class ShippedThemesTest {
                 colorOf(name, KeyboardTheme.COLOR_ACCENT), colorOf(name, KeyboardTheme.COLOR_BACKGROUND)
             )
             assertTrue(enter >= 3.0, "$name Enter on background is only ${"%.2f".format(enter)}:1")
+        }
+    }
+
+    private val expressivePresets = ShippedThemes.names.takeLast(10)
+
+    /** What Olda asked of the five pairs of 2027: clearly rounded, and rounder under the finger. */
+    @Test fun expressivePresetsAreRoundAndGetRounder() {
+        ShippedThemes.seedIfNeeded(context)
+        expressivePresets.forEach { name ->
+            val theme = ThemeStore.get(context, name)!!
+            assertTrue(theme.shape.keyRadiusDp!! in 12f..16f, "$name at rest")
+            assertEquals(PressedShape.ROUNDER.radiusDp, theme.feedback.pressedRadiusDp, "$name pressed")
+            assertEquals(true, theme.shape.roundedStyle, "$name does not depend on the style setting")
+        }
+    }
+
+    @Test fun expressivePresetsSpacebarTextEnterAndTrailAreReadable() {
+        ShippedThemes.seedIfNeeded(context)
+        expressivePresets.forEach { name ->
+            val text = colorOf(name, KeyboardTheme.COLOR_SPACEBAR_TEXT)
+            assertTrue(ThemeContrast.passes(text, colorOf(name, KeyboardTheme.COLOR_SPACEBAR)), "$name spacebar")
+            val background = colorOf(name, KeyboardTheme.COLOR_BACKGROUND)
+            listOf(KeyboardTheme.COLOR_ACCENT, KeyboardTheme.COLOR_GESTURE).forEach {
+                assertTrue(ThemeContrast.ratio(colorOf(name, it), background) >= 3.0, "$name $it")
+            }
+        }
+    }
+
+    @Test fun everyPresetSurvivesAThemeFile() {
+        ShippedThemes.seedIfNeeded(context)
+        ShippedThemes.names.forEach { name ->
+            val result = KbThemeFile.decodeAndStore(context, KbThemeFile.encode(context, name, name.endsWith("Dark")))
+            val copy = (result as KbThemeFile.ImportResult.Ok).themeName
+            assertEquals(ThemeStore.get(context, name), ThemeStore.get(context, copy), name)
+            listOf(KeyboardTheme.COLOR_KEYS, KeyboardTheme.COLOR_GESTURE, KeyboardTheme.COLOR_SPACEBAR_TEXT).forEach {
+                assertEquals(colorOf(name, it), colorOf(copy, it), "$name $it")
+            }
         }
     }
 

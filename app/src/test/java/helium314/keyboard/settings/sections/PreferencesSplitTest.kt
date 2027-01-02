@@ -3,6 +3,7 @@ package helium314.keyboard.settings.sections
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import helium314.keyboard.haptics.DistinctHaptics
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.settings.SettingsContainer
 import helium314.keyboard.settings.screens.clipboardItems
@@ -84,7 +85,7 @@ class PreferencesSplitTest {
 
     @Test
     fun `the split invents no setting that was not there before`() {
-        val after = allReachableKeys() + Settings.PREF_SAVE_SUBTYPE_PER_APP
+        val after = allReachableKeys() + Settings.PREF_SAVE_SUBTYPE_PER_APP - DistinctHaptics.PREF_DISTINCT_HAPTICS // added later
         assertEquals(emptySet<String>(), after - oldPreferencesItems())
     }
 
@@ -102,6 +103,7 @@ class PreferencesSplitTest {
             setOf(
                 Settings.PREF_VIBRATE_ON,
                 Settings.PREF_VIBRATION_DURATION_SETTINGS,
+                DistinctHaptics.PREF_DISTINCT_HAPTICS,
                 Settings.PREF_VIBRATE_IN_DND_MODE,
                 Settings.PREF_SOUND_ON,
                 Settings.PREF_KEYPRESS_SOUND_VOLUME,

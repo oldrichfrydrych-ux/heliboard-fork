@@ -52,6 +52,7 @@ import helium314.keyboard.textedit.TextEditing;
 import helium314.keyboard.event.InputTransaction;
 import helium314.keyboard.keyboard.KeyboardId;
 import helium314.keyboard.keyboard.KeyboardLayoutSet;
+import helium314.keyboard.haptics.DistinctHaptics;
 import helium314.keyboard.keyboard.KeyboardSwitcher;
 import helium314.keyboard.swipe.SwipeTyping;
 import helium314.keyboard.keyboard.MainKeyboardView;
@@ -1336,6 +1337,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onStartBatchInput() {
+        DistinctHaptics.performForSwipeStart(mKeyboardSwitcher.getMainKeyboardView());
         mInputLogic.onStartBatchInput(mSettings.getCurrent(), mKeyboardSwitcher, mHandler);
         mGestureConsumer.onGestureStarted(mRichImm.getCurrentSubtypeLocale(), mKeyboardSwitcher.getKeyboard());
     }
@@ -1362,6 +1364,8 @@ public class LatinIME extends InputMethodService implements
      * @param suggestedWords suggested words by the IME for the full gesture.
      */
     public void onTailBatchInputResultShown(final SuggestedWords suggestedWords) {
+        DistinctHaptics.performForSwipeEnd(mKeyboardSwitcher.getMainKeyboardView(),
+                suggestedWords.isEmpty() ? null : suggestedWords.getWord(0));
         mGestureConsumer.onImeSuggestionsProcessed(suggestedWords,
                 mInputLogic.getComposingStart(), mInputLogic.getComposingLength(),
                 mDictionaryFacilitator);
@@ -1605,7 +1609,8 @@ public class LatinIME extends InputMethodService implements
             }
         }
         AudioAndHapticFeedbackManager feedbackManager = AudioAndHapticFeedbackManager.getInstance();
-        feedbackManager.performHapticFeedback(keyboardView, hapticEvent);
+        if (!DistinctHaptics.performForKey(keyboardView, code, hapticEvent))
+            feedbackManager.performHapticFeedback(keyboardView, hapticEvent);
         feedbackManager.performAudioFeedback(code, hapticEvent);
     }
 

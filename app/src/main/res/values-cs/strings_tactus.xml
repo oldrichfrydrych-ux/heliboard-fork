@@ -292,4 +292,15 @@
     <string name="tactus_show_more">Zobrazit další</string>
     <string name="tactus_app_language">Jazyk nabídek a nastavení</string>
     <string name="tactus_app_language_phone">Podle telefonu</string>
+    <!-- How a key changes its corners under the finger, in the theme editor -->
+    <string name="theming_pressed_shape">Tvar při stisku</string>
+    <string name="theming_pressed_shape_unchanged">Beze změny</string>
+    <string name="theming_pressed_shape_squarer">Zhranatí</string>
+    <string name="theming_pressed_shape_rounder">Zakulatí</string>
+    <string name="theming_pressed_shape_needs_radius">Nejdřív nastavte Zaoblení kláves</string>
+    <string name="theming_touch_light">Světlo pod prstem</string>
+    <string name="theming_touch_light_off">Vypnuto</string>
+    <string name="tactus_vibrate_follows_phone">Jen když je v nastavení telefonu zapnutá odezva na dotyk</string>
+    <string name="tactus_distinct_haptics">Rozlišené vibrace</string>
+    <string name="tactus_distinct_haptics_summary">Enter, mazání, Shift a tahy vibrují jinak než písmena</string>
 </resources>

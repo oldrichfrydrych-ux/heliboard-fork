@@ -2,6 +2,7 @@
 package helium314.keyboard.latin
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -69,7 +70,10 @@ class StuffReceiver(latinIME: LatinIME) {
     private var contactsObserver: ContentObserver? = null
 
     fun register(context: Context) {
-        context.registerReceiver(ringerModeChangeReceiver, IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION))
+        context.registerReceiver(ringerModeChangeReceiver, IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION).apply {
+            // Tactus: do not disturb can be switched without the ringer mode changing
+            addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+        })
 
         val dictFilter = IntentFilter(DictionaryPackConstants.NEW_DICTIONARY_INTENT_ACTION)
         // RECEIVER_EXPORTED is necessary because apparently Android 15 (and others?) don't recognize
@@ -170,7 +174,7 @@ class StuffReceiver(latinIME: LatinIME) {
         private val ringerModeChangeReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 val action: String? = intent.action
-                if (AudioManager.RINGER_MODE_CHANGED_ACTION == action) {
+                if (AudioManager.RINGER_MODE_CHANGED_ACTION == action || NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED == action) {
                     var dnd: Boolean
                     try {
                         dnd = android.provider.Settings.Global.getInt(context.contentResolver, "zen_mode") != 0

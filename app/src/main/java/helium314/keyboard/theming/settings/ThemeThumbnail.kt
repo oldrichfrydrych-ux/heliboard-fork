@@ -2,6 +2,7 @@
 package helium314.keyboard.theming.settings
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +40,6 @@ fun ThemeThumbnail(themeName: String, night: Boolean, modifier: Modifier = Modif
             .height(HEIGHT)
             .clip(RoundedCornerShape(4.dp))
     ) {
-        ThemePreview(colors, theme, scale = SCALE, showSuggestions = false)
+        ThemePreview(colors, theme, Modifier.fillMaxSize(), scale = SCALE, showSuggestions = false)
     }
 }

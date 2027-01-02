@@ -475,7 +475,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         final boolean noKeyPreview = sInGesture || needsToSuppressKeyPreviewPopup(eventTime);
         sDrawingProxy.onKeyPressed(key, !noKeyPreview);
         // the key under the pointer, which the sibling calls below are not
-        if (!sInGesture) sDrawingProxy.onPrimaryKeyPressed(key);
+        if (!sInGesture) sDrawingProxy.onPrimaryKeyPressed(key, mLastX, mLastY);
 
         if (key.isShift()) {
             for (final Key shiftKey : mKeyboard.mShiftKeys) {
@@ -995,6 +995,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 sListener.onMoveDeletePointer(steps);
             }
         }
+        // from mDownCoordinates, because mStartX moves along with every step
+        if (mInHorizontalSwipe && mCurrentKey != null)
+            sDrawingProxy.onKeySwiped(mCurrentKey, x - CoordinateUtils.x(mDownCoordinates));
     }
 
     private void onMoveEventInternal(final int x, final int y, final long eventTime) {

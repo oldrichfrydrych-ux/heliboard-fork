@@ -126,7 +126,8 @@ class EncryptedBackupScreenTest {
         tap(android.R.string.ok)
 
         restore("correct horse")
-        waitUntil { history.readText() == "learned" }
+        // it is not there for a moment, while the restored one takes its place
+        waitUntil { runCatching { history.readText() }.getOrNull() == "learned" }
         val restored = context.resources.getQuantityString(R.plurals.tactus_encrypted_backup_restored, 0, 0)
         waitUntil { restored in texts() }
         assertTrue(!shows(R.string.tactus_encrypted_backup_working), "${texts()}")

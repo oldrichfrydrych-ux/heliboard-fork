@@ -14,7 +14,6 @@ public class TouchpadHandler {
 
     private static boolean sTouchpadModeActive = false;
     private boolean mInTouchpadMode = false;
-    private boolean mHasVibrated = false;
     private boolean mIsScrolling = false;
 
     private static final float EDGE_THRESHOLD_PERCENTAGE = 0.1f;        // Screen edge threshold percentage
@@ -43,7 +42,6 @@ public class TouchpadHandler {
     public void disableTouchpadMode() {
         if (!mInTouchpadMode) return;
         stopEdgeScrolling();
-        stopHapticRunnable();
         mInTouchpadMode = false;
         sTouchpadModeActive = false;
         mListener.onCustomRequest(KeyboardActionListener.CustomAction.TOUCHPAD_OFF);
@@ -57,13 +55,11 @@ public class TouchpadHandler {
         if (!mInTouchpadMode) {
             mListener = listener;
             mInTouchpadMode = true;
-            mHasVibrated = false;
             mTouchpadLastX = x;
             mTouchpadLastY = y;
             mTouchpadActivationTime = SystemClock.elapsedRealtime();
             mListener.onCustomRequest(KeyboardActionListener.CustomAction.TOUCHPAD_ON);
-            SettingsValues sv = Settings.getValues();
-            mHandler.postDelayed(mHapticRunnable, sv.mKeyLongpressTimeout);
+            mListener.onCustomRequest(KeyboardActionListener.CustomAction.PERFORM_HAPTIC);
             return;
         }
 
@@ -127,18 +123,6 @@ public class TouchpadHandler {
             mListener.onCodeInput(direction, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
             mTouchpadAccY -= (positive ? moveThreshold : -moveThreshold);
         }
-    }
-
-    private final Runnable mHapticRunnable = () -> {
-        if (!mHasVibrated) {
-            mListener.onCustomRequest(KeyboardActionListener.CustomAction.PERFORM_HAPTIC);
-            mHasVibrated = true;
-        }
-    };
-
-    private void stopHapticRunnable() {
-        mHasVibrated = false;
-        mHandler.removeCallbacks(mHapticRunnable);
     }
 
     private final Runnable mScrollRunnable = new Runnable() {

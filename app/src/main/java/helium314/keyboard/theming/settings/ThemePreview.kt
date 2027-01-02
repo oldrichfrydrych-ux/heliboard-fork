@@ -26,6 +26,7 @@ import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.theming.KbTheme
+import helium314.keyboard.theming.RoundedStyle
 
 /**
  * A small keyboard drawn from a theme, so the editor can show the effect of each token and the
@@ -67,12 +68,14 @@ fun ThemePreview(
                 .then(if (weightInRow > 0f) Modifier.width((28f * weightInRow * scale).dp) else Modifier)
                 .background(background, RoundedCornerShape(radius)),
         ) {
-            Text(label, color = text, fontSize = labelSize, fontWeight = labelWeight)
+            // a line as tall as its letters, or a thumbnail's line is taller than the key and is cut off
+            Text(label, color = text, fontSize = labelSize, lineHeight = labelSize, fontWeight = labelWeight, softWrap = false)
             if (hint != null) {
                 Text(
                     hint,
                     color = colors.hint,
                     fontSize = hintSize,
+                    lineHeight = hintSize,
                     modifier = Modifier.align(hintAlignment).padding(horizontal = 3.dp * scale),
                 )
             }
@@ -135,7 +138,7 @@ data class ThemePreviewColors(
  */
 fun themePreviewColors(context: Context, themeName: String, night: Boolean): ThemePreviewColors? {
     val prefs = context.prefs()
-    val style = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)!!
+    val style = RoundedStyle.style(context, themeName, prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)!!)
     val colors = runCatching {
         KeyboardTheme.getThemeColors(themeName, style, context, prefs, night)
     }.getOrNull() ?: return null
