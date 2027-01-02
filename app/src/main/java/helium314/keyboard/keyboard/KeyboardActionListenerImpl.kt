@@ -311,6 +311,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         if (steps > 0) subtypeSwitchCount++ else subtypeSwitchCount--
 
         keyboardSwitcher.switchToSubtype(newSubtype)
+        performHapticFeedback(HapticEvent.GESTURE_MOVE) // Tactus: one tick for each language
         return true
     }
 

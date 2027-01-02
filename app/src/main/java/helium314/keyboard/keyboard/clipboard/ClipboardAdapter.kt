@@ -19,6 +19,8 @@ import helium314.keyboard.clipboard.ClipAge
 import helium314.keyboard.clipboard.ClipPartButtons
 import helium314.keyboard.expander.ClipToSnippet
 import helium314.keyboard.latin.ClipboardHistoryEntry
+import helium314.keyboard.event.HapticEvent
+import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.ClipboardHistoryManager
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
@@ -173,6 +175,7 @@ class ClipboardAdapter(
         }
 
         override fun onLongClick(view: View): Boolean {
+            AudioAndHapticFeedbackManager.getInstance().performHapticFeedback(view, HapticEvent.KEY_LONG_PRESS) // Tactus
             clipboardHistoryManager?.toggleClipPinned(view.tag as Long)
             onHistoryChanged?.invoke()
             return true
